@@ -1,7 +1,8 @@
-import { cleanConsentNote, cleanImportName, cleanListName, isConsentKind } from "@/lib/domain/marketing/contacts";
+import { TYPED_LIMITS, cleanConsentNote, cleanImportName, cleanListName, emailsFrom, isConsentKind } from "@/lib/domain/marketing/contacts";
 import { answer } from "@/lib/server/design-context";
 import { marketingMember, readJson, refuse } from "@/lib/server/marketing-guard";
 import {
+  addEmailsToList,
   addToList,
   contactCounts,
   deleteList,
@@ -47,7 +48,7 @@ const listId = (v: unknown) => (typeof v === "string" && /^ml_[0-9a-f]+$/.test(v
 /**
  * POST { do, ... } (members who may publish): "new-list" {name}, "rename-list" {list, name}, "delete-list" {list},
  * "add" / "remove" {list, ids}, "consent" {ids, consent, note}, "unsubscribe" {id},
- * "rename-import" {import, name}.
+ * "rename-import" {import, name}, "add-emails" {list, emails (typed text), consent, note}.
  */
 export async function POST(request: Request) {
   return answer(async () => {
@@ -79,6 +80,20 @@ export async function POST(request: Request) {
         if (!id || !which.length) return refuse("Choose a list and some contacts.");
         const n = b.do === "add" ? await addToList(biz, id, which) : await removeFromList(biz, id, which);
         return Response.json({ ok: true, changed: n });
+      }
+      case "add-emails": {
+        const id = listId(b.list);
+        if (!id) return refuse("Choose a list.");
+        const { emails, bad, tooMany } = emailsFrom(b.emails, TYPED_LIMITS.list);
+        if (tooMany) return refuse(`Up to ${TYPED_LIMITS.list} addresses at a time. For more, import a sheet.`);
+        if (!emails.length)
+          return refuse(bad.length ? `These aren't email addresses: ${bad.join(", ")}` : "Type at least one email address.");
+        const consent = isConsentKind(b.consent) ? b.consent : "unknown";
+        const note = cleanConsentNote(b.note);
+        if ((consent === "express" || consent === "inferred") && !note) return refuse("Note how they consented.");
+        const r = await addEmailsToList(biz, id, emails, consent, note, email);
+        if (!r) return refuse("That list is gone. Refresh and try again.", 404);
+        return Response.json({ ok: true, added: r.added, already: r.updated, bad });
       }
       case "consent": {
         const which = ids(b.ids);

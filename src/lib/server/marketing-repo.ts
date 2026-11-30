@@ -3,7 +3,14 @@
  * tenant rule: every function takes the business id first and filters by it; that id only ever comes from the
  * signed-in member (requireMember), never from the browser.
  */
-import { mobileOf, type ConsentKind, type ContactInput, type MarketingContact, type MarketingList } from "@/lib/domain/marketing/contacts";
+import {
+  mobileOf,
+  typedContact,
+  type ConsentKind,
+  type ContactInput,
+  type MarketingContact,
+  type MarketingList,
+} from "@/lib/domain/marketing/contacts";
 import { newId, query, randomToken, transaction } from "./db";
 
 const moment = (column: string) => `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
@@ -338,4 +345,34 @@ export async function renameImport(businessId: string, id: string, name: string)
     name,
   ]);
   return rows.length > 0;
+}
+
+/**
+ * Addresses typed into a list (Add emails). Each becomes a contact, or the one already held, and joins the list. A
+ * contact already held keeps its consent unless it was "not checked" (importContacts' rule), so typing someone in never
+ * re-subscribes them; kept as an import named "Typed into <list>" so it shows where they came from.
+ */
+export async function addEmailsToList(
+  businessId: string,
+  listId: string,
+  emails: string[],
+  consent: ConsentKind,
+  note: string | null,
+  by: string,
+): Promise<(ImportResult & { list: string }) | null> {
+  const lists = await query<{ name: string }>(`select name from design_marketing_lists where business_id = $1 and id = $2`, [
+    businessId,
+    listId,
+  ]);
+  if (!lists[0]) return null;
+  const r = await importContacts(businessId, emails.map(typedContact), {
+    fileName: `Typed into ${lists[0].name}`,
+    source: "Added by hand",
+    consent,
+    consentNote: note,
+    listId,
+    by,
+    skipped: 0,
+  });
+  return { ...r, list: lists[0].name };
 }

@@ -68,7 +68,9 @@ export function loadContacts(opts: {
   return send<ContactsView>(`/api/design/marketing/contacts?${p}`, { cache: "no-store" });
 }
 
-export function changeContacts(body: Record<string, unknown>): Promise<Result<{ changed?: number; id?: string }>> {
+export function changeContacts(
+  body: Record<string, unknown>,
+): Promise<Result<{ changed?: number; id?: string; added?: number; already?: number; bad?: string[] }>> {
   return send(`/api/design/marketing/contacts`, {
     method: "POST",
     headers: { "content-type": "application/json" },

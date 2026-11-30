@@ -15,6 +15,11 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-11-30",
+    area: "Marketing",
+    words: "Type or paste emails onto a list, from Contacts or a campaign's send box. A test can go to up to 10 addresses.",
+  },
+  {
+    day: "2026-11-30",
     area: "Billing",
     words: "Growth (marketing email and custom proposals) is now $59 a month, including GST.",
   },

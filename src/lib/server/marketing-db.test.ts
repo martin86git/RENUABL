@@ -145,4 +145,16 @@ describe.skipIf(!url)("marketing contacts (database)", () => {
     expect(await repo.renameImport(A, file.id, "Installers, Nov 2026")).toBe(true);
     expect((await repo.listImports(A))[0].fileName).toBe("Installers, Nov 2026");
   });
+  it("adds typed emails to a list without changing anyone already held", async () => {
+    const listId = await repo.listNamed(A, "Launch test", by);
+    const kept = await repo.listNamed(A, "Kept", by);
+    await repo.importContacts(A, [person("held@mkt.test")], { ...meta, consent: "none", listId: kept });
+    const r = await repo.addEmailsToList(A, listId, ["new@mkt.test", "held@mkt.test"], "express", "Asked at the expo", by);
+    expect(r).toMatchObject({ added: 1, updated: 1, list: "Launch test" });
+    const page = await repo.listContacts(A, { search: "", listId, importId: null, offset: 0, limit: 50 });
+    const byEmail = Object.fromEntries(page.contacts.map((c) => [c.email, c]));
+    expect(byEmail["new@mkt.test"].consent).toBe("express");
+    expect(byEmail["held@mkt.test"].consent).toBe("none");
+    expect(await repo.addEmailsToList(B, listId, ["x@mkt.test"], "express", "n", by)).toBeNull();
+  });
 });
