@@ -222,11 +222,13 @@
 }
 /*
  * The admin skin (27 Nov 2026, Martin: "a dark mode skin… to help me distinguish between the platform for users and
- * admin"): while RENUABL admin is the page on show (it carries data-admin-skin), the whole frame turns dark: the same
- * semantic tokens swapped, so the top bar, the pad, cards, pills and the cog's menu follow. Every other page, and the
- * demo account, stay light, so dark always means admin.
+ * admin"): while RENUABL staff are in their own account (the shell carries data-admin-skin on every page, 30 Nov 2026,
+ * Martin: "everything when in admin, should be black mode"), the whole frame turns dark: the same semantic tokens
+ * swapped, so the top bar, the pad, cards, pills and the cog's menu follow, and so do the windows drawn on the page body
+ * (team chat, the agents, the designer's pop-up). The demo account stays light, so dark always means admin.
  */
-.theme-studio.studio-frame:has([data-admin-skin]) {
+.theme-studio.studio-frame:has([data-admin-skin]),
+html:has(.studio-frame [data-admin-skin]) .theme-studio {
   --canvas: #131416;
   --surface: #26282d;
   --surface-2: #32353b;
@@ -296,6 +298,45 @@ body:has(.studio-frame [data-admin-skin]) {
   box-shadow:
     inset 0 1px 0 #fff,
     0 4px 10px rgb(0 0 0 / 0.35);
+}
+/* A graphite block that sets its own white type (Today's strip of chips, a dark banner) stays graphite: the primary
+   turns light in admin, which would leave white words on white. */
+html:has(.studio-frame [data-admin-skin])
+  .theme-studio
+  .bg-primary:not(.text-primary-ink):has(> [class*="text-white"], > * > [class*="text-white"]),
+html:has(.studio-frame [data-admin-skin]) .theme-studio .bg-primary[class*="text-white"] {
+  background-color: #3a3d43;
+}
+/* Sol's own grounds are white on a light page; in admin they are the dark skin's, so nothing white is left. */
+html:has(.studio-frame [data-admin-skin]) :is(.sol-ground, .sol-say) {
+  --canvas: #131416;
+  --surface: #26282d;
+  --surface-2: #32353b;
+  --ink: #f5f5f6;
+  --ink-2: #d3d5da;
+  --muted: #979aa3;
+  --line: rgb(255 255 255 / 0.1);
+  --line-strong: rgb(255 255 255 / 0.2);
+  --primary: #ececee;
+  --primary-ink: #17181b;
+  --sun: rgb(255 90 31 / 0.18);
+  --sun-ink: #ffb08a;
+  background: #1b1c20;
+  color: var(--ink);
+}
+html:has(.studio-frame [data-admin-skin]) .sol-ground .sol-prose,
+html:has(.studio-frame [data-admin-skin]) .sol-prose {
+  color: #d3d5da;
+}
+html:has(.studio-frame [data-admin-skin]) .sol-ground .sol-choice {
+  background-color: #32353b;
+}
+html:has(.studio-frame [data-admin-skin]) .sol-ground :is(input, textarea, select).bg-surface {
+  background-color: #131416;
+  border-color: rgb(255 255 255 / 0.14);
+}
+html:has(.studio-frame [data-admin-skin]) .sol-key {
+  background: rgb(255 90 31 / 0.14);
 }
 /* The pad's top edge, kept in place as the page scrolls under the lowered menu (15 Nov 2026, Martin): a band of the
    page's ground with the pad's own grey rounded into it, sticking where the pad's top rests. Today's strip sits a little
