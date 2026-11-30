@@ -47,7 +47,9 @@ export function CallSetupSettings(props: {
 
   const typedName = name.trim();
   const nameChanged = typedName !== (props.caller.named ? props.caller.name : "") && typedName.length > 0;
-  const setupChanged = !sameCallSetup(cleanCallSetup(draft), props.setup);
+  // The script's fields are kept in their own form (coach-script-fields.tsx): this one never changes them.
+  const current: CallSetup = { ...draft, brief: props.setup.brief };
+  const setupChanged = !sameCallSetup(cleanCallSetup(current), props.setup);
   const change = (next: Partial<CallSetup>) => {
     setSaid(null);
     setDraft((d) => ({ ...d, ...next }));
@@ -64,7 +66,7 @@ export function CallSetupSettings(props: {
       }
     }
     if (setupChanged) {
-      const res = await saveCallSetup(draft);
+      const res = await saveCallSetup(current);
       if (!res.ok) {
         setBusy(false);
         return setSaid({ ok: false, text: res.message });
@@ -202,6 +204,7 @@ export function CallSetupSettings(props: {
                 business: props.business,
                 audience: draft.audience,
                 reason: draft.reason,
+                intro: props.setup.brief?.intro,
               })}
               ”
             </p>

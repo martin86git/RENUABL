@@ -19,7 +19,14 @@ import { roleOfKey, SALES_KEYS, type CallerKey } from "@/lib/domain/install-call
 import { cleanCoachChats, type CoachChat } from "@/lib/domain/design/coach-threads";
 import { cleanNotes, cleanTurns, scriptLines, type CoachNote, type CoachTurn } from "@/lib/domain/design/coaching";
 import { cleanDelivery, defaultDelivery, type Delivery } from "@/lib/domain/design/delivery";
-import { DEFAULT_CALL_SETUP, cleanCallSetup, type CallAudience, type CallSetup, type CallObjective } from "@/lib/domain/design/call-setup";
+import {
+  DEFAULT_CALL_SETUP,
+  cleanCallSetup,
+  type CallAudience,
+  type CallSetup,
+  type CallObjective,
+  type ScriptBrief,
+} from "@/lib/domain/design/call-setup";
 import { cleanScripts, liveName, type LiveScript, type SavedScript } from "@/lib/domain/design/call-scripts";
 import { dbConfigured, query } from "./db";
 
@@ -287,6 +294,7 @@ export async function scriptFor(
   audience: CallAudience;
   reason: string | null;
   objective: CallObjective;
+  brief: ScriptBrief | null;
   houseStyle: string[];
   pronounce: Pronunciation[];
 }> {
@@ -308,6 +316,7 @@ export async function scriptFor(
     audience: setup.audience,
     reason: setup.reason || null,
     objective: setup.objective ?? "none",
+    brief: setup.brief ?? null,
     houseStyle: callVoice(prefs.business, prefs.owner),
     pronounce,
   };

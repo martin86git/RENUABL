@@ -13,10 +13,12 @@ import {
   CALL_AUDIENCES,
   DEFAULT_CALL_SETUP,
   cleanReason,
+  withBrief,
   withObjective,
   type CallAudience,
   type CallObjective,
   type CallSetup,
+  type ScriptBrief,
 } from "./call-setup";
 
 /** A script not in use, kept as it stood. */
@@ -28,6 +30,8 @@ export interface SavedScript {
   reason: string;
   /** What its calls work towards (call-setup.ts); unset for scripts filed before 26 Nov 2026. */
   objective?: CallObjective;
+  /** Its fields: objective, intro, dos, don'ts, close (call-setup.ts); unset when none was filled in. */
+  brief?: ScriptBrief;
   /** When it was last in use, or made. */
   at: string;
 }
@@ -86,6 +90,7 @@ export function cleanScripts(raw: unknown): SavedScript[] {
       audience: CALL_AUDIENCES.find((a) => a === v.audience) ?? DEFAULT_CALL_SETUP.audience,
       reason: cleanReason(v.reason),
       ...withObjective(v.objective),
+      ...withBrief(v.brief),
       at: typeof v.at === "string" ? v.at : "",
     });
     if (out.length >= MAX_SCRIPTS - 1) break;
@@ -108,6 +113,7 @@ const fileAway = (live: LiveScript, id: string, at: string): SavedScript => ({
   audience: live.setup.audience,
   reason: live.setup.reason,
   ...withObjective(live.setup.objective),
+  ...withBrief(live.setup.brief),
   at,
 });
 
@@ -161,7 +167,13 @@ export function chooseScript(
     live: {
       name: chosen.name,
       notes: chosen.notes,
-      setup: { saidAs: live.setup.saidAs, audience: chosen.audience, reason: chosen.reason, ...withObjective(chosen.objective) },
+      setup: {
+        saidAs: live.setup.saidAs,
+        audience: chosen.audience,
+        reason: chosen.reason,
+        ...withObjective(chosen.objective),
+        ...withBrief(chosen.brief),
+      },
     },
     saved: [fileAway(live, o.fileId, o.at), ...saved.filter((s) => s.id !== chosen.id)],
   };

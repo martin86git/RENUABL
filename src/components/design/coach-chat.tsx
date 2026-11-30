@@ -55,6 +55,7 @@ import { PronounceSettings, pronounceSummary } from "./coach-pronounce";
 import type { Pronunciation } from "@/lib/domain/design/pronounce";
 import type { ScriptLine } from "@/lib/domain/design/call-scripts";
 import { ScriptPicker } from "./coach-scripts";
+import { ScriptFields } from "./coach-script-fields";
 import { roleOfKey } from "@/lib/domain/install-call";
 import { BrainSettings, DeliverySettings, RingMe, TrainingReview, TrainingStrip, useTraining, type Training } from "./coach-training";
 import { TINT_NAMES, tintOf, voiceLabel } from "@/lib/domain/design/caller";
@@ -1146,6 +1147,17 @@ function CoachSettings(props: {
                   props.onScripts(r.scripts);
                 }}
               />
+            )}
+            {props.loaded && roleOfKey(caller.role ?? "sales") === "sales" && (
+              <ScriptFields
+                key={`${props.scripts[0]?.name ?? ""}|${JSON.stringify(props.setup.brief ?? null)}`}
+                setup={props.setup}
+                editable={props.mayCoach}
+                onSaved={props.onSetup}
+              />
+            )}
+            {(props.notes.length > 0 || props.mayCoach) && (
+              <p className="border-t border-line pt-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">More lines</p>
             )}
             {props.notes.length === 0 && <p className="rounded-xl bg-canvas px-3 py-2.5 text-xs text-muted">{COACH_COPY.empty(name)}</p>}
             {locked.length > 0 && (
