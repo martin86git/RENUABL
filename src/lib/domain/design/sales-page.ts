@@ -33,13 +33,12 @@ export const SALES_HERO = {
    */
   introducing: "Introducing Sol and your voice agents",
   /**
-   * A stronger opening (30 Nov 2026, Martin, from Harvey's "Build a Frontier Legal Organization": of "Take your solar
-   * business to best in class", "Your solar operation, upgraded" and "Build a winning solar operation", the last: "best
-   * in class" is a claim we can't prove). Was "Solar just got a brain."
+   * Kept (30 Nov 2026, Martin: "Build a winning solar operation" was tried and put back: "i want to keep to solar just
+   * got a brain. its catchier").
    */
-  headline: ["Build a winning", "solar operation."],
+  headline: ["Solar just", "got a brain."],
   /** Under the headline, smaller (18 Nov 2026, Martin): Sol is the brain, the voice agents the voice. */
-  andVoice: "…with a brain and a voice.",
+  andVoice: "…and a voice.",
   sub: "The AI sales force for solar businesses.",
   /** Sol and the voice agents both named (17 Nov 2026, Martin: the home page shouldn't only be about Sol). */
   line: "Sol is the brain: he knows your deals and writes the work up. Your voice agents make the calls: sales, bookings and, soon, tech support.",
