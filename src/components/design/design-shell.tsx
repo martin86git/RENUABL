@@ -951,12 +951,16 @@ function Shell({
                   ICON in the top centre menu"). */}
               {admin && (
                 <Link
-                  href="/admin/analytics"
+                  href="/design/analytics"
                   aria-label="Website analytics"
                   title="Website analytics"
-                  className="glass-item flex size-8 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:text-ink"
+                  aria-current={path.startsWith("/design/analytics") ? "page" : undefined}
+                  className={clsx(
+                    "-my-2 mx-1 flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-sun-line text-sun-line transition hover:bg-sun-line/15",
+                    path.startsWith("/design/analytics") && "bg-sun-line !text-white hover:bg-sun-line",
+                  )}
                 >
-                  <ChartLine className="size-[18px]" aria-hidden />
+                  <ChartLine className="size-[22px]" aria-hidden />
                 </Link>
               )}
               {/* The Marketplace as the blue round at the far end, where Sol was (20 Nov 2026, Martin): the two
