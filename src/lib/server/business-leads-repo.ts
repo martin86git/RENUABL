@@ -17,6 +17,7 @@ import {
 } from "@/lib/domain/design/business-leads";
 import { leadAlertRecipients } from "@/lib/domain/emails";
 import { query } from "./db";
+import { recordLead } from "./design-billing-repo";
 import { sendEmail } from "./email";
 
 interface Row {
@@ -180,4 +181,38 @@ export async function sendDemoReminders(now: Date = new Date()): Promise<number>
 }
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const htmlOf = (text: string) => `<p style="font-family:sans-serif;white-space:pre-wrap">${escape(text)}</p>`;
+export const htmlOf = (text: string) => `<p style="font-family:sans-serif;white-space:pre-wrap">${escape(text)}</p>`;
+
+/**
+ * A demo a voice agent booked on a call (30 Nov 2026, Martin: "ensure that he is able to take demo bookings"): the
+ * person's latest open lead in the pipeline (by email, else mobile) moves to Demo booked at that time, else a demo
+ * request is made for them first. Its reminders then go as for one staff booked. Returns the lead's id.
+ */
+export async function bookDemoFromCall(o: {
+  email: string | null;
+  mobile: string | null;
+  name: string | null;
+  at: string;
+  by: string;
+  note: string;
+}): Promise<string | null> {
+  const email = o.email?.trim().toLowerCase() || null;
+  // A mobile is matched by its last nine digits: the form keeps it as typed, a call as +61.
+  const digits = (o.mobile ?? "").replace(/\D/g, "").slice(-9);
+  const find = () =>
+    query<{ id: string }>(
+      `select id from design_leads where kind = any($1) and coalesce(stage, 'new') <> 'lost'
+         and (lower(email) = $2 or (length($3) = 9 and right(regexp_replace(coalesce(mobile, ''), '\\D', '', 'g'), 9) = $3))
+       order by at desc limit 1`,
+      [PIPELINE_KINDS, email ?? "", digits],
+    );
+  let found = (await find())[0]?.id ?? null;
+  if (!found) {
+    // A lead needs an email: with none on the call, the staff address stands in so the booking is still kept.
+    await recordLead("demo-request", { email: email ?? o.by, name: o.name, mobile: o.mobile, note: o.note });
+    found = (await find())[0]?.id ?? null;
+  }
+  if (!found) return null;
+  await bookDemo(found, { at: o.at, link: null, remindLead: Boolean(email) }, o.by);
+  return found;
+}

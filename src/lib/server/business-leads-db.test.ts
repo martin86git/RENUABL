@@ -75,4 +75,26 @@ describe.skipIf(!url)("RENUABL Business's sales pipeline (database)", () => {
     const again = (await repo.listBusinessLeads()).find((l) => l.id === jo.id)!;
     expect(again.demo).toMatchObject({ staffReminded: false, leadReminded: true, link: null });
   });
+
+  it("books a demo taken on a call: the form's lead by its mobile, else a new one", async () => {
+    const billing = await import("./design-billing-repo");
+    const repo = await import("./business-leads-repo");
+    await billing.recordLead("demo-request", { email: `jo${MARK}`, name: "Jo", mobile: "0412 345 678" });
+    const at = new Date(Date.now() + 3 * 86_400_000).toISOString();
+    const id = await repo.bookDemoFromCall({ email: null, mobile: "+61412345678", name: "Jo", at, by: `staff${MARK}`, note: "call" });
+    const jo = (await repo.listBusinessLeads()).find((l) => l.email === `jo${MARK}`);
+    expect(id).toBe(jo?.id);
+    expect(jo?.stage).toBe("booked");
+    const fresh = await repo.bookDemoFromCall({
+      email: `new${MARK}`,
+      mobile: "+61499999999",
+      name: "New",
+      at,
+      by: `staff${MARK}`,
+      note: "call",
+    });
+    const made = (await repo.listBusinessLeads()).find((l) => l.email === `new${MARK}`);
+    expect(fresh).toBe(made?.id);
+    expect(made?.stage).toBe("booked");
+  });
 });

@@ -21,12 +21,16 @@ export type CallAudience = (typeof CALL_AUDIENCES)[number];
  * book an install date, book a call appointment, book a home visit, closing a deal by assisting with proposal
  * questions"). "none" is the calls as they were.
  */
-export const CALL_OBJECTIVES = ["none", "call", "visit", "install", "close"] as const;
+export const CALL_OBJECTIVES = ["none", "call", "demo", "visit", "install", "close"] as const;
 export type CallObjective = (typeof CALL_OBJECTIVES)[number];
 
 export const OBJECTIVE_WORDS: Record<CallObjective, { label: string; hint: string }> = {
   none: { label: "No set objective", hint: "It finds out what they're after and offers the next step." },
   call: { label: "Book a call appointment", hint: "A time for someone from your team to ring them." },
+  demo: {
+    label: "Book a RENUABL demo",
+    hint: "A time for a RENUABL demo with the team: they get the demo email and invite, and it lands on Demo booked with its reminders.",
+  },
   visit: { label: "Book a home visit", hint: "A day and time that suits them for a site visit." },
   install: { label: "Book an install date", hint: "Days that suit them for the installation, for the team to confirm." },
   close: { label: "Help them go ahead", hint: "Answers their proposal questions and guides them to sign it online." },
@@ -46,6 +50,10 @@ export function objectiveLine(objective: CallObjective | null | undefined, o: { 
       return o.canBook
         ? `${aim}: book them a call appointment with the team, from the times you've been given.`
         : `${aim}: arrange a call appointment with the team: find out the day and time that suits them and ask the team to call then (request_callback).`;
+    case "demo":
+      return o.canBook
+        ? `${aim}: book them a demo of RENUABL with the team, from the times you've been given, with book_call (it books a demo, not a solar call). Read the day and time back once it's booked, and say an invite is on its way by email.`
+        : `${aim}: arrange a demo of RENUABL with the team: find out the day and time that suits them and ask the team to set it up (request_callback).`;
     case "visit":
       return `${aim}: arrange a home visit. You can't book it yourself: find out which days and times suit them and anything the team should know about getting there, then ask the team to confirm it (request_callback). Never promise a visit time.`;
     case "install":

@@ -57,3 +57,15 @@ describe("script fields", () => {
     ).toContain("Gary, Renewable");
   });
 });
+
+describe("demo bookings", () => {
+  it("tells the agent to book a demo, and says so to the person", async () => {
+    const { objectiveLine } = await import("./call-setup");
+    const { demoBookedEmail } = await import("./business-leads");
+    expect(objectiveLine("demo", { canBook: true, business: "Renuabl" })).toContain("book_call");
+    expect(objectiveLine("demo", { canBook: false, business: "Renuabl" })).toContain("request_callback");
+    const mail = demoBookedEmail({ firstName: "Sam", when: "Tuesday 2 December at 10:00am", assistant: "Gary" });
+    expect(mail.subject).toContain("demo");
+    expect(mail.text).toContain("automated");
+  });
+});
