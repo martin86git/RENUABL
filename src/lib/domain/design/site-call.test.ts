@@ -8,7 +8,11 @@ import {
   siteCallMobile,
   siteCallOpening,
   siteCallPrompt,
+  refusalWords,
+  SITE_CALL_SECONDS,
+  SITE_CALLS_PER_NUMBER,
 } from "./site-call";
+import { SALES_HERO, VOICE_INTRO } from "./sales-page";
 
 describe("website call", () => {
   it("takes only Australian mobiles", () => {
@@ -53,5 +57,17 @@ describe("website call", () => {
     const mail = siteBookingEmail({ name: "Jo", business: null, when: null }, "+61412345678");
     expect(mail.text).toContain("+61412345678");
     expect(mail.text).toContain("No time given");
+  });
+
+  it("is short, twice a number at most, about RENUABL only, in the home page's words", () => {
+    expect(SITE_CALL_SECONDS).toBe(120);
+    expect(SITE_CALLS_PER_NUMBER).toBe(2);
+    expect(refusalWords("used", "Charlie")).toMatch(/both its calls/);
+    const p = siteCallPrompt(siteCallFacts("Charlie"));
+    expect(p).toContain(SALES_HERO.sub);
+    expect(p).toContain(VOICE_INTRO.sub);
+    expect(p).toMatch(/only about what RENUABL is/);
+    expect(p).toMatch(/two minutes/);
+    expect(p).not.toMatch(/five minutes/);
   });
 });

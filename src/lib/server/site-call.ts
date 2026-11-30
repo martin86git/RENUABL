@@ -12,6 +12,7 @@ import {
   SITE_CALL_SECONDS,
   SITE_CALL_TOOL,
   SITE_CALLS_A_DAY,
+  SITE_CALLS_PER_NUMBER,
   cleanSiteBooking,
   inSiteCallHours,
   siteBookingEmail,
@@ -65,13 +66,15 @@ export async function startSiteCall(
   await query(
     `update site_calls set mobile = null where mobile is not null and booked_at is null and created_at < now() - interval '1 hour'`,
   );
-  const [again, today] = await Promise.all([
+  const [again, ever, today] = await Promise.all([
     query<{ n: number }>(
       `select count(*)::int as n from site_calls where mobile_hash = $1 and created_at > now() - make_interval(hours => $2)`,
       [hash, SITE_CALL_GAP_HOURS],
     ),
+    query<{ n: number }>(`select count(*)::int as n from site_calls where mobile_hash = $1`, [hash]),
     query<{ n: number }>(`select count(*)::int as n from site_calls where created_at > now() - interval '24 hours'`),
   ]);
+  if ((ever[0]?.n ?? 0) >= SITE_CALLS_PER_NUMBER) return { ok: false, why: "used" };
   if ((again[0]?.n ?? 0) > 0) return { ok: false, why: "again" };
   if ((today[0]?.n ?? 0) >= SITE_CALLS_A_DAY) return { ok: false, why: "busy" };
 
