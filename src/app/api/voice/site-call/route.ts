@@ -27,8 +27,7 @@ export async function POST(request: Request) {
   if (!mobile) return Response.json({ ok: false, message: SITE_CALL_WORDS.badMobile }, { status: 422 });
   const r = await startSiteCall(mobile).catch(() => ({ ok: false as const, why: "failed" as const }));
   if (!r.ok) {
-    const agent = await siteAgent().catch(() => ({ name: "Charlie" }));
-    return Response.json({ ok: false, why: r.why, message: refusalWords(r.why, agent.name) }, { status: r.why === "failed" ? 502 : 409 });
+    return Response.json({ ok: false, why: r.why, message: refusalWords(r.why) }, { status: r.why === "failed" ? 502 : 409 });
   }
   return Response.json({ ok: true, message: SITE_CALL_WORDS.calling(r.agent) });
 }
