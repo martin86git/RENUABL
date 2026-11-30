@@ -16,12 +16,10 @@ import { KnowledgeOrbit } from "./business-slides";
 import { RaysSlide } from "./rays-slide";
 import { VoiceSlide } from "./voice-slide";
 import { Wordmark } from "@/components/ui/primitives";
-import { ENTERPRISE_FROM, TOKEN_PACKS, packWords, type BillingInterval } from "@/lib/domain/design/plans";
+import { ENTERPRISE_FROM, TOKEN_PACKS, packWords } from "@/lib/domain/design/plans";
 import { CLOSING, FAQ, LOGO_LINE, PRICING, SALES_HERO, STICKY } from "@/lib/domain/design/sales-page";
-import { askSales, startPlan } from "@/lib/services/billing";
-import { PlanCodeField, type AppliedCode } from "./plan-code-field";
+import { askSales } from "@/lib/services/billing";
 import { Reveal } from "./front-hero";
-import { GET_STARTED, openGetStarted } from "./get-started";
 
 /**
  * The sign-up page for solar businesses (`/design` signed out; copy in `domain/design/sales-page.ts`, prices in
@@ -48,7 +46,6 @@ export function SalesPage({ notice, signedIn = false }: { notice?: string | null
       <Faq />
       <Closing />
       <StickySignUp />
-      <GetStartedSheet />
       <footer className="snap-end border-t border-line px-5 py-10 text-center text-xs text-muted">
         <p>RENUABL · Reburthed Pty Ltd · ABN 96 662 374 905</p>
         <p className="mt-2 space-x-4">
@@ -159,13 +156,12 @@ function Header({ signedIn }: { signedIn: boolean }) {
             </span>
           )}
           {!signedIn && (
-            <a
-              href="#pricing"
-              onClick={openGetStarted}
+            <Link
+              href="/get-started"
               className="inline-flex h-8 items-center whitespace-nowrap rounded-full bg-sun-line px-3 text-[12px] sm:h-9 sm:px-4 sm:text-[13px] font-semibold text-white hover:brightness-105"
             >
               {SALES_HERO.cta}
-            </a>
+            </Link>
           )}
         </div>
       </div>
@@ -173,82 +169,11 @@ function Header({ signedIn }: { signedIn: boolean }) {
   );
 }
 
-/** The email box that starts the plan: Stripe's page next, then back. */
-function TrialForm({
-  seats = 1,
-  interval = "month",
-  dark = false,
-  label = SALES_HERO.cta,
-  id = "plan",
-}: {
-  seats?: number;
-  interval?: BillingInterval;
-  dark?: boolean;
-  label?: string;
-  id?: string;
-}) {
-  const [email, setEmail] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [code, setCode] = useState<AppliedCode | null>(null);
-  const go = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setProblem(null);
-    const a = await startPlan({ email, seats, interval, ...(code ? { code: code.code } : {}) });
-    if (a.ok && a.url) window.location.assign(a.url);
-    else {
-      setBusy(false);
-      setProblem(a.message ?? "That didn't go through.");
-    }
-  };
-  return (
-    <form onSubmit={(e) => void go(e)} className="w-full">
-      <div
-        className={clsx(
-          "flex flex-col gap-2 rounded-2xl p-1.5 sm:flex-row",
-          dark ? "bg-white/10 ring-1 ring-white/15" : "bg-surface shadow-lift ring-1 ring-line",
-        )}
-      >
-        <label className="sr-only" htmlFor={`trial-email-${id}`}>
-          Work email
-        </label>
-        <input
-          id={`trial-email-${id}`}
-          type="email"
-          required
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Your work email"
-          className={clsx(
-            "h-12 min-w-0 flex-1 rounded-xl bg-transparent px-4 text-[16px] outline-none",
-            dark ? "text-white placeholder:text-white/50" : "text-ink placeholder:text-muted",
-          )}
-        />
-        <button
-          type="submit"
-          disabled={busy}
-          className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-sun-line px-5 text-[15px] font-semibold text-white hover:brightness-105 disabled:opacity-80"
-        >
-          {busy ? "Opening secure checkout…" : label}
-          {!busy && <ArrowRight className="size-4" aria-hidden />}
-        </button>
-      </div>
-      {problem && <p className={clsx("mt-2 text-sm", dark ? "text-sun-bright" : "text-danger")}>{problem}</p>}
-      <div className="mt-2 px-1">
-        <PlanCodeField applied={code} onApply={setCode} dark={dark} />
-      </div>
-    </form>
-  );
-}
-
-/** "Sign up": every one on the page goes to the pricing, where the plan is chosen (3 Nov 2026, Martin). */
+/** "Get started": every one on the page goes to /get-started, which makes the account first (30 Nov 2026, Martin). */
 function SignUpLink({ dark = false }: { dark?: boolean }) {
   return (
-    <a
-      href="#pricing"
-      onClick={openGetStarted}
+    <Link
+      href="/get-started"
       className={clsx(
         "inline-flex h-12 items-center gap-2 rounded-full px-7 text-[16px] font-semibold hover:brightness-105",
         dark ? "bg-white text-ink" : "bg-sun-line text-white shadow-lift",
@@ -256,7 +181,7 @@ function SignUpLink({ dark = false }: { dark?: boolean }) {
     >
       {SALES_HERO.cta}
       <ArrowRight className="size-4" aria-hidden />
-    </a>
+    </Link>
   );
 }
 
@@ -327,15 +252,14 @@ function StickySignUp() {
           <span className="block truncate text-[15px] font-semibold tracking-[-0.01em]">{STICKY.line}</span>
           <span className="block truncate text-[12.5px] text-white/55">{STICKY.offer}</span>
         </span>
-        <a
-          href="#pricing"
-          onClick={openGetStarted}
+        <Link
+          href="/get-started"
           tabIndex={show ? 0 : -1}
           className="group inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-sun-line pl-5 pr-4 text-[15px] font-semibold text-white shadow-[0_8px_24px_-8px_rgba(255,90,31,0.8)] transition hover:brightness-110"
         >
           {SALES_HERO.cta}
           <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
-        </a>
+        </Link>
         <button
           type="button"
           onClick={() => setClosed(true)}
@@ -355,11 +279,10 @@ function StickySignUp() {
 
 /**
  * The pricing, as a software pricing page (3 Nov 2026, Martin): Monthly and the 12-month plan side by side with
- * Enterprise, nothing crossed out. Each plan's Sign up opens the email box under it and goes to Stripe's checkout; the
+ * Enterprise, nothing crossed out. Each plan's Get started goes to /get-started, which makes the account first; the
  * 12-month plan is then chosen in Billing (it can't be bought at sign-up). Figures from `plans.ts` through `PRICING`.
  */
 function Pricing() {
-  const [open, setOpen] = useState<string | null>(null);
   return (
     <section id="pricing" className="snap-start scroll-mt-16 px-5 py-20 lg:px-8 lg:py-12" aria-labelledby="pricing-title">
       <Reveal className="mx-auto w-full max-w-7xl">
@@ -390,20 +313,18 @@ function Pricing() {
               featured={p.featured}
               badge={"badge" in p ? p.badge : undefined}
             >
-              {open === p.key ? (
-                <TrialForm id={p.key} label="Continue" />
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setOpen(p.key)}
+              {
+                <Link
+                  href="/get-started"
                   className={clsx(
+                    "inline-flex items-center justify-center",
                     "h-11 w-full rounded-full text-[15px] font-semibold text-white hover:brightness-110",
                     p.featured ? "bg-sun-line shadow-[0_10px_30px_-10px_rgba(255,90,31,0.7)]" : "bg-primary",
                   )}
                 >
                   {SALES_HERO.cta}
-                </button>
-              )}
+                </Link>
+              }
             </PlanCard>
           ))}
           <Enterprise />
@@ -652,67 +573,5 @@ function Closing() {
         </div>
       </Reveal>
     </section>
-  );
-}
-
-/**
- * Get started, wherever it is pressed (30 Nov 2026, Martin, from his iPhone: "The get started button is resulting in
- * nothing. It should take me somewhere to get started"). Every Get started on the page linked to #pricing, a long jump
- * up a page that snaps from slide to slide, and on his iPhone it went nowhere. Now each opens this card where the
- * reader is: their work email, then Stripe's secure page for the plan, as the pricing's own form. The link to #pricing
- * stays underneath, for a browser without scripts.
- */
-function GetStartedSheet() {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    const show = () => setOpen(true);
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener(GET_STARTED, show);
-    window.addEventListener("keydown", key);
-    return () => {
-      window.removeEventListener(GET_STARTED, show);
-      window.removeEventListener("keydown", key);
-    };
-  }, []);
-  if (!open) return null;
-  const toPricing = () => {
-    setOpen(false);
-    document.getElementById("pricing")?.scrollIntoView({ block: "start" });
-  };
-  return (
-    <div
-      className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center"
-      role="dialog"
-      aria-modal
-      aria-labelledby="get-started-title"
-    >
-      <button type="button" aria-label="Close" className="absolute inset-0 bg-black/55" onClick={() => setOpen(false)} />
-      <div className="relative w-full max-w-md rounded-t-[28px] bg-canvas p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-lift sm:rounded-[28px]">
-        <button
-          type="button"
-          aria-label="Close"
-          onClick={() => setOpen(false)}
-          className="absolute right-4 top-4 grid size-9 place-items-center rounded-full text-muted hover:bg-ink/5 hover:text-ink"
-        >
-          <X className="size-4" aria-hidden />
-        </button>
-        <h2 id="get-started-title" className="pr-10 text-[24px] font-semibold tracking-[-0.02em]">
-          Get started
-        </h2>
-        <p className="mt-2 text-[15px] text-ink-2">
-          Enter your work email, then start your plan on Stripe&apos;s secure page. You&apos;ll come straight back to set up your business.
-        </p>
-        <div className="mt-5">
-          <TrialForm id="sheet" label="Continue" />
-        </div>
-        <button
-          type="button"
-          onClick={toPricing}
-          className="mt-4 text-[14px] font-medium text-ink-2 underline-offset-4 hover:text-ink hover:underline"
-        >
-          See the pricing first
-        </button>
-      </div>
-    </div>
   );
 }

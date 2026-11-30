@@ -332,6 +332,23 @@ export function designSignInEmail(o: { link: string; minutes: number }) {
 }
 
 /**
+ * Sent when someone makes their RENUABL Business account with an email and password at /get-started (signup.ts): the
+ * link proves the email (it signs them in as any sign-in link does) and lets them send to customers. DRAFT wording.
+ */
+export function confirmBusinessEmail(o: { link: string; minutes: number; firstName: string }) {
+  return simpleEmail({
+    subject: "Confirm your email for RENUABL",
+    heading: `Welcome to RENUABL, ${plainText(o.firstName, 40) || "there"}`,
+    lines: [
+      "Tap the button to confirm this is your email. Until you do, you can set up and design, but nothing can be sent to a customer.",
+      `The link works once and expires in ${o.minutes} minutes. Lost it? Sign in with your email and press Resend on the banner.`,
+    ],
+    button: { label: "Confirm my email", href: o.link },
+    footer: "Didn't make a RENUABL account? You can ignore this email.",
+  });
+}
+
+/**
  * To a business's own listed addresses, when a customer accepts one of its proposals (the roof designer). From
  * RENUABL, about the business's own customer: who accepted and which job, and the way to the deal. Never the price,
  * the bank details or anything else of the proposal. DRAFT wording: review before launch.

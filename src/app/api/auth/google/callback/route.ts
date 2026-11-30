@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { SESSION_COOKIE } from "@/lib/domain/accounts";
 import { openSession, SESSION_COOKIE_OPTIONS } from "@/lib/server/accounts";
 import { dbConfigured } from "@/lib/server/db";
+import { markConfirmed } from "@/lib/server/design-email-confirm";
 import { GOOGLE_STATE_COOKIE, googleConfig, googleEmail } from "@/lib/server/google-sign-in";
 
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -21,6 +22,8 @@ export async function GET(request: Request) {
   if (!config || !dbConfigured() || !code || !kept || !same(kept, state)) return failed;
   const email = await googleEmail(config, code).catch(() => null);
   if (!email) return failed;
+  // Google gives only a verified email: an account made at Get started with it is now confirmed.
+  await markConfirmed(email);
   jar.set(SESSION_COOKIE, await openSession(email, "business"), SESSION_COOKIE_OPTIONS);
   return NextResponse.redirect(new URL("/design", url.origin));
 }
