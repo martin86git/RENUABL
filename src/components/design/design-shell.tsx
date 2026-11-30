@@ -801,11 +801,16 @@ function Shell({
         <MinimisedTabs />
         <div className="grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-start gap-4 px-2 pt-4">
           <div className="flex min-w-0 items-start gap-5">
-            <Link href={PATHS.home} aria-label="RENUABL, today" className="shrink-0">
-              <span className="studio-mark-full mt-[1.45rem]">
+            {/* In admin the logo reads RENUABL ADMIN, the second word in the signal orange (30 Nov 2026, Martin). */}
+            <Link href={PATHS.home} aria-label={admin ? "RENUABL Admin, today" : "RENUABL, today"} className="shrink-0">
+              <span className="studio-mark-full mt-[1.45rem] whitespace-nowrap">
                 <Wordmark className="text-[17px]" />
+                {admin && <span className="ml-1.5 select-none text-[17px] font-medium tracking-[0.28em] text-sun-line">ADMIN</span>}
               </span>
-              <RenuablMark className="studio-mark-short mt-[1.25rem]" />
+              <span className="studio-mark-short mt-[1.25rem] items-center gap-2">
+                <RenuablMark className="flex" />
+                {admin && <span className="select-none text-[12px] font-semibold tracking-[0.22em] text-sun-line">ADMIN</span>}
+              </span>
             </Link>
             {/* Search sits by the wordmark (8 Nov 2026, Martin: lost on the right among the icons): where people look
                 for it, and the left had room for the word. */}
