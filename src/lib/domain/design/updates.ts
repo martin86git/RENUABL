@@ -14,6 +14,11 @@ export interface Update {
 
 export const UPDATES: readonly Update[] = [
   {
+    day: "2026-11-30",
+    area: "Marketing",
+    words: "Marketing has Reports: open, click, unsubscribe, bounce and spam rates for every campaign, a health check, and links clicked.",
+  },
+  {
     day: "2026-11-27",
     area: "Deals",
     words: "A won or signed deal leaves the Sales pipeline for Post sale by itself. Switch it off in Settings, Pipeline automations.",
