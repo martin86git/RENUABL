@@ -48,7 +48,12 @@ export function SettingsFrame({ children }: { children: React.ReactNode }) {
                     aria-current={on ? "page" : undefined}
                     className={clsx(
                       "flex h-9 shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-md px-3 text-[13px] font-medium lg:h-8 lg:px-2.5 lg:text-[12px] lg:whitespace-normal",
-                      on ? "bg-primary text-primary-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink",
+                      // Staff's website analytics stands out in the signal orange (30 Nov 2026, Martin).
+                      item.slug === "analytics"
+                        ? "bg-sun-line font-semibold text-white hover:brightness-105 lg:h-9 lg:text-[13px]"
+                        : on
+                          ? "bg-primary text-primary-ink"
+                          : "text-ink-2 hover:bg-surface-2 hover:text-ink",
                     )}
                   >
                     <span className="truncate">{item.label}</span>

@@ -977,7 +977,7 @@ function Shell({
                 onSetup={retail && !account.demo ? openSetup : undefined}
                 staff={account.staff ? { demo: !!account.staffViewing, hq: HQ_PATH } : undefined}
                 usage={kind !== "inspector" ? `${PATHS.settings}/usage` : undefined}
-                analytics={account.staff ? "/admin/analytics" : undefined}
+                analytics={account.staff ? "/design/analytics" : undefined}
                 on={
                   settingsOn ||
                   path.startsWith(PATHS.updates) ||

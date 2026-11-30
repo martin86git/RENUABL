@@ -556,7 +556,17 @@ export function ProfileMenu(props: {
             </Link>
           )}
           {props.connections && row("Connections", props.connections.href, Users, props.connections.waiting)}
-          {props.analytics && row("Website analytics", props.analytics, ChartLine)}
+          {props.analytics && (
+            // Staff's own website analytics, in the signal orange and larger so it stands out (30 Nov 2026, Martin).
+            <Link
+              href={props.analytics}
+              onClick={() => setOpen(false)}
+              className="mx-1 my-1 flex items-center gap-3 rounded-xl bg-sun-line px-3 py-3 text-[15px] font-semibold text-white shadow-sm hover:brightness-105"
+            >
+              <ChartLine className="size-5" aria-hidden /> <span className="flex-1">Website analytics</span>
+              <span className="text-[11px] font-medium uppercase tracking-wide text-white/80">Staff</span>
+            </Link>
+          )}
           {props.onSetup && (
             <button
               type="button"
