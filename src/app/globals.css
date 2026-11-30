@@ -2345,6 +2345,10 @@ html.sol-phone-open .dock-lip {
 
 @media (max-width: 1023.98px) and (pointer: coarse) {
   body:has(.sol-panel :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select):focus)
+    aside.sol-panel,
+  html.sol-phone-open:has(
+      :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select):focus
+    )
     aside.sol-panel {
     height: var(--vv-h, 100dvh);
   }
