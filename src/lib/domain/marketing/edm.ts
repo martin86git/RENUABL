@@ -157,10 +157,30 @@ export const WIDTH_KINDS = ["bar", "image", "tiles", "video"] as const;
 export const hasWidth = (kind: EdmBlockKind): boolean => (WIDTH_KINDS as readonly string[]).includes(kind);
 /** A block's width: its own, else the usual one (a top bar to the card's edge, the rest the column). */
 export const blockWidthOf = (b: Pick<EdmBlock, "kind" | "width">): BlockWidth => b.width ?? (b.kind === "bar" ? "full" : "column");
-/** The space each side of a block, in the email's pixels. */
-export const blockSide = (b: Pick<EdmBlock, "kind" | "width">): number => BLOCK_WIDTH_SIDE[blockWidthOf(b)];
+/** The space each side of a block, in the email's pixels. One dragged to a size of its own has the whole card to sit in. */
+export const blockSide = (b: Pick<EdmBlock, "kind" | "width" | "px">): number => BLOCK_WIDTH_SIDE[b.px ? "full" : blockWidthOf(b)];
 /** How wide a picture in the block may be, in the email's pixels. */
-export const blockInner = (b: Pick<EdmBlock, "kind" | "width">): number => EDM_WIDTH - 2 * blockSide(b);
+export const blockInner = (b: Pick<EdmBlock, "kind" | "width" | "px">): number => b.px ?? EDM_WIDTH - 2 * blockSide(b);
+
+/**
+ * A picture dragged by its corner to a width of its own, in the email's pixels (30 Nov 2026, Martin: "the ability to
+ * resize uploaded images. so dragging on its box from a corner"): a picture, picture tiles together, or a video's still.
+ * Its shape is kept and it sits in the middle; on a phone it is never wider than the screen.
+ */
+export const SIZE_KINDS = ["image", "tiles", "video"] as const;
+export const hasSize = (kind: EdmBlockKind): boolean => (SIZE_KINDS as readonly string[]).includes(kind);
+export const PICTURE_PX = { min: 96, max: EDM_WIDTH - 2 * 16, snap: 8 } as const;
+
+/** A dragged width as kept: a whole number between the limits. */
+export const cleanPx = (v: unknown): number | null =>
+  typeof v === "number" && Number.isFinite(v) ? Math.round(Math.min(PICTURE_PX.max, Math.max(PICTURE_PX.min, v))) : null;
+
+/** What letting go at a width keeps: one of the set widths when it is within reach of it, else a size of its own. */
+export function sizePatch(kind: EdmBlockKind, width: number): Pick<EdmBlock, "width" | "px"> {
+  const px = cleanPx(width) ?? PICTURE_PX.max;
+  const set = BLOCK_WIDTHS.find((w) => Math.abs(EDM_WIDTH - 2 * BLOCK_WIDTH_SIDE[w] - px) <= PICTURE_PX.snap);
+  return set ? { width: set === blockWidthOf({ kind }) ? undefined : set, px: undefined } : { width: undefined, px };
+}
 
 export const BUTTON_SHAPES = ["pill", "rounded", "square"] as const;
 export type ButtonShape = (typeof BUTTON_SHAPES)[number];
@@ -219,6 +239,8 @@ export interface EdmBlock {
   label?: string;
   /** How wide it is drawn (`BLOCK_WIDTHS`); left out while the usual one for its kind. */
   width?: BlockWidth;
+  /** A width of its own in the email's pixels, dragged by a corner (`SIZE_KINDS`); it wins over `width`. */
+  px?: number;
   /** A heading's or the words' typeface (EDM_FONTS); left out while Modern. */
   font?: EdmFont;
   /** A heading's or the words' size; left out while medium. */
@@ -676,6 +698,7 @@ export function cleanBlock(raw: unknown, i = 0): EdmBlock | null {
     ...(kind === "heading" || kind === "text" ? typeFields(r) : {}),
     ...(cleanColour(r.fill, "") ? { fill: cleanColour(r.fill, "") } : {}),
     ...widthField(r.width, kind),
+    ...(hasSize(kind) && cleanPx(r.px) !== null ? { px: cleanPx(r.px)! } : {}),
   };
 }
 
@@ -1028,8 +1051,8 @@ function renderLetter(content: EdmContent, brand: EdmBrand, sender: EdmSender, f
   let linkAt = 0;
   const next = () => esc(links.click(linkAt, linkList[linkAt++]));
   const a = (href: string, words: string) => `<a href="${href}" target="_blank" style="color:#1155cc">${words}</a>`;
-  const img = (src: string, alt: string) =>
-    `<img src="${esc(src)}" alt="${esc(alt)}" width="${EDM_INNER}" style="display:block;width:100%;max-width:${EDM_INNER}px;height:auto;border:0">`;
+  const img = (src: string, alt: string, px?: number) =>
+    `<img src="${esc(src)}" alt="${esc(alt)}" width="${px ?? EDM_INNER}" style="display:block;width:100%;max-width:${px ?? EDM_INNER}px;height:auto;border:0${px ? ";margin:0 auto" : ""}">`;
   const p = (inner: string) => `<p style="margin:0 0 14px">${inner}</p>`;
   const parts: string[] = [];
   for (const b of content.blocks) {
@@ -1045,7 +1068,7 @@ function renderLetter(content: EdmContent, brand: EdmBrand, sender: EdmSender, f
     else if (b.kind === "bar" && b.url)
       parts.push(p(`${esc(merge(b.text, fields))} ${a(next(), esc(merge(b.label ?? "", fields) || BAR_BUTTON))}`));
     else if (b.kind === "image" && b.imageId) {
-      const pic = img(links.image(b.imageId), merge(b.text, fields));
+      const pic = img(links.image(b.imageId), merge(b.text, fields), b.px);
       parts.push(`<div style="margin:0 0 14px">${b.url ? a(next(), pic) : pic}</div>`);
     } else if (b.kind === "tiles")
       for (const t of filledTiles(b)) {
@@ -1087,7 +1110,7 @@ function renderLetter(content: EdmContent, brand: EdmBrand, sender: EdmSender, f
       const key = videoStillKey(b.imageId, b.url);
       const src =
         key && links.video ? links.video(key, cleanColour(brand.colour).replace("#", "")) : b.imageId ? links.image(b.imageId) : null;
-      parts.push(`${src ? `<div style="margin:0 0 6px">${a(href, img(src, `Play: ${line}`))}</div>` : ""}${p(a(href, esc(line)))}`);
+      parts.push(`${src ? `<div style="margin:0 0 6px">${a(href, img(src, `Play: ${line}`, b.px))}</div>` : ""}${p(a(href, esc(line)))}`);
     } else if (b.kind === "countdown" && b.endsAt) {
       const label = merge(b.text, fields);
       parts.push(p(`${label ? `<strong>${esc(label)}</strong><br>` : ""}${esc(endsWords(b.endsAt))}`));
@@ -1108,6 +1131,12 @@ function renderLetter(content: EdmContent, brand: EdmBrand, sender: EdmSender, f
     links.pixel ? `<img src="${esc(links.pixel)}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">` : ""
   }</div></body></html>`;
 }
+
+/** What a dragged block holds, in the middle at its own width; anything else as it is. */
+const sized = (b: Pick<EdmBlock, "px">, html: string): string =>
+  b.px
+    ? `<table role="presentation" align="center" width="${b.px}" cellpadding="0" cellspacing="0" style="width:100%;max-width:${b.px}px;margin:0 auto"><tr><td>${html}</td></tr></table>`
+    : html;
 
 /** A designed email: the card on grey, the logo, headings, buttons in the brand colour. */
 function renderDesigned(content: EdmContent, brand: EdmBrand, sender: EdmSender, fields: MergeFields, links: RenderLinks): RenderedEdm {
@@ -1159,13 +1188,13 @@ function renderDesigned(content: EdmContent, brand: EdmBrand, sender: EdmSender,
       textParts.push(t);
     } else if (b.kind === "image" && b.imageId) {
       const inner = blockInner(b);
-      const img = `<img src="${esc(links.image(b.imageId))}" alt="${esc(merge(b.text, fields))}" width="${inner}" style="display:block;width:100%;max-width:${inner}px;height:auto;border:0;border-radius:8px">`;
+      const img = `<img src="${esc(links.image(b.imageId))}" alt="${esc(merge(b.text, fields))}" width="${inner}" style="display:block;width:100%;max-width:${inner}px;height:auto;border:0;border-radius:8px${b.px ? ";margin:0 auto" : ""}">`;
       let cell = img;
       if (b.url) {
         cell = `<a href="${esc(links.click(linkAt, linkList[linkAt]))}" target="_blank">${img}</a>`;
         linkAt++;
       }
-      rows.push(`<tr><td style="padding:12px ${blockSide(b)}px">${cell}</td></tr>`);
+      rows.push(`<tr><td${b.px ? ' align="center"' : ""} style="padding:12px ${blockSide(b)}px">${cell}</td></tr>`);
       if (b.text) textParts.push(`[${merge(b.text, fields)}]`);
     } else if (b.kind === "tiles") {
       // Only tiles with a picture are sent; an empty spot in the builder is left out.
@@ -1202,7 +1231,7 @@ function renderDesigned(content: EdmContent, brand: EdmBrand, sender: EdmSender,
         );
       }
       rows.push(
-        `<tr><td style="padding:12px ${blockSide(b)}px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${trs.join("")}</table></td></tr>`,
+        `<tr><td style="padding:12px ${blockSide(b)}px 0">${sized(b, `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${trs.join("")}</table>`)}</td></tr>`,
       );
     } else if (b.kind === "steps") {
       // Each step a row: its picture on the left, then its number, title, words and link; numbered in order.
@@ -1310,7 +1339,7 @@ function renderDesigned(content: EdmContent, brand: EdmBrand, sender: EdmSender,
         ? `<a href="${esc(href)}" target="_blank" style="text-decoration:none"><img src="${esc(src)}" alt="${esc(`Play: ${line}`)}" width="${blockInner(b)}" style="display:block;width:100%;max-width:${blockInner(b)}px;height:auto;border:0;border-radius:8px"></a>`
         : "";
       inner += `<div style="padding:${src ? 10 : 0}px 0 0;text-align:${align}"><a href="${esc(href)}" target="_blank" style="${font};font-size:14px;font-weight:600;color:${colour};text-decoration:none">&#9654;&nbsp;${esc(line)}</a></div>`;
-      rows.push(`<tr><td style="padding:12px ${blockSide(b)}px">${inner}</td></tr>`);
+      rows.push(`<tr><td style="padding:12px ${blockSide(b)}px">${sized(b, inner)}</td></tr>`);
       textParts.push(`${line}: ${href}`);
     } else if (b.kind === "countdown") {
       // The timer is a picture drawn at each open; the line over it, the units and the end in words are text.

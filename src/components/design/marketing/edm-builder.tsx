@@ -30,7 +30,16 @@ import {
   PanelTop,
   PaintBucket,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import { cn } from "@/components/ui/primitives";
 import {
   SITE_LOGOS,
@@ -70,7 +79,10 @@ import {
   BLOCK_WIDTH_WORDS,
   blockSide,
   blockWidthOf,
+  blockInner,
+  hasSize,
   hasWidth,
+  sizePatch,
   fromNameOf,
   lookOf,
   letterWarnings,
@@ -996,6 +1008,14 @@ function CanvasBlock({
   const align = b.align === "center" ? "center" : "left";
   const tiles = (b.tiles ?? []).filter((t) => t.imageId);
   const cols = cleanColumns(b.columns);
+  // The width being dragged, until it is let go.
+  const [livePx, setLivePx] = useState<number | null>(null);
+  const shown: EdmBlock = livePx === null ? b : { ...b, px: livePx };
+  const sizer = (view: ReactNode) => (
+    <PictureSizer block={b} live={livePx} onLive={setLivePx} picked={picked} onChange={onChange}>
+      {view}
+    </PictureSizer>
+  );
   return (
     <div
       onClick={(e) => (e.stopPropagation(), onPick())}
@@ -1010,12 +1030,12 @@ function CanvasBlock({
         ...(picked ? {} : { outlineColor: `color-mix(in srgb, ${ink.words} 28%, transparent)` }),
         ...(b.fill && b.kind !== "bar" ? { background: b.fill } : {}),
         // The block's width as the email draws it: the builder's own margin and padding make the column (32 px a side).
-        ...(hasWidth(b.kind) ? { marginInline: 20 + blockSide(b) - 32 } : {}),
+        ...(hasWidth(b.kind) ? { marginInline: 20 + blockSide(shown) - 32 } : {}),
       }}
     >
       <div
         className={cn(
-          "absolute -top-4 right-2 z-10 pl-1.5 items-center gap-0.5 rounded-full border border-line bg-surface py-0.5 pr-0.5 shadow-[var(--shadow-soft)]",
+          "absolute -top-4 right-2 z-20 pl-1.5 items-center gap-0.5 rounded-full border border-line bg-surface py-0.5 pr-0.5 shadow-[var(--shadow-soft)]",
           picked ? "flex" : "hidden group-hover:flex",
         )}
       >
@@ -1102,11 +1122,20 @@ function CanvasBlock({
         </div>
       )}
       {b.kind === "image" &&
-        (picked ? (
+        (b.imageId ? (
+          <>
+            {sizer(
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={`/api/m/i/${b.imageId}`} alt={b.text} draggable={false} className="block w-full rounded-lg" />,
+            )}
+            {picked && (
+              <div className="mt-3">
+                <ImageFields block={b} onChange={onChange} />
+              </div>
+            )}
+          </>
+        ) : picked ? (
           <ImageFields block={b} onChange={onChange} />
-        ) : b.imageId ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/api/m/i/${b.imageId}`} alt={b.text} className="block w-full rounded-lg" />
         ) : (
           <div className="grid aspect-[16/7] place-items-center rounded-lg border border-dashed border-line-strong text-[13px] text-muted">
             <span className="flex items-center gap-1.5">
@@ -1118,19 +1147,21 @@ function CanvasBlock({
         (picked ? (
           <TilesFields block={b} onChange={onChange} />
         ) : tiles.length ? (
-          <div className={cn("grid gap-3", cols === 1 ? "grid-cols-1" : cols === 2 ? "grid-cols-2" : "grid-cols-3")}>
-            {tiles.map((t, i) => (
-              <div key={i}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/m/i/${t.imageId}`} alt={t.text} className="block w-full rounded-lg" />
-                {t.text && (
-                  <p className="pt-2 text-[13px]" style={{ textAlign: align, color: ink.words }}>
-                    {t.text}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
+          sizer(
+            <div className={cn("grid gap-3", cols === 1 ? "grid-cols-1" : cols === 2 ? "grid-cols-2" : "grid-cols-3")}>
+              {tiles.map((t, i) => (
+                <div key={i}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/api/m/i/${t.imageId}`} alt={t.text} className="block w-full rounded-lg" />
+                  {t.text && (
+                    <p className="pt-2 text-[13px]" style={{ textAlign: align, color: ink.words }}>
+                      {t.text}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>,
+          )
         ) : (
           <div className="grid aspect-[16/5] place-items-center rounded-lg border border-dashed border-line-strong text-[13px] text-muted">
             <span className="flex items-center gap-1.5">
@@ -1162,7 +1193,12 @@ function CanvasBlock({
       )}
       {b.kind === "social" && <SocialPills socials={b.socials ?? []} look={cleanSocialLook(b.socialLook)} colour={colour} align={align} />}
       {b.kind === "social" && picked && <SocialFields block={b} onChange={onChange} />}
-      {b.kind === "video" && <VideoView block={b} colour={colour} align={align} />}
+      {b.kind === "video" &&
+        (videoStillKey(b.imageId, b.url) ? (
+          sizer(<VideoView block={b} colour={colour} align={align} />)
+        ) : (
+          <VideoView block={b} colour={colour} align={align} />
+        ))}
       {b.kind === "video" && picked && <VideoFields block={b} onChange={onChange} />}
       {b.kind === "countdown" && (
         <>
@@ -1438,10 +1474,7 @@ function ImageFields({ block: b, onChange }: { block: EdmBlock; onChange: (patch
           pick(e.dataTransfer.files?.[0]);
         }}
       >
-        {b.imageId ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/api/m/i/${b.imageId}`} alt="" className="h-16 w-24 rounded-lg object-cover ring-1 ring-line" />
-        ) : (
+        {!b.imageId && (
           <div className="grid h-16 w-24 place-items-center rounded-lg bg-canvas text-muted ring-1 ring-line">
             <ImagePlus className="size-5" />
           </div>
@@ -2149,7 +2182,7 @@ function BarView({
  * column the words and pictures sit in, or narrower. The block in the builder takes the width as it is picked.
  */
 function WidthField({ block: b, onChange }: { block: EdmBlock; onChange: (patch: BlockPatch) => void }) {
-  const now = blockWidthOf(b);
+  const now = b.px ? null : blockWidthOf(b);
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
       <span className="text-[12px] font-medium text-muted">Width</span>
@@ -2160,7 +2193,7 @@ function WidthField({ block: b, onChange }: { block: EdmBlock; onChange: (patch:
             type="button"
             role="radio"
             aria-checked={now === w}
-            onClick={() => onChange(() => ({ width: w === blockWidthOf({ kind: b.kind }) ? undefined : w }))}
+            onClick={() => onChange(() => ({ px: undefined, width: w === blockWidthOf({ kind: b.kind }) ? undefined : w }))}
             className={cn(
               "rounded-full px-3 py-1 text-[12px] font-medium",
               now === w ? "bg-surface text-ink shadow-[var(--shadow-soft)]" : "text-muted hover:text-ink",
@@ -2170,7 +2203,123 @@ function WidthField({ block: b, onChange }: { block: EdmBlock; onChange: (patch:
           </button>
         ))}
       </div>
-      <span className="text-[11px] text-muted">Column lines it up with the words and pictures.</span>
+      <span className="text-[11px] text-muted">
+        {b.px
+          ? `Your own size, ${b.px} px. Pick one of these to go back.`
+          : b.kind === "tiles"
+            ? "Or press away from this block and drag a corner of the pictures."
+            : hasSize(b.kind)
+              ? "Or drag a corner of the picture."
+              : "Column lines it up with the words and pictures."}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * A block's picture at the size it will be sent, with a round on each corner to drag it larger or smaller (30 Nov 2026,
+ * Martin). It keeps its shape and stays in the middle, so both sides move together; near Full, Column or Narrow it clicks
+ * to that. A double click on a corner puts it back; with it in focus + and − resize it and 0 puts it back.
+ */
+function PictureSizer({
+  block: b,
+  live,
+  onLive,
+  picked,
+  onChange,
+  children,
+}: {
+  block: EdmBlock;
+  live: number | null;
+  onLive: (px: number | null) => void;
+  picked: boolean;
+  onChange: (patch: BlockPatch) => void;
+  children: ReactNode;
+}) {
+  const frame = useRef<HTMLDivElement>(null);
+  const now = live ?? blockInner(b);
+  const keep = (px: number) => onChange((x) => sizePatch(x.kind, px));
+  const reset = () => onChange(() => ({ px: undefined, width: undefined }));
+
+  const drag = (e: ReactPointerEvent<HTMLElement>, side: -1 | 1) => {
+    if (e.button !== 0 || !frame.current) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const from = { x: e.clientX, w: frame.current.getBoundingClientRect().width };
+    const target = e.currentTarget;
+    target.setPointerCapture(e.pointerId);
+    let last: number | null = null;
+    const move = (ev: PointerEvent) => {
+      if (last === null && Math.abs(ev.clientX - from.x) < 3) return;
+      // Set against the size it is kept at, so a canvas narrower than the email (a phone's) drags in proportion.
+      const px = blockInner(b) * ((from.w + 2 * side * (ev.clientX - from.x)) / from.w);
+      last = blockInner({ kind: b.kind, ...sizePatch(b.kind, px) });
+      onLive(last);
+    };
+    const done = (ev: PointerEvent) => {
+      target.removeEventListener("pointermove", move);
+      target.removeEventListener("pointerup", done);
+      target.removeEventListener("pointercancel", done);
+      onLive(null);
+      if (ev.type === "pointerup" && last !== null && last !== blockInner(b)) keep(last);
+    };
+    target.addEventListener("pointermove", move);
+    target.addEventListener("pointerup", done);
+    target.addEventListener("pointercancel", done);
+  };
+
+  const onKey = (e: ReactKeyboardEvent) => {
+    if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
+    const step = e.shiftKey ? 60 : 20;
+    if (e.key === "+" || e.key === "=") keep(now + step);
+    else if (e.key === "-" || e.key === "_") keep(now - step);
+    else if (e.key === "0") reset();
+    else return;
+    e.preventDefault();
+  };
+
+  const lit = live !== null || picked;
+  return (
+    <div
+      ref={frame}
+      tabIndex={0}
+      role="group"
+      aria-label={`Picture, ${now} pixels wide. Drag a corner to resize it; plus and minus resize it, 0 puts it back.`}
+      onKeyDown={onKey}
+      className="group/size relative mx-auto rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sun-line"
+      style={b.px || live !== null ? { maxWidth: now } : undefined}
+    >
+      {children}
+      {live !== null && (
+        <span className="pointer-events-none absolute top-2 left-2 rounded-md bg-ink/80 px-2 py-0.5 text-[11.5px] font-medium text-white tabular-nums">
+          {now} px
+          {BLOCK_WIDTHS.filter((w) => blockInner({ kind: b.kind, width: w }) === now).map((w) => ` · ${BLOCK_WIDTH_WORDS[w]}`)}
+        </span>
+      )}
+      {(
+        [
+          ["-top-2 -left-2", -1, "nwse"],
+          ["-top-2 -right-2", 1, "nesw"],
+          ["-bottom-2 -left-2", -1, "nesw"],
+          ["-right-2 -bottom-2", 1, "nwse"],
+        ] as const
+      ).map(([at, side, cursor]) => (
+        <span
+          key={at}
+          aria-hidden
+          data-corner={at}
+          title="Drag to resize · double-click to put it back"
+          onPointerDown={(e) => drag(e, side)}
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => (e.stopPropagation(), reset())}
+          className={cn(
+            "absolute z-10 size-4 touch-none rounded-full border-2 border-white bg-sun-line shadow-md transition-opacity",
+            at,
+            cursor === "nwse" ? "cursor-nwse-resize" : "cursor-nesw-resize",
+            lit ? "opacity-100" : "opacity-0 group-hover/size:opacity-100",
+          )}
+        />
+      ))}
     </div>
   );
 }
