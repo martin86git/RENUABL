@@ -26,6 +26,7 @@ const PAGES = [
   "/contact",
   "/offer-terms",
   "/marketplace",
+  "/get-started",
 ];
 
 export function analyticsPath(pathname: string): boolean {
@@ -42,7 +43,8 @@ export const KEY_EVENTS = {
   "demo-sent": "Sent a demo request",
   "try-demo": "Started the self-serve demo",
   "pricing-view": "Saw the pricing",
-  "signup-start": "Started signing up (email in)",
+  "signup-start": "Pressed Make my account on Get started",
+  "account-made": "Made a RENUABL Business account",
   "checkout-open": "Sent to Stripe checkout",
   "signup-done": "Signed up (back from Stripe)",
   "enterprise-sent": "Sent an Enterprise enquiry",
@@ -280,7 +282,9 @@ export const FUNNELS: { key: string; title: string; steps: FunnelStep[] }[] = [
     steps: [
       { label: "Visited the front page", page: "/" },
       { label: "Saw the pricing", event: "pricing-view" },
-      { label: "Put their email in", event: "signup-start" },
+      { label: "Opened Get started", page: "/get-started" },
+      { label: "Pressed Make my account", event: "signup-start" },
+      { label: "Made an account", event: "account-made" },
       { label: "Sent to Stripe checkout", event: "checkout-open" },
       { label: "Signed up", event: "signup-done" },
     ],

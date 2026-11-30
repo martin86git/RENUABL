@@ -54,6 +54,7 @@ import { BuilderPanel, Hint, useProposalBuilder } from "./proposal-builder";
 import { PriceCheck } from "./design-quote";
 import { UnsavedDesign } from "./unsaved-design";
 import { DatasheetCheck } from "./proposal-datasheets";
+import { ProposalInsightsCard } from "./proposal-insights-card";
 import type { ProductSheetStanding } from "@/lib/domain/design/proposal-datasheets";
 import { priceAdvice } from "@/lib/domain/design/price-check";
 import { usePricePoints } from "@/lib/services/price-check";
@@ -670,6 +671,8 @@ export function ProposalStudio({ jobId }: { jobId: string }) {
               )}
             </div>
           )}
+          {/* What the customer read and pressed on it (30 Nov 2026). */}
+          {latest && <ProposalInsightsCard jobId={jobId} refreshKey={latest.version} />}
         </div>
       </aside>
 

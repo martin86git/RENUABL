@@ -34,6 +34,7 @@ export const EDM_BLOCK_KINDS = [
   "countdown",
   "video",
   "bar",
+  "steps",
 ] as const;
 export type EdmBlockKind = (typeof EDM_BLOCK_KINDS)[number];
 
@@ -50,6 +51,7 @@ export const EDM_BLOCK_WORDS: Record<EdmBlockKind, string> = {
   countdown: "Countdown",
   video: "Video",
   bar: "Top bar",
+  steps: "Numbered steps",
 };
 
 export type EdmAlign = "left" | "center";
@@ -86,6 +88,20 @@ export interface EdmProduct {
 }
 
 export const PRODUCT_BUTTON = "Find out more";
+
+/**
+ * One row of a numbered steps block (27 Nov 2026, Martin, from Xero's invoicing email: a cover, then "1 Customise your
+ * invoice, 2 Accept instant online payments…", each a picture beside its number, title, words and a link). Numbered in
+ * order; a step is sent once it has a title.
+ */
+export interface EdmStep {
+  imageId: string | null;
+  title: string;
+  text: string;
+  /** The link's words; blank is "Find out more". */
+  label: string;
+  url: string | null;
+}
 
 /** The places a social links block can point to, in the order they are offered. */
 export const SOCIAL_NETWORKS = ["facebook", "instagram", "linkedin", "youtube", "tiktok", "x", "website"] as const;
@@ -127,6 +143,45 @@ export type TileColumns = (typeof TILE_COLUMNS)[number];
  * text"), on a Button block and on a Top bar's button. Each is left out of the block while it is the usual one, so an
  * email made before reads as it did: a Button is a pill, a bar's button rounded, both medium, in the brand colour.
  */
+/**
+ * How wide a block is drawn across the email (27 Nov 2026, Martin: "i want the ability to resize the horizontal sections",
+ * a top bar wider than the picture under it): to the card's edge, the column the words and pictures sit in, or narrower.
+ * Kept on the bar, a picture, picture tiles and a video; left out while it is the usual one for its kind.
+ */
+export const BLOCK_WIDTHS = ["full", "column", "narrow"] as const;
+export type BlockWidth = (typeof BLOCK_WIDTHS)[number];
+export const BLOCK_WIDTH_WORDS: Record<BlockWidth, string> = { full: "Full", column: "Column", narrow: "Narrow" };
+/** The space each side, in pixels of the 680 px email, for each width. */
+export const BLOCK_WIDTH_SIDE: Record<BlockWidth, number> = { full: 16, column: 32, narrow: 96 };
+export const WIDTH_KINDS = ["bar", "image", "tiles", "video"] as const;
+export const hasWidth = (kind: EdmBlockKind): boolean => (WIDTH_KINDS as readonly string[]).includes(kind);
+/** A block's width: its own, else the usual one (a top bar to the card's edge, the rest the column). */
+export const blockWidthOf = (b: Pick<EdmBlock, "kind" | "width">): BlockWidth => b.width ?? (b.kind === "bar" ? "full" : "column");
+/** The space each side of a block, in the email's pixels. One dragged to a size of its own has the whole card to sit in. */
+export const blockSide = (b: Pick<EdmBlock, "kind" | "width" | "px">): number => BLOCK_WIDTH_SIDE[b.px ? "full" : blockWidthOf(b)];
+/** How wide a picture in the block may be, in the email's pixels. */
+export const blockInner = (b: Pick<EdmBlock, "kind" | "width" | "px">): number => b.px ?? EDM_WIDTH - 2 * blockSide(b);
+
+/**
+ * A picture dragged by its corner to a width of its own, in the email's pixels (30 Nov 2026, Martin: "the ability to
+ * resize uploaded images. so dragging on its box from a corner"): a picture, picture tiles together, or a video's still.
+ * Its shape is kept and it sits in the middle; on a phone it is never wider than the screen.
+ */
+export const SIZE_KINDS = ["image", "tiles", "video"] as const;
+export const hasSize = (kind: EdmBlockKind): boolean => (SIZE_KINDS as readonly string[]).includes(kind);
+export const PICTURE_PX = { min: 96, max: EDM_WIDTH - 2 * 16, snap: 8 } as const;
+
+/** A dragged width as kept: a whole number between the limits. */
+export const cleanPx = (v: unknown): number | null =>
+  typeof v === "number" && Number.isFinite(v) ? Math.round(Math.min(PICTURE_PX.max, Math.max(PICTURE_PX.min, v))) : null;
+
+/** What letting go at a width keeps: one of the set widths when it is within reach of it, else a size of its own. */
+export function sizePatch(kind: EdmBlockKind, width: number): Pick<EdmBlock, "width" | "px"> {
+  const px = cleanPx(width) ?? PICTURE_PX.max;
+  const set = BLOCK_WIDTHS.find((w) => Math.abs(EDM_WIDTH - 2 * BLOCK_WIDTH_SIDE[w] - px) <= PICTURE_PX.snap);
+  return set ? { width: set === blockWidthOf({ kind }) ? undefined : set, px: undefined } : { width: undefined, px };
+}
+
 export const BUTTON_SHAPES = ["pill", "rounded", "square"] as const;
 export type ButtonShape = (typeof BUTTON_SHAPES)[number];
 export const BUTTON_SHAPE_WORDS: Record<ButtonShape, string> = { pill: "Pill", rounded: "Rounded", square: "Square" };
@@ -162,6 +217,8 @@ export interface EdmBlock {
   socialLook?: SocialLook;
   /** A products block's products, laid out `columns` across. */
   products?: EdmProduct[];
+  /** A numbered steps block's steps, one a row. */
+  steps?: EdmStep[];
   /** A countdown's end, a wall-clock time in the market ("YYYY-MM-DDTHH:mm", countdown.ts); null until set. */
   endsAt?: string | null;
   /**
@@ -180,6 +237,106 @@ export interface EdmBlock {
   wide?: boolean;
   /** A top bar's button words (its `text` is the line beside the button, its `url` where the button goes). */
   label?: string;
+  /** How wide it is drawn (`BLOCK_WIDTHS`); left out while the usual one for its kind. */
+  width?: BlockWidth;
+  /** A width of its own in the email's pixels, dragged by a corner (`SIZE_KINDS`); it wins over `width`. */
+  px?: number;
+  /** A heading's or the words' typeface (EDM_FONTS); left out while Modern. */
+  font?: EdmFont;
+  /** A heading's or the words' size; left out while medium. */
+  textSize?: EdmTextSize;
+}
+
+/**
+ * Typefaces for a heading or the words (27 Nov 2026, Martin: "i need font options and font size options"). Only faces
+ * that inboxes have to hand, each with its fallbacks: an email can't count on a web font, and Gmail and Outlook drop them.
+ * More of them since the same day (Martin: "i need more font type options"), in three groups (`FONT_GROUPS`): a face a
+ * reader's device hasn't got is drawn in the next of its list, each list ending in one every device has.
+ */
+export const EDM_FONTS = [
+  "modern",
+  "clean",
+  "friendly",
+  "wide",
+  "geometric",
+  "soft",
+  "narrow",
+  "classic",
+  "elegant",
+  "bookish",
+  "newspaper",
+  "editorial",
+  "slab",
+  "heavy",
+  "poster",
+  "handwritten",
+  "typewriter",
+] as const;
+export type EdmFont = (typeof EDM_FONTS)[number];
+export const FONT_WORDS: Record<EdmFont, string> = {
+  modern: "Modern",
+  clean: "Clean",
+  friendly: "Friendly",
+  wide: "Wide",
+  geometric: "Geometric",
+  soft: "Soft",
+  narrow: "Narrow",
+  classic: "Classic",
+  elegant: "Elegant",
+  bookish: "Bookish",
+  newspaper: "Newspaper",
+  editorial: "Editorial",
+  slab: "Slab",
+  heavy: "Heavy",
+  poster: "Poster",
+  handwritten: "Handwritten",
+  typewriter: "Typewriter",
+};
+/** The faces by kind, as the builder lists them. Every face is in exactly one. */
+export const FONT_GROUPS: readonly { name: string; fonts: readonly EdmFont[] }[] = [
+  { name: "Plain", fonts: ["modern", "clean", "friendly", "wide", "geometric", "soft", "narrow"] },
+  { name: "Serif", fonts: ["classic", "elegant", "bookish", "newspaper", "editorial", "slab"] },
+  { name: "Display", fonts: ["heavy", "poster", "handwritten", "typewriter"] },
+];
+export const FONT_STACKS: Record<EdmFont, string> = {
+  modern: "Inter,Segoe UI,Helvetica,Arial,sans-serif",
+  clean: "'Helvetica Neue',Helvetica,Arial,sans-serif",
+  friendly: "'Trebuchet MS',Verdana,Tahoma,sans-serif",
+  wide: "Verdana,Geneva,Tahoma,sans-serif",
+  geometric: "Futura,'Century Gothic','Avenir Next',Avenir,'Trebuchet MS',Arial,sans-serif",
+  soft: "Optima,Candara,'Gill Sans','Gill Sans MT',Calibri,Arial,sans-serif",
+  narrow: "'Arial Narrow','Helvetica Neue Condensed','Roboto Condensed',Arial,sans-serif",
+  classic: "Georgia,'Times New Roman',Times,serif",
+  elegant: "'Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif",
+  bookish: "Garamond,Baskerville,'Baskerville Old Face','Hoefler Text','Times New Roman',serif",
+  newspaper: "'Times New Roman',Times,serif",
+  editorial: "Didot,'Bodoni MT','Bodoni 72','Playfair Display',Georgia,serif",
+  slab: "Rockwell,'Rockwell Nova','Roboto Slab','Courier New',Georgia,serif",
+  heavy: "'Arial Black','Helvetica Neue','Segoe UI Black',Arial,sans-serif",
+  poster: "Impact,Haettenschweiler,'Franklin Gothic Bold','Arial Narrow',Arial,sans-serif",
+  handwritten: "'Segoe Script','Bradley Hand','Brush Script MT','Comic Sans MS',cursive",
+  typewriter: "'Courier New',Courier,monospace",
+};
+export const EDM_TEXT_SIZES = ["small", "medium", "large", "xl"] as const;
+export type EdmTextSize = (typeof EDM_TEXT_SIZES)[number];
+export const TEXT_SIZE_WORDS: Record<EdmTextSize, string> = { small: "S", medium: "M", large: "L", xl: "XL" };
+/** Pixels for a heading and for the words at each size; medium is what they always were. */
+export const TEXT_SIZE_PX: Record<"heading" | "text", Record<EdmTextSize, number>> = {
+  heading: { small: 19, medium: 24, large: 30, xl: 36 },
+  text: { small: 13, medium: 15, large: 17, xl: 19 },
+};
+
+type TypeBlock = Pick<EdmBlock, "kind" | "font" | "textSize">;
+/** A heading's or the words' typeface, as drawn. */
+export const fontStackOf = (b: Pick<EdmBlock, "font">): string => FONT_STACKS[b.font ?? "modern"];
+/** A heading's or the words' size in pixels, as drawn. */
+export const textPxOf = (b: TypeBlock): number => TEXT_SIZE_PX[b.kind === "heading" ? "heading" : "text"][b.textSize ?? "medium"];
+
+/** The typeface and size as kept: only real choices, and neither while it is the usual. */
+function typeFields(r: Record<string, unknown>): Partial<EdmBlock> {
+  const font = (EDM_FONTS as readonly unknown[]).includes(r.font) ? (r.font as EdmFont) : null;
+  const size = (EDM_TEXT_SIZES as readonly unknown[]).includes(r.textSize) ? (r.textSize as EdmTextSize) : null;
+  return { ...(font && font !== "modern" ? { font } : {}), ...(size && size !== "medium" ? { textSize: size } : {}) };
 }
 
 /** What a new top bar says, and its button (26 Nov 2026, Martin: Xero's "Ready to choose a plan? Buy now"). */
@@ -228,7 +385,8 @@ export function letterWarnings(c: EdmContent): string[] {
       (b.kind === "image" && b.imageId ? 1 : 0) +
       (b.kind === "video" && b.url ? 1 : 0) +
       filledTiles(b).length +
-      filledProducts(b).filter((p) => p.imageId).length,
+      filledProducts(b).filter((p) => p.imageId).length +
+      filledSteps(b).filter((p) => p.imageId).length,
     0,
   );
   const links = edmLinks(c.blocks).length;
@@ -269,6 +427,68 @@ export interface EdmBrand {
   address: string | null;
   /** The business's logo at the top of every email (a marketing picture's id); without it, its name in words. */
   logoId: string | null;
+  /**
+   * The logos the business keeps to switch between (27 Nov 2026, Martin: "upload these into the marketing area… so i
+   * can switch between logos"), newest first, up to `LOGOS_MAX`; the one in use is `logoId`.
+   */
+  logos: EdmLogo[];
+}
+
+/** A logo kept for emails: its picture, whether it is drawn larger (one with a line under it needs the room), and which of the site's own it came from. */
+export interface EdmLogo {
+  id: string;
+  large: boolean;
+  site?: SiteLogo;
+}
+
+export const LOGOS_MAX = 6;
+/** How a larger logo is drawn: tall enough for a line under a wordmark to be read. */
+export const LOGO_LARGE = { height: 67, maxWidth: 320 };
+
+/** RENUABL's own logos, files of the site, which its own business can add to its kept logos in one press. */
+export const SITE_LOGOS = {
+  plain: { label: "RENUABL", path: "/brand/renuabl-logo.png", large: false },
+  tagline: { label: "RENUABL with its line", path: "/brand/renuabl-logo-tagline-email.png", large: true },
+} as const;
+export type SiteLogo = keyof typeof SITE_LOGOS;
+export const SITE_LOGO_KEYS = Object.keys(SITE_LOGOS) as SiteLogo[];
+
+/** The kept logos, each once, the one in use always among them. */
+export function cleanLogos(raw: unknown, inUse: string | null = null): EdmLogo[] {
+  const out: EdmLogo[] = [];
+  for (const v of Array.isArray(raw) ? raw : []) {
+    const r = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+    const id = imageIdOf(r.id);
+    if (!id || out.some((l) => l.id === id)) continue;
+    const site = SITE_LOGO_KEYS.find((k) => k === r.site);
+    out.push({ id, large: r.large === true, ...(site ? { site } : {}) });
+  }
+  if (inUse && !out.some((l) => l.id === inUse)) out.unshift({ id: inUse, large: false });
+  // Never the one in use dropped for room.
+  return out.length > LOGOS_MAX ? [...out.filter((l) => l.id === inUse), ...out.filter((l) => l.id !== inUse)].slice(0, LOGOS_MAX) : out;
+}
+
+/** The brand with this logo in use: kept at the front if new, left where it is if already kept. */
+export function withLogo(brand: EdmBrand, id: string, as: { large?: boolean; site?: SiteLogo } = {}): EdmBrand {
+  const kept = brand.logos.some((l) => l.id === id);
+  const logos = kept ? brand.logos : [{ id, large: as.large === true, ...(as.site ? { site: as.site } : {}) }, ...brand.logos];
+  return { ...brand, logoId: id, logos: cleanLogos(logos, id) };
+}
+
+/** The brand without this kept logo; if it was the one in use, the business's name shows in words until another is picked. */
+export function withoutLogo(brand: EdmBrand, id: string): EdmBrand {
+  const logoId = brand.logoId === id ? null : brand.logoId;
+  return { ...brand, logoId, logos: brand.logos.filter((l) => l.id !== id) };
+}
+
+/** The logo in use drawn regular or larger. */
+export function withLogoSize(brand: EdmBrand, large: boolean): EdmBrand {
+  return { ...brand, logos: brand.logos.map((l) => (l.id === brand.logoId ? { ...l, large } : l)) };
+}
+
+/** How tall and how wide at most the logo in use is drawn. */
+export function logoBox(brand: EdmBrand): { height: number; maxWidth: number } {
+  return brand.logos.find((l) => l.id === brand.logoId)?.large ? LOGO_LARGE : { height: LOGO_HEIGHT, maxWidth: 240 };
 }
 
 export const DEFAULT_BRAND: EdmBrand = {
@@ -278,6 +498,7 @@ export const DEFAULT_BRAND: EdmBrand = {
   reason: "You're receiving this because you're one of our customers or contacts.",
   address: null,
   logoId: null,
+  logos: [],
 };
 
 export const EDM_LIMITS = {
@@ -294,6 +515,9 @@ export const EDM_LIMITS = {
   productName: 80,
   price: 40,
   productText: 240,
+  steps: 5,
+  stepTitle: 80,
+  stepText: 300,
 } as const;
 
 const line = (v: unknown, max: number) =>
@@ -403,6 +627,25 @@ export function cleanProducts(raw: unknown): EdmProduct[] {
   });
 }
 
+/** A numbered steps block's steps: up to the limit, each cleaned as its own fields are. */
+export function cleanSteps(raw: unknown): EdmStep[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, EDM_LIMITS.steps).map((p) => {
+    const r = (p && typeof p === "object" ? p : {}) as Record<string, unknown>;
+    const url = cleanLink(r.url);
+    return {
+      imageId: imageIdOf(r.imageId),
+      title: line(r.title, EDM_LIMITS.stepTitle),
+      text: line(r.text, EDM_LIMITS.stepText),
+      label: line(r.label, EDM_LIMITS.label),
+      url: url && !url.startsWith("mailto:") ? url : null,
+    };
+  });
+}
+
+/** A numbered steps block's steps that have a title: the ones an email shows, numbered in this order. */
+export const filledSteps = (b: EdmBlock): EdmStep[] => (b.kind === "steps" ? (b.steps ?? []).filter((p) => p.title) : []);
+
 /** A products block's products that have a name: the ones an email shows. */
 export const filledProducts = (b: EdmBlock): EdmProduct[] => (b.kind === "products" ? (b.products ?? []).filter((p) => p.name) : []);
 
@@ -438,7 +681,7 @@ export function cleanBlock(raw: unknown, i = 0): EdmBlock | null {
     text:
       kind === "text"
         ? words(r.text, max)
-        : kind === "divider" || kind === "tiles" || kind === "spacer" || kind === "social" || kind === "products"
+        : kind === "divider" || kind === "tiles" || kind === "spacer" || kind === "social" || kind === "products" || kind === "steps"
           ? ""
           : line(r.text, max),
     url: kind === "button" || kind === "image" || kind === "bar" ? cleanLink(r.url) : kind === "video" ? webLink(r.url) : null,
@@ -448,11 +691,22 @@ export function cleanBlock(raw: unknown, i = 0): EdmBlock | null {
     ...(kind === "spacer" ? { space: cleanSpace(r.space) } : {}),
     ...(kind === "social" ? { socials: cleanSocials(r.socials), socialLook: cleanSocialLook(r.socialLook) } : {}),
     ...(kind === "products" ? { products: cleanProducts(r.products), columns: cleanColumns(r.columns) } : {}),
+    ...(kind === "steps" ? { steps: cleanSteps(r.steps) } : {}),
     ...(kind === "countdown" ? { endsAt: cleanEndsAt(r.endsAt) } : {}),
     ...(kind === "bar" ? { label: line(r.label, EDM_LIMITS.label) } : {}),
     ...(kind === "button" || kind === "bar" ? buttonFields(r, kind) : {}),
+    ...(kind === "heading" || kind === "text" ? typeFields(r) : {}),
     ...(cleanColour(r.fill, "") ? { fill: cleanColour(r.fill, "") } : {}),
+    ...widthField(r.width, kind),
+    ...(hasSize(kind) && cleanPx(r.px) !== null ? { px: cleanPx(r.px)! } : {}),
   };
+}
+
+/** A block's width as kept: only a real one, on a kind that has one, and not the usual one for its kind. */
+function widthField(raw: unknown, kind: EdmBlockKind): Partial<EdmBlock> {
+  if (!hasWidth(kind) || !(BLOCK_WIDTHS as readonly unknown[]).includes(raw)) return {};
+  const width = raw as BlockWidth;
+  return width === blockWidthOf({ kind }) ? {} : { width };
 }
 
 type ButtonBlock = Pick<EdmBlock, "kind" | "shape" | "size" | "colour" | "wide">;
@@ -588,6 +842,7 @@ export function cleanBrand(raw: unknown): EdmBrand {
     reason: line(r.reason, 240) || DEFAULT_BRAND.reason,
     address: line(r.address, 200) || null,
     logoId: imageIdOf(r.logoId),
+    logos: cleanLogos(r.logos, imageIdOf(r.logoId)),
   };
 }
 
@@ -619,9 +874,11 @@ export function edmLinks(blocks: EdmBlock[]): string[] {
         ? filledSocials(b).map((s) => s.url!)
         : b.kind === "products"
           ? filledProducts(b).flatMap((p) => (p.url ? [p.url] : []))
-          : (b.kind === "button" || b.kind === "image" || b.kind === "video" || b.kind === "bar") && b.url
-            ? [b.url]
-            : [],
+          : b.kind === "steps"
+            ? filledSteps(b).flatMap((p) => (p.url ? [p.url] : []))
+            : (b.kind === "button" || b.kind === "image" || b.kind === "video" || b.kind === "bar") && b.url
+              ? [b.url]
+              : [],
   );
 }
 
@@ -632,6 +889,7 @@ export function newBlockId(rand: () => number = Math.random): string {
 
 export const EMPTY_TILE: EdmTile = { imageId: null, text: "", url: null };
 export const EMPTY_PRODUCT: EdmProduct = { imageId: null, name: "", price: "", text: "", label: "", url: null };
+export const EMPTY_STEP: EdmStep = { imageId: null, title: "", text: "", label: "", url: null };
 
 export function newBlock(kind: EdmBlockKind, rand?: () => number): EdmBlock {
   const text =
@@ -657,6 +915,7 @@ export function newBlock(kind: EdmBlockKind, rand?: () => number): EdmBlock {
     ...(kind === "spacer" ? { space: "medium" as const } : {}),
     ...(kind === "social" ? { socials: [], socialLook: "icons" as const } : {}),
     ...(kind === "products" ? { products: [EMPTY_PRODUCT, EMPTY_PRODUCT], columns: 2 as const } : {}),
+    ...(kind === "steps" ? { steps: [EMPTY_STEP, EMPTY_STEP, EMPTY_STEP] } : {}),
     ...(kind === "countdown" ? { endsAt: null } : {}),
     ...(kind === "bar" ? { label: BAR_BUTTON } : {}),
   };
@@ -736,11 +995,25 @@ export interface EdmSender {
    * 2026, Martin: RENUABL's own emails carry the website's logo). None, or not https, and the name is written as before.
    */
   logo?: string | null;
+  /** The same logo drawn light, for an email on a dark ground (27 Nov 2026: RENUABL's black wordmark vanished on a dark email). */
+  logoOnDark?: string | null;
 }
 
-/** The email's top line: the sender's logo when there is a safe one, else its name. */
-export function headerCell(sender: EdmSender): string {
-  const logo = sender.logo && /^https:\/\/[^\s"'<>]+$/.test(sender.logo) ? sender.logo : null;
+/** Whether an email's ground is dark enough that light marks read better on it than dark ones. */
+export const darkGround = (background: string) => contrastRatio("#ffffff", background) > contrastRatio("#000000", background);
+
+/**
+ * Where an uploaded logo is asked for. On a light ground it is asked for with a glow (27 Nov 2026, Martin: on his
+ * phone the logo was black on a dark screen): a phone's mail app in dark mode darkens the email's ground and leaves
+ * pictures alone, so a dark logo is served with a soft white glow that can't be seen on white and outlines it on dark
+ * (`glowLogo` in design-images.ts; a logo that isn't dark on a clear ground comes back unchanged).
+ */
+export const logoSrc = (address: string, background: string) => (darkGround(background) ? address : `${address}?glow=1`);
+
+/** The email's top line: the sender's logo when there is a safe one (its light one on a dark ground), else its name. */
+export function headerCell(sender: EdmSender, dark = false): string {
+  const wanted = dark && sender.logoOnDark ? sender.logoOnDark : sender.logo;
+  const logo = wanted && /^https:\/\/[^\s"'<>]+$/.test(wanted) ? wanted : null;
   return logo
     ? `<img src="${esc(logo)}" alt="${esc(sender.name || "Logo")}" width="132" style="display:block;width:132px;max-width:132px;height:auto;border:0">`
     : esc(sender.name);
@@ -778,8 +1051,8 @@ function renderLetter(content: EdmContent, brand: EdmBrand, sender: EdmSender, f
   let linkAt = 0;
   const next = () => esc(links.click(linkAt, linkList[linkAt++]));
   const a = (href: string, words: string) => `<a href="${href}" target="_blank" style="color:#1155cc">${words}</a>`;
-  const img = (src: string, alt: string) =>
-    `<img src="${esc(src)}" alt="${esc(alt)}" width="${EDM_INNER}" style="display:block;width:100%;max-width:${EDM_INNER}px;height:auto;border:0">`;
+  const img = (src: string, alt: string, px?: number) =>
+    `<img src="${esc(src)}" alt="${esc(alt)}" width="${px ?? EDM_INNER}" style="display:block;width:100%;max-width:${px ?? EDM_INNER}px;height:auto;border:0${px ? ";margin:0 auto" : ""}">`;
   const p = (inner: string) => `<p style="margin:0 0 14px">${inner}</p>`;
   const parts: string[] = [];
   for (const b of content.blocks) {
@@ -795,7 +1068,7 @@ function renderLetter(content: EdmContent, brand: EdmBrand, sender: EdmSender, f
     else if (b.kind === "bar" && b.url)
       parts.push(p(`${esc(merge(b.text, fields))} ${a(next(), esc(merge(b.label ?? "", fields) || BAR_BUTTON))}`));
     else if (b.kind === "image" && b.imageId) {
-      const pic = img(links.image(b.imageId), merge(b.text, fields));
+      const pic = img(links.image(b.imageId), merge(b.text, fields), b.px);
       parts.push(`<div style="margin:0 0 14px">${b.url ? a(next(), pic) : pic}</div>`);
     } else if (b.kind === "tiles")
       for (const t of filledTiles(b)) {
@@ -817,6 +1090,18 @@ function renderLetter(content: EdmContent, brand: EdmBrand, sender: EdmSender, f
         ].filter(Boolean);
         parts.push(`${pic ? `<div style="margin:0 0 8px">${href ? a(href, pic) : pic}</div>` : ""}${p(lines.join("<br>"))}`);
       }
+    else if (b.kind === "steps")
+      filledSteps(b).forEach((st, n) => {
+        const title = `${n + 1}. ${merge(st.title, fields)}`;
+        const href = st.url ? next() : null;
+        const pic = st.imageId ? img(links.image(st.imageId), title) : "";
+        const lines = [
+          `<strong>${esc(title)}</strong>`,
+          st.text ? esc(merge(st.text, fields)) : "",
+          href ? a(href, esc(merge(st.label, fields) || PRODUCT_BUTTON)) : "",
+        ].filter(Boolean);
+        parts.push(`${pic ? `<div style="margin:0 0 8px">${href ? a(href, pic) : pic}</div>` : ""}${p(lines.join("<br>"))}`);
+      });
     else if (b.kind === "divider") parts.push(`<hr style="border:0;border-top:1px solid #dadce0;margin:18px 0">`);
     else if (b.kind === "spacer") parts.push(`<div style="height:${SPACER_SIZES[cleanSpace(b.space)]}px"></div>`);
     else if (b.kind === "video" && b.url) {
@@ -825,7 +1110,7 @@ function renderLetter(content: EdmContent, brand: EdmBrand, sender: EdmSender, f
       const key = videoStillKey(b.imageId, b.url);
       const src =
         key && links.video ? links.video(key, cleanColour(brand.colour).replace("#", "")) : b.imageId ? links.image(b.imageId) : null;
-      parts.push(`${src ? `<div style="margin:0 0 6px">${a(href, img(src, `Play: ${line}`))}</div>` : ""}${p(a(href, esc(line)))}`);
+      parts.push(`${src ? `<div style="margin:0 0 6px">${a(href, img(src, `Play: ${line}`, b.px))}</div>` : ""}${p(a(href, esc(line)))}`);
     } else if (b.kind === "countdown" && b.endsAt) {
       const label = merge(b.text, fields);
       parts.push(p(`${label ? `<strong>${esc(label)}</strong><br>` : ""}${esc(endsWords(b.endsAt))}`));
@@ -846,6 +1131,12 @@ function renderLetter(content: EdmContent, brand: EdmBrand, sender: EdmSender, f
     links.pixel ? `<img src="${esc(links.pixel)}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">` : ""
   }</div></body></html>`;
 }
+
+/** What a dragged block holds, in the middle at its own width; anything else as it is. */
+const sized = (b: Pick<EdmBlock, "px">, html: string): string =>
+  b.px
+    ? `<table role="presentation" align="center" width="${b.px}" cellpadding="0" cellspacing="0" style="width:100%;max-width:${b.px}px;margin:0 auto"><tr><td>${html}</td></tr></table>`
+    : html;
 
 /** A designed email: the card on grey, the logo, headings, buttons in the brand colour. */
 function renderDesigned(content: EdmContent, brand: EdmBrand, sender: EdmSender, fields: MergeFields, links: RenderLinks): RenderedEdm {
@@ -874,7 +1165,7 @@ function renderDesigned(content: EdmContent, brand: EdmBrand, sender: EdmSender,
       const label = merge(b.label ?? "", fields) || BAR_BUTTON;
       const font = "font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif";
       rows.push(
-        `<tr><td style="padding:8px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${ground};border-radius:12px"><tr><td style="padding:14px 18px;${font};font-size:15px;line-height:1.35;color:${on.heading}">${esc(words)}</td><td align="right" style="padding:10px 14px 10px 0;white-space:nowrap"><a href="${esc(href)}" target="_blank" style="${buttonCss(b, colour)}">${esc(label)}</a></td></tr></table></td></tr>`,
+        `<tr><td style="padding:8px ${blockSide(b)}px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${ground};border-radius:12px"><tr><td style="padding:14px 18px;${font};font-size:15px;line-height:1.35;color:${on.heading}">${esc(words)}</td><td align="right" style="padding:10px 14px 10px 0;white-space:nowrap"><a href="${esc(href)}" target="_blank" style="${buttonCss(b, colour)}">${esc(label)}</a></td></tr></table></td></tr>`,
       );
       textParts.push(`${words} ${label}: ${href}`);
       continue;
@@ -882,7 +1173,7 @@ function renderDesigned(content: EdmContent, brand: EdmBrand, sender: EdmSender,
     if (b.kind === "heading" && b.text) {
       const t = merge(b.text, fields);
       rows.push(
-        `<tr><td style="padding:8px 32px 4px;text-align:${align};font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif;font-size:24px;line-height:1.25;font-weight:600;color:${ink.heading}">${esc(t)}</td></tr>`,
+        `<tr><td style="padding:8px 32px 4px;text-align:${align};font-family:${fontStackOf(b)};font-size:${textPxOf(b)}px;line-height:1.25;font-weight:600;color:${ink.heading}">${esc(t)}</td></tr>`,
       );
       textParts.push(t.toUpperCase());
     } else if (b.kind === "text" && b.text) {
@@ -892,17 +1183,18 @@ function renderDesigned(content: EdmContent, brand: EdmBrand, sender: EdmSender,
         .map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`)
         .join("");
       rows.push(
-        `<tr><td style="padding:8px 32px;text-align:${align};font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:${ink.words}">${paras}</td></tr>`,
+        `<tr><td style="padding:8px 32px;text-align:${align};font-family:${fontStackOf(b)};font-size:${textPxOf(b)}px;line-height:1.6;color:${ink.words}">${paras}</td></tr>`,
       );
       textParts.push(t);
     } else if (b.kind === "image" && b.imageId) {
-      const img = `<img src="${esc(links.image(b.imageId))}" alt="${esc(merge(b.text, fields))}" width="${EDM_INNER}" style="display:block;width:100%;max-width:${EDM_INNER}px;height:auto;border:0;border-radius:8px">`;
+      const inner = blockInner(b);
+      const img = `<img src="${esc(links.image(b.imageId))}" alt="${esc(merge(b.text, fields))}" width="${inner}" style="display:block;width:100%;max-width:${inner}px;height:auto;border:0;border-radius:8px${b.px ? ";margin:0 auto" : ""}">`;
       let cell = img;
       if (b.url) {
         cell = `<a href="${esc(links.click(linkAt, linkList[linkAt]))}" target="_blank">${img}</a>`;
         linkAt++;
       }
-      rows.push(`<tr><td style="padding:12px 32px">${cell}</td></tr>`);
+      rows.push(`<tr><td${b.px ? ' align="center"' : ""} style="padding:12px ${blockSide(b)}px">${cell}</td></tr>`);
       if (b.text) textParts.push(`[${merge(b.text, fields)}]`);
     } else if (b.kind === "tiles") {
       // Only tiles with a picture are sent; an empty spot in the builder is left out.
@@ -910,7 +1202,7 @@ function renderDesigned(content: EdmContent, brand: EdmBrand, sender: EdmSender,
       if (!tiles.length) continue;
       const cols = Math.min(cleanColumns(b.columns), tiles.length) as TileColumns;
       const gap = 12;
-      const width = Math.floor((EDM_INNER - gap * (cols - 1)) / cols);
+      const width = Math.floor((blockInner(b) - gap * (cols - 1)) / cols);
       const cells = tiles.map((t) => {
         const caption = merge(t.text, fields);
         const img = `<img src="${esc(links.image(t.imageId!))}" alt="${esc(caption)}" width="${width}" style="display:block;width:100%;max-width:${width}px;height:auto;border:0;border-radius:8px">`;
@@ -939,7 +1231,39 @@ function renderDesigned(content: EdmContent, brand: EdmBrand, sender: EdmSender,
         );
       }
       rows.push(
-        `<tr><td style="padding:12px 32px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${trs.join("")}</table></td></tr>`,
+        `<tr><td style="padding:12px ${blockSide(b)}px 0">${sized(b, `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${trs.join("")}</table>`)}</td></tr>`,
+      );
+    } else if (b.kind === "steps") {
+      // Each step a row: its picture on the left, then its number, title, words and link; numbered in order.
+      const steps = filledSteps(b);
+      if (!steps.length) continue;
+      const font = "font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif";
+      const picW = Math.floor(EDM_INNER * 0.46);
+      const trs = steps.map((st, n) => {
+        const title = merge(st.title, fields);
+        const href = st.url ? links.click(linkAt, linkList[linkAt]) : null;
+        if (st.url) linkAt++;
+        const label = merge(st.label, fields) || PRODUCT_BUTTON;
+        const pic = st.imageId
+          ? `<td width="46%" valign="middle" style="padding:0 20px ${n < steps.length - 1 ? 22 : 0}px 0"><img src="${esc(links.image(st.imageId))}" alt="${esc(title)}" width="${picW}" style="display:block;width:100%;max-width:${picW}px;height:auto;border:0;border-radius:14px"></td>`
+          : "";
+        const words = [
+          `<div style="width:34px;height:34px;line-height:34px;border-radius:50%;background:${colour};color:#ffffff;${font};font-size:16px;font-weight:700;text-align:center">${n + 1}</div>`,
+          `<div style="padding-top:12px;${font};font-size:19px;line-height:1.3;font-weight:700;color:${ink.heading}">${esc(title)}</div>`,
+          st.text
+            ? `<div style="padding-top:6px;${font};font-size:14px;line-height:1.5;color:${ink.words}">${esc(merge(st.text, fields))}</div>`
+            : "",
+          href
+            ? `<div style="padding-top:12px;${font};font-size:14px;font-weight:600"><a href="${esc(href)}" target="_blank" style="color:${colour};text-decoration:underline">${esc(label)}</a> <span style="color:${colour}">&rarr;</span></div>`
+            : "",
+        ].join("");
+        textParts.push(
+          [`${n + 1}. ${title}`, st.text ? merge(st.text, fields) : "", href ? `${label}: ${href}` : ""].filter(Boolean).join("\n"),
+        );
+        return `<tr>${pic}<td valign="middle" style="padding:0 0 ${n < steps.length - 1 ? 22 : 0}px">${words}</td></tr>`;
+      });
+      rows.push(
+        `<tr><td style="padding:16px ${blockSide(b)}px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${trs.join("")}</table></td></tr>`,
       );
     } else if (b.kind === "products") {
       // A product is sent once it has a name; its picture and button only when given.
@@ -1012,10 +1336,10 @@ function renderDesigned(content: EdmContent, brand: EdmBrand, sender: EdmSender,
       const font = "font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif";
       const src = key && links.video ? links.video(key, colour.replace("#", "")) : b.imageId ? links.image(b.imageId) : null;
       let inner = src
-        ? `<a href="${esc(href)}" target="_blank" style="text-decoration:none"><img src="${esc(src)}" alt="${esc(`Play: ${line}`)}" width="${EDM_INNER}" style="display:block;width:100%;max-width:${EDM_INNER}px;height:auto;border:0;border-radius:8px"></a>`
+        ? `<a href="${esc(href)}" target="_blank" style="text-decoration:none"><img src="${esc(src)}" alt="${esc(`Play: ${line}`)}" width="${blockInner(b)}" style="display:block;width:100%;max-width:${blockInner(b)}px;height:auto;border:0;border-radius:8px"></a>`
         : "";
       inner += `<div style="padding:${src ? 10 : 0}px 0 0;text-align:${align}"><a href="${esc(href)}" target="_blank" style="${font};font-size:14px;font-weight:600;color:${colour};text-decoration:none">&#9654;&nbsp;${esc(line)}</a></div>`;
-      rows.push(`<tr><td style="padding:12px 32px">${inner}</td></tr>`);
+      rows.push(`<tr><td style="padding:12px ${blockSide(b)}px">${sized(b, inner)}</td></tr>`);
       textParts.push(`${line}: ${href}`);
     } else if (b.kind === "countdown") {
       // The timer is a picture drawn at each open; the line over it, the units and the end in words are text.
@@ -1087,8 +1411,8 @@ function renderDesigned(content: EdmContent, brand: EdmBrand, sender: EdmSender,
     preview ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preview)}</div>` : ""
   }<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="${EDM_WIDTH}" cellpadding="0" cellspacing="0" style="width:100%;max-width:${EDM_WIDTH}px;background:${style.background};border-radius:16px">${above.length ? `<tr><td style="height:8px;line-height:8px;font-size:1px">&nbsp;</td></tr>${above.join("")}` : ""}<tr><td style="padding:28px 32px 8px;font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;color:${ink0.heading}">${
     brand.logoId
-      ? `<img src="${esc(links.image(brand.logoId))}" alt="${esc(sender.name)}" height="${LOGO_HEIGHT}" style="display:block;height:${LOGO_HEIGHT}px;width:auto;max-width:240px;border:0">`
-      : headerCell(sender)
+      ? `<img src="${esc(logoSrc(links.image(brand.logoId), style.background))}" alt="${esc(sender.name)}" height="${logoBox(brand).height}" style="display:block;height:${logoBox(brand).height}px;width:auto;max-width:${logoBox(brand).maxWidth}px;border:0">`
+      : headerCell(sender, darkGround(style.background))
   }</td></tr>${body.join(
     "",
   )}<tr><td style="padding:24px 32px 28px"></td></tr></table><table role="presentation" width="${EDM_WIDTH}" cellpadding="0" cellspacing="0" style="width:100%;max-width:${EDM_WIDTH}px"><tr><td style="padding:16px 32px;font-family:Inter,Segoe UI,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#7b7d84;text-align:center">${footHtml}</td></tr></table>${

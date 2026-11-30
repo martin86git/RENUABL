@@ -41,6 +41,13 @@ export interface ReadinessInput {
   inverterKw: number;
   /** Inverters on the design that can't go on the home's supply (three phase on single), by name (`supply-match.ts`). */
   supplyClash?: readonly string[];
+  /**
+   * The system the home already has, when this design keeps it (`existing-system.ts`): its panels and its inverter's
+   * rating, kW. Never counted against the design's own inverter; its inverter counts towards the connection's total.
+   */
+  existing?: { kw: number; inverterKw: number } | null;
+  /** The design has a battery: with existing panels kept and none added, it is a battery on its own. */
+  battery?: boolean;
 }
 
 /** A single-phase connection's usual export limit without the distributor's approval, kW (VERIFY with each network). */
@@ -52,11 +59,52 @@ const letter = (i: number) => String.fromCharCode(65 + i);
 export function readiness(input: ReadinessInput): ReadinessItem[] {
   const items: ReadinessItem[] = [];
   const add = (item: ReadinessItem) => items.push(item);
+  const there = input.existing ?? null;
+  const totalKw = Math.round((input.inverterKw + (there?.inverterKw ?? 0)) * 100) / 100;
+  const exportCheck = () => {
+    if (input.phase !== "single" || !(totalKw > SINGLE_PHASE_EXPORT_KW)) return;
+    add({
+      id: "export",
+      state: "check",
+      label: "Export limit",
+      words: `${totalKw} kW of inverter on single phase${there?.inverterKw ? ` (${there.inverterKw} kW of it already there)` : ""}: the distributor's pre-approval or export limiting is needed above ${SINGLE_PHASE_EXPORT_KW} kW. Check the network's rule from the NMI.`,
+    });
+  };
   if (input.panels === 0) {
-    add({ id: "panels", state: "fix", label: "Panels", words: "Put panels on the roof.", goTo: "trace" });
+    // A battery on its own beside the panels the home already has: nothing to lay or string.
+    if (!(there && there.kw > 0 && input.battery)) {
+      add({ id: "panels", state: "fix", label: "Panels", words: "Put panels on the roof.", goTo: "trace" });
+      return items;
+    }
+    add({ id: "panels", state: "pass", label: "Panels", words: `None added: a battery beside the ${there.kw} kW already on the home.` });
+    if (input.missing)
+      add({
+        id: "priced",
+        state: "fix",
+        label: "Quote",
+        words: `${input.missing} ${input.missing === 1 ? "line has" : "lines have"} no cost on file.`,
+        goTo: "quote",
+      });
+    add(
+      input.undecided.length
+        ? {
+            id: "costs",
+            state: "fix",
+            label: "Decided on each job",
+            words: `Include or leave out: ${input.undecided.join(", ").toLowerCase()}.`,
+            goTo: "quote",
+          }
+        : { id: "costs", state: "pass", label: "Decided on each job", words: "Each one decided." },
+    );
+    exportCheck();
     return items;
   }
-  add({ id: "panels", state: "pass", label: "Panels", words: `${input.panels} on the roof.` });
+  add({
+    id: "panels",
+    state: "pass",
+    label: "Panels",
+    words: `${input.panels} on the roof${there && there.kw > 0 ? `, beside the ${there.kw} kW already there (not counted against this design's inverter)` : ""}.`,
+  });
   add(
     input.inverters
       ? { id: "inverter", state: "pass", label: "Inverter", words: "Chosen." }
@@ -163,13 +211,7 @@ export function readiness(input: ReadinessInput): ReadinessItem[] {
   );
   if (input.solarVic.on && input.solarVic.bar)
     add({ id: "solarVic", state: "fix", label: "Solar Victoria", words: `The rebate is on, but: ${input.solarVic.bar}`, goTo: "quote" });
-  if (input.phase === "single" && input.inverterKw > SINGLE_PHASE_EXPORT_KW)
-    add({
-      id: "export",
-      state: "check",
-      label: "Export limit",
-      words: `${input.inverterKw} kW of inverter on single phase: the distributor's pre-approval or export limiting is needed above ${SINGLE_PHASE_EXPORT_KW} kW. Check the network's rule from the NMI.`,
-    });
+  exportCheck();
   return items;
 }
 
@@ -181,6 +223,26 @@ export function readinessLight(items: readonly ReadinessItem[]): { ready: boolea
     check: items.filter((i) => i.state === "check").length,
   };
 }
+
+/**
+ * The words under "Ready to install." when the light turns green (26 Nov 2026, Martin: "a message like this appearing
+ * when a design is complete"). Only what really passed is named, and what is still worth a check is said beside it.
+ */
+export function readyWords(items: readonly ReadinessItem[]): { passed: string; toCheck: string | null } {
+  const pass = (id: ReadinessItem["id"]) => items.some((i) => i.id === id && i.state === "pass");
+  const named = [pass("strings") ? "strings" : null, pass("ratio") ? "inverter limits" : null, pass("edges") ? "clearances" : null].filter(
+    (x): x is string => x !== null,
+  );
+  const list = named.length > 1 ? `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}` : (named[0] ?? "");
+  const check = items.filter((i) => i.state === "check").length;
+  return {
+    passed: list ? `${list[0].toUpperCase()}${list.slice(1)}, checked as you draw.` : "Every check that can be made from here, passed.",
+    toCheck: check ? `${check} still worth a check.` : null,
+  };
+}
+
+/** How long the Ready to install message stays before it goes by itself, ms. */
+export const READY_MOMENT_MS = 4500;
 
 /** A check's light: green passed, amber worth a look, red to fix, none while it doesn't apply yet. */
 export type CheckLight = "pass" | "check" | "fix";

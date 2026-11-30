@@ -37,6 +37,7 @@ import { MemberAvatar } from "./member-avatar";
 import { SignInPageSection } from "./sign-in-page-section";
 import { ScreenLockSection } from "./screen-lock-settings";
 import { OwnerOnlySection } from "./owner-only-section";
+import { flushAnalytics, trackEvent } from "@/lib/services/site-analytics";
 import { importDeviceWork, listSavedRoofs, rememberRoof, type DesignRoof } from "@/lib/services/design-store";
 
 const SIGN_IN = "/design/sign-in";
@@ -325,6 +326,8 @@ function PlanStep({ account, onSkip }: { account: Extract<DesignAccount, { signe
   const go = async () => {
     setBusy(true);
     setProblem(null);
+    trackEvent("checkout-open");
+    flushAnalytics();
     const failed = await choosePlan(account.email, seats, code?.code);
     if (failed) {
       setBusy(false);

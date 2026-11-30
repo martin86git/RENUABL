@@ -14,9 +14,122 @@ export interface Update {
 
 export const UPDATES: readonly Update[] = [
   {
+    day: "2026-11-30",
+    area: "Billing",
+    words: "Growth (marketing email and custom proposals) is now $59 a month, including GST.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Front page",
+    words: "Get started opens its own page: make your account with Google or your email, then choose your plan.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Deals",
+    words:
+      "Each visit your customer makes to their proposal is on the deal's timeline: how long, where their time went and what they pressed.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Proposals",
+    words: "The proposal screen shows what your customer read, the systems they pressed, what they missed and what it may mean.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Marketing",
+    words: "Marketing has Reports: open, click, unsubscribe, bounce and spam rates for every campaign, a health check, and links clicked.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Marketing",
+    words:
+      "In the email builder, a block's tools (Improve, centre, move, remove) now sit above the block instead of over its first line of words.",
+  },
+  {
+    day: "2026-11-27",
+    area: "Deals",
+    words: "A won or signed deal leaves the Sales pipeline for Post sale by itself. Switch it off in Settings, Pipeline automations.",
+  },
+  {
+    day: "2026-11-27",
+    area: "Design tool",
+    words: "Designer: fill in the solar, inverter and battery a home already has. Kept, it counts in the yield and the bill.",
+  },
+  {
+    day: "2026-11-27",
+    area: "Everywhere",
+    words: "Every page has a close button beside minimise: it takes you back without keeping a tab.",
+  },
+  {
+    day: "2026-11-27",
+    area: "Marketing",
+    words: "A dark logo on your emails now reads on a phone in dark mode too: it is outlined in white when the phone darkens the email.",
+  },
+  {
+    day: "2026-11-27",
+    area: "CRM",
+    words: "Bring in from HubSpot has Check first: how many deals would join one already here, and which might be doubles.",
+  },
+  {
+    day: "2026-11-27",
+    area: "Support",
+    words: "Add screenshots or photos to a support ticket or a reply: choose, paste or drop them in.",
+  },
+  {
+    day: "2026-11-27",
+    area: "Marketing",
+    words: "Email builder: every logo you upload is kept. Hover your logo and press Switch logo to pick another or draw it larger.",
+  },
+  {
+    day: "2026-11-27",
+    area: "Marketing",
+    words: "In a sequence, Add from a campaign starts an email from one you have already built, as a copy you can change.",
+  },
+  {
+    day: "2026-11-27",
+    area: "Marketing",
+    words: "Email headings and words have 17 fonts to choose from, grouped as Plain, Serif and Display.",
+  },
+  {
+    day: "2026-11-27",
+    area: "Design tool",
+    words: "When a design's light turns green, Ready to install shows over the roof with what was checked.",
+  },
+  {
+    day: "2026-11-27",
+    area: "Marketing",
+    words:
+      "A top bar, picture, picture tiles or video in an email can be made Full, Column or Narrow, so a bar lines up with the picture under it.",
+  },
+  {
+    day: "2026-11-27",
+    area: "Support",
+    words: "RENUABL support, under the cog: raise a ticket when something isn't working and RENUABL answers there.",
+  },
+  {
+    day: "2026-11-27",
+    area: "Grid connections",
+    words: "Raise on Grid connections, or ask Sol: the details and serials to copy, the network's portal, and where the connection stands.",
+  },
+  {
+    day: "2026-11-27",
+    area: "Sol",
+    words: "Sol's draft emails have Polish, Relaxed, Professional and Formal buttons, and Cc addresses lock in as you type them.",
+  },
+  {
+    day: "2026-11-27",
+    area: "Settings",
+    words: "Product datasheets also swaps sheets found online before for the Australian version, where there is one.",
+  },
+  {
     day: "2026-11-26",
     area: "Settings",
     words: "Product datasheets can now find every datasheet on your price lists in one go, the Australian version first.",
+  },
+  {
+    day: "2026-11-26",
+    area: "Sol",
+    words: "Pages you minimise and Sol's minimised chats now wait as tabs in a strip across the top of the screen, like a web browser's.",
   },
   {
     day: "2026-11-26",
@@ -43,6 +156,12 @@ export const UPDATES: readonly Update[] = [
     day: "2026-11-26",
     area: "Everywhere",
     words: "Every page's minimise is now the same larger round, inside the grey pad's top right corner.",
+  },
+  {
+    day: "2026-11-26",
+    area: "Pre-approvals",
+    words:
+      "Ask Sol for a network's pre-approval portal, or press Apply on Pre-approvals: the details to copy, the portal, where it stands.",
   },
   {
     day: "2026-11-26",

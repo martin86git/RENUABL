@@ -17,6 +17,8 @@ import {
 import type { MarketingList } from "@/lib/domain/marketing/contacts";
 import {
   addGtmDrafts,
+  draftUpdatesEmail,
+  loadUpdatesEmail,
   loadGtmDrafts,
   campaignAction,
   deleteCampaign,
@@ -30,6 +32,7 @@ import {
   type CampaignView,
 } from "@/lib/services/marketing";
 import { EdmBuilder, field } from "./edm-builder";
+import { CampaignReport } from "./reports";
 
 const box = "rounded-2xl bg-surface p-5 shadow-[var(--shadow-soft)]";
 const n = (v: number) => v.toLocaleString("en-AU");
@@ -84,10 +87,21 @@ export function CampaignsPage() {
   const [problem, setProblem] = useState<string | null>(null);
   const [gtm, setGtm] = useState<{ offer: boolean; made?: boolean } | null>(null);
   const [adding, setAdding] = useState(false);
+  const [updates, setUpdates] = useState<{ offer: boolean; count?: number; id?: string | null } | null>(null);
+  const [drafting, setDrafting] = useState(false);
+  const router = useRouter();
   const refresh = useCallback(() => {
     loadCampaigns().then((r) => (r.ok ? setList(r.campaigns) : setProblem(r.message)));
     loadGtmDrafts().then((r) => r.ok && setGtm(r));
+    loadUpdatesEmail().then((r) => r.ok && setUpdates(r));
   }, []);
+  async function draftUpdates() {
+    setDrafting(true);
+    const r = await draftUpdatesEmail();
+    setDrafting(false);
+    if (!r.ok) return setProblem(r.message);
+    router.push(`/design/marketing/campaigns/${r.id}`);
+  }
   useEffect(refresh, [refresh]);
   async function addDrafts() {
     setAdding(true);
@@ -110,6 +124,29 @@ export function CampaignsPage() {
         </ButtonLink>
       </div>
       {problem && <p className="mt-4 text-[13px] text-danger">{problem}</p>}
+      {updates?.offer && (
+        <div className={cn(box, "mt-5 flex flex-wrap items-center justify-between gap-3")}>
+          <div>
+            <p className="text-[14px] font-medium">Launch Day · this week&apos;s product updates</p>
+            <p className="text-[13px] text-muted">
+              {updates.id
+                ? "This week's email is drafted. Read it, change it, then send it when you're ready."
+                : updates.count
+                  ? `${updates.count} ${updates.count === 1 ? "change" : "changes"} on the Updates list in the last 7 days. Sol writes them up as a draft; nothing is sent.`
+                  : "Nothing is on the Updates list for the last 7 days yet."}
+            </p>
+          </div>
+          {updates.id ? (
+            <ButtonLink size="sm" variant="secondary" href={`/design/marketing/campaigns/${updates.id}`}>
+              Open the draft
+            </ButtonLink>
+          ) : (
+            <Button size="sm" onClick={draftUpdates} disabled={drafting || !updates.count}>
+              {drafting && <Loader2 className="size-4 animate-spin" />} {drafting ? "Sol is writing it" : "Draft this week's email"}
+            </Button>
+          )}
+        </div>
+      )}
       {gtm?.offer && !gtm.made && (
         <div className={cn(box, "mt-5 flex flex-wrap items-center justify-between gap-3")}>
           <div>
@@ -273,8 +310,6 @@ export function CampaignEditor({ id }: { id: string }) {
         </span>
       </div>
 
-      {c.status !== "draft" && <ReportStrip counts={c.counts} />}
-
       <EdmBuilder
         content={content}
         brand={brand}
@@ -334,7 +369,7 @@ export function CampaignEditor({ id }: { id: string }) {
         </div>
       )}
 
-      {view.recipients.length > 0 && <Recipients view={view} />}
+      {c.status !== "draft" && c.status !== "scheduled" && <CampaignReport id={id} />}
       {msg && <p className={cn("text-[13px]", msg.ok ? "text-positive" : "text-danger")}>{msg.text}</p>}
     </div>
   );
@@ -457,53 +492,6 @@ function SendPanel({
         )}
         {msg && <p className={cn("mt-3 text-[13px]", msg.ok ? "text-positive" : "text-danger")}>{msg.text}</p>}
       </div>
-    </div>
-  );
-}
-
-function Recipients({ view }: { view: CampaignView }) {
-  const [filter, setFilter] = useState<"clicked" | "opened" | "all">("clicked");
-  const rows = view.recipients.filter((r) => (filter === "clicked" ? r.clickedAt : filter === "opened" ? r.openedAt : true));
-  return (
-    <div className={cn(box, "p-0")}>
-      <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
-        <h2 className="flex-1 text-[15px] font-semibold">Who engaged</h2>
-        {(["clicked", "opened", "all"] as const).map((f) => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            className={cn("rounded-full px-3 py-1 text-[12px]", filter === f ? "bg-ink text-canvas" : "bg-canvas text-ink-2")}
-          >
-            {f === "clicked" ? "Clicked" : f === "opened" ? "Opened" : "Everyone"}
-          </button>
-        ))}
-      </div>
-      {rows.length === 0 ? (
-        <p className="px-5 py-6 text-center text-[13px] text-muted">Nobody yet.</p>
-      ) : (
-        <ul className="max-h-[28rem] divide-y divide-line overflow-y-auto text-[13px]">
-          {rows.map((r) => (
-            <li key={r.email} className="flex flex-wrap items-center gap-x-4 px-5 py-2.5">
-              <span className="min-w-0 flex-1">
-                <span className="font-medium">{r.name || r.email}</span>
-                <span className="text-muted"> · {r.company ?? r.email}</span>
-              </span>
-              <span className="text-[12px] text-muted">
-                {r.clickedAt
-                  ? `Clicked ${when(r.clickedAt)}`
-                  : r.openedAt
-                    ? `Opened ${when(r.openedAt)}`
-                    : r.status === "sent"
-                      ? "Sent"
-                      : r.status}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="border-t border-line px-5 py-2 text-[12px] text-muted">
-        Opens are a guide: some mail apps load every picture, others none.
-      </p>
     </div>
   );
 }

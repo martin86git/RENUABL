@@ -16,6 +16,7 @@ import { ProposalReveal } from "./proposal-reveal";
 import { ProposalDatasheets } from "./proposal-datasheets";
 import type { ProposalDatasheet } from "@/lib/domain/design/proposal-datasheets";
 import { WalkthroughPlayer } from "./walkthrough-player";
+import { useVisitTracker } from "./proposal-tracker";
 
 /**
  * The customer's own proposal, at their private link: the page itself, with
@@ -51,13 +52,22 @@ export function CustomerProposal(props: {
   const [chosen, setChosen] = useState<OptionKey | null>(props.accepted?.option ?? recommendedGoal(view));
   const shown = viewForChoice(view, chosen);
   const [likes, setLikes] = useState<string[]>(props.likes ?? []);
+  const many = (view.options?.length ?? 0) > 1 && props.state !== "withdrawn";
+  // What they read and press, for the business's insights (30 Nov 2026).
+  const track = useVisitTracker({ token, page: "proposal", option: many ? chosen : null });
   const onLike = (goal: OptionKey, like: boolean) => {
+    if (like) track.pick(`like:${goal}`);
     // Shown at once; the server's answer puts it right.
     setLikes((now) => (like ? [...now.filter((x) => x !== goal), goal] : now.filter((x) => x !== goal)));
     void likeOption(token, goal, like).then((res) => res.ok && setLikes(res.likes));
   };
-  const onChoose = state === "accepted" ? undefined : setChosen;
-  const many = (view.options?.length ?? 0) > 1 && state !== "withdrawn";
+  const onChoose =
+    state === "accepted"
+      ? undefined
+      : (goal: OptionKey) => {
+          track.pick(`pick:${goal}`);
+          setChosen(goal);
+        };
 
   return (
     <ProposalPage

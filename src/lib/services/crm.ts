@@ -124,7 +124,11 @@ export const saveJob = (
 export const deleteJob = (id: string) => ask<object>(`/api/design/jobs/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 /** The pipelines the business keeps (its own, and set ones it renamed or changed) and the stages it added: shared by everyone in it. */
-export const listPipelines = () => ask<{ pipelines: KeptPipeline[]; stages: OwnStage[]; names: StageNames }>("/api/design/pipelines");
+export const listPipelines = () =>
+  ask<{ pipelines: KeptPipeline[]; stages: OwnStage[]; names: StageNames; wonLeavesSales?: boolean }>("/api/design/pipelines");
+/** Settings → Pipeline automations: whether a deal won leaves the Sales pipeline for Post sale by itself. */
+export const saveWonLeavesSales = (wonLeavesSales: boolean) =>
+  ask<{ wonLeavesSales: boolean }>("/api/design/pipelines", { method: "PUT", body: { wonLeavesSales } });
 /** A new pipeline, or with `baseId` a set pipeline renamed or given other stages. */
 export const createPipeline = (input: { name: string; stages: StageKey[]; baseId?: string | null }) =>
   ask<{ pipeline: KeptPipeline }>("/api/design/pipelines", { method: "POST", body: input });
@@ -308,6 +312,22 @@ export const updatesOpened = () => ask<{ unseen: number }>("/api/design/updates"
 type FeedbackAnswer = { items: import("@/lib/domain/design/feedback").FeedbackItem[]; owner: boolean };
 export const loadFeedback = () => ask<FeedbackAnswer>("/api/design/feedback");
 export const feedbackAction = (body: Record<string, unknown>) => ask<FeedbackAnswer>("/api/design/feedback", { method: "POST", body });
+
+/** RENUABL support (domain/design/support.ts): the business's tickets with RENUABL, raising, replying and resolving. */
+type SupportAnswer = { tickets: import("@/lib/domain/design/support").Ticket[]; raised?: string };
+export const loadTickets = () => ask<SupportAnswer>("/api/design/support");
+/** A change to a support ticket; a raise or reply with pictures goes as a form. */
+export const supportAction = (body: Record<string, unknown>, files: readonly File[] = []) =>
+  ask<SupportAnswer>("/api/design/support", {
+    method: "POST",
+    body: files.length
+      ? withFiles(
+          Object.fromEntries(Object.entries(body).map(([k, v]) => [k, typeof v === "boolean" ? (v ? "1" : "0") : String(v ?? "")])),
+          files,
+        )
+      : body,
+  });
+export const supportUnread = () => ask<{ unread: number }>("/api/design/support?count=1");
 
 /** The call note-taker (wave 7): what was heard of a call on a deal, written up by Claude; nothing heard is kept. */
 export const writeUpCall = (jobId: string, lines: import("@/lib/domain/design/call-notes").HeardLine[]) =>

@@ -21,6 +21,7 @@ import { SOL_ON_SCREEN, cleanPageContext, type PageContext } from "./page-contex
 import { cleanGoTo, type SolGoTo } from "./sol-goto";
 import { cleanPortal, type SolPortal } from "./sol-portal";
 import { cleanSuggestion } from "./preapproval";
+import { cleanGridSuggestion } from "./grid-connection";
 import { cleanNewCase, cleanRoom, sameTalk, type NewCaseAsk, type SolRoom } from "./sol-rooms";
 import { cleanLearnAsk, prefsBlock, SOL_LEARNING, type BusinessScope, type Induction, type LearnAsk } from "./sol-induction";
 
@@ -243,6 +244,7 @@ export function cleanTurns(raw: unknown): SolTurn[] {
       const goTo = role === "sol" ? cleanGoTo(t.goTo) : null;
       const portal = role === "sol" ? cleanPortal(t.portal) : null;
       const suggest = portal?.jobId ? cleanSuggestion((t.portal as { suggest?: unknown }).suggest) : null;
+      const connect = portal?.kind === "connection" ? cleanGridSuggestion((t.portal as { connect?: unknown }).connect) : null;
       const room = cleanRoom(t.room);
       const newCase = role === "sol" ? cleanNewCase(t.newCase) : undefined;
       const meeting = role === "sol" && isMeetingId(t.meeting) ? t.meeting : undefined;
@@ -268,7 +270,7 @@ export function cleanTurns(raw: unknown): SolTurn[] {
         ...(typeof t.credits === "number" && Number.isInteger(t.credits) && t.credits > 0 && t.credits < 100 ? { credits: t.credits } : {}),
         ...(shown ? { shown } : {}),
         ...(goTo ? { goTo } : {}),
-        ...(portal ? { portal: suggest ? { ...portal, suggest } : portal } : {}),
+        ...(portal ? { portal: { ...portal, ...(suggest && !portal.kind ? { suggest } : {}), ...(connect ? { connect } : {}) } } : {}),
         ...(room ? { room } : {}),
         ...(newCase ? { newCase } : {}),
         ...(meeting ? { meeting } : {}),
@@ -567,7 +569,7 @@ How you answer: the answer first, compressed to what they need, with the key fig
 
 Deals: find one with find_deal when only a name, address or phone is given; read it with deal_details before advising on or writing to a customer. A deal written as "#Name (deal ID)" was picked from the search: read that deal straight away. For deals at a stage, use deals_at_stage. Never invent deals, customers, figures, dates or prices: use the facts and the tools. Count new leads by the day a deal was made (the facts' "New leads" lines), never by how many deals sit at the Lead stage now. Never comment on, correct or apologise for an earlier answer unless they ask about it: give the right answer as it stands, once, with nothing that contradicts it. ${input.costs ? "price_lookup gives supplier costs from the business's own price lists." : "This person can't see costs or margin: don't give any, and say the owner can change that under Users and permissions if they ask."}
 
-Emails: to write to a customer, use draft_email; it is shown as a card they check, change and send themselves from the deal's Email tab. You never send anything yourself. Never write an email in your answer's text, and don't repeat the card's words: say in a line what you wrote and anything to check. Write as the business ("we"), never promise a price, date or outcome the deal doesn't show, and use their preferences below.
+Emails: to write to a customer, use draft_email; it is shown as a card they check, change and send themselves from the deal's Email tab. You never send anything yourself. Never write an email in your answer's text, and don't repeat the card's words: say in a line what you wrote and anything to check. Write as the business ("we"), never promise a price, date or outcome the deal doesn't show, and use their preferences below. Write the way a person writes to a customer: never open by introducing the sender by name or company ("I'm Sam from …", "My name is …"), since the sign-off says who they are, unless they ask for a formal email.
 
 ${SOL_REGULATIONS}
 

@@ -28,7 +28,11 @@ import type { EdmBlock, EdmContent } from "./edm";
 import type { SequenceDraft, SequenceStep } from "./sequences";
 
 const SITE = "https://www.renuabl.com.au/";
-const DEMO = `${SITE}business/demo`;
+/**
+ * Where a demo button lands: the front page with its Book a demo box open. Nobody opens a demo account themselves
+ * (27 Nov 2026, Martin: "you either have to sign up, or book a demo in"), so no button here says try or open.
+ */
+const DEMO = `${SITE}?demo=1`;
 const PRICING = `${SITE}#pricing`;
 const MARKETPLACE = `${SITE}design/marketplace`;
 
@@ -99,9 +103,9 @@ export const GTM_PICTURES: Record<string, GtmPicture> = {
     alt: "The paperwork, lined up: pre-approval, Solar Victoria, install, certificate, STCs and grid connection on one job (example data)",
   },
   hone: { file: "hero-one.jpg", alt: "Six tools. One login: lead, design, proposal, order, install and service in one place" },
-  hreply: {
-    file: "hero-reply.jpg",
-    alt: "Faster replies: a customer's question and the reply Sol drafted from the deal, ready to send (example data)",
+  hconf: {
+    file: "hero-configure.jpg",
+    alt: "The configurator: on the proposal you sent, the customer picks the size, battery and add-ons, sees the price and orders (example data)",
   },
   slist: {
     file: "say-list.jpg",
@@ -149,6 +153,23 @@ export const GTM_PICTURES: Record<string, GtmPicture> = {
   runs: { file: "runs.jpg", alt: "RENUABL's install calendar after the sale (example data)" },
   xruns: { file: "explain-runs.gif", alt: SOL_TYPES.xruns },
   coupon: { file: "coupon.jpg", alt: "Yes. I want my AI sales force. First month free. No contract, cancel any time." },
+  tcover: {
+    file: "team-cover.jpg",
+    alt: "Meet your AI sales team. Writes, calls, quotes, proposes. Sol, RENUABL's built-in intelligence, made for solar retailers and installers.",
+  },
+  tone: {
+    file: "team-01.jpg",
+    alt: "01, contact: it reaches every lead. Sol writes to them; your voice agent rings them. Lead in, emailed, calling, booked (example).",
+  },
+  ttwo: {
+    file: "team-02.jpg",
+    alt: "02, design: it quotes as you draw. A real design in RENUABL: 19.95 kW, 42 panels, an 18 kWh battery (estimates).",
+  },
+  tthree: {
+    file: "team-03.jpg",
+    alt: "03, proposal: it sends your proposal, in your logo and colours, signed online (an example proposal).",
+  },
+  tclose: { file: "team-close.jpg", alt: "Built for solar. Sol, voice agents, designer, proposals, CRM. RENUABL." },
   footv: {
     file: "footer-voice.jpg",
     alt: `Your AI salesperson: ${VOICE_DAY_WORDS}. Calls & Texts, ${VOICE}.`,
@@ -182,7 +203,7 @@ export const PANEL_REST = "#f4f4f5";
 const DESIGNER_PART: Section = {
   hook: "Made for solar. Design and price a roof while you're on the phone.",
   pictures: ["dband"],
-  cta: ["Try the designer", DEMO],
+  cta: ["See the designer", DEMO],
 };
 
 /**
@@ -254,7 +275,7 @@ export const GTM_VOICE: EdmContent = email(
   "You choose its name, its voice and its script. It always says it's automated.",
   [
     { hook: "Meet the voice agent that rings your leads.", pictures: ["vmeet"], cta: ["Hear it call", SITE] },
-    { hook: "Pick a contact. Hand over the call. Watch it happen.", pictures: ["pbook"], cta: ["Try the demo", DEMO] },
+    { hook: "Pick a contact. Hand over the call. Watch it happen.", pictures: ["pbook"], cta: ["Book a demo", DEMO] },
     {
       hook: `Your own number, for ${VOICE_DAY_WORDS}.`,
       pictures: ["aday"],
@@ -272,7 +293,8 @@ export const GTM_VOICE: EdmContent = email(
  * RENUABL help reduce the burden… getting more work done, get answers to hard technical problems, one workspace end to
  * end, faster responses to customers"). Four he named (the design filling in the customer's file, the custom proposal,
  * promotional emails with Growth, technical questions) and three of ours (the paperwork after the sale, one workspace,
- * faster replies). Each opens on its own hero picture; every claim is something the product does today.
+ * the configurator, which took the place of faster replies on 27 Nov 2026: Martin, "its not important enough. they can
+ * just use an external ai to draft their email"). Each opens on its own hero picture; every claim is something the product does today.
  */
 const GROWTH = `${dollars(ADD_ON_MONTHLY_CENTS.marketing ?? 0)} a month`;
 
@@ -302,7 +324,7 @@ const MORE: { name: string; content: EdmContent }[] = [
           words: [
             `Your logo, colours and type are in every plan. Layouts of your own come with Growth, ${GROWTH} on top of your RENUABL plan.`,
           ],
-          cta: ["Build yours", DEMO],
+          cta: ["See one built", DEMO],
         },
         { hook: "Their roof, their system, their price. Signed online.", pictures: ["xdesigner"], cta: ["See a proposal", DEMO] },
       ],
@@ -334,7 +356,7 @@ const MORE: { name: string; content: EdmContent }[] = [
         words: [
           "Error codes, datasheets, network rules. Sol finds the answer and shows where it came from. Your electrician still makes the call on site.",
         ],
-        cta: ["Ask Sol in the demo", DEMO],
+        cta: ["See Sol answer", DEMO],
       },
       { hook: "An inverter that's lost its Wi-Fi? Ask before you drive out.", pictures: ["ssrc"], cta: ["Meet Sol", SITE] },
     ]),
@@ -343,7 +365,7 @@ const MORE: { name: string; content: EdmContent }[] = [
     name: "The paperwork after the sale",
     content: email("k", "Pre-approvals, rebates, grid connection: one list", "Every sold job filed at the step it's waiting on.", [
       { hook: "The paperwork after the sale, lined up for you.", pictures: ["hpaper"], cta: ["See after the sale", DEMO] },
-      { hook: "Every string checked against the inverter's limits as you draw.", pictures: ["sready"], cta: ["Try the designer", DEMO] },
+      { hook: "Every string checked against the inverter's limits as you draw.", pictures: ["sready"], cta: ["See the designer", DEMO] },
     ]),
   },
   {
@@ -354,26 +376,78 @@ const MORE: { name: string; content: EdmContent }[] = [
       "Leads, design, proposal, order, install and service. One login.",
       [
         { hook: "Stop copying the same job into five tools.", pictures: ["hone"], cta: ["See it end to end", DEMO] },
-        { hook: "Open Today and see who needs you.", pictures: ["today"], cta: ["Open the demo", DEMO] },
+        { hook: "Open Today and see who needs you.", pictures: ["today"], cta: ["Book a demo", DEMO] },
       ],
     ),
   },
   {
-    name: "Faster replies · Sol drafts, you send",
+    name: "Let them build it · the configurator",
     content: email(
       "r",
-      "Reply to every customer while they're still thinking about it",
-      "Sol drafts the reply from the deal. You read it and press send.",
+      "Let your customer build their own system",
+      "Size, battery and EV charger: they choose, the price follows, and they order on your proposal.",
       [
-        { hook: "Faster replies. Sol drafts, you press send.", pictures: ["hreply"], cta: ["See a draft", DEMO] },
-        { hook: "See who opened it, and who to ring next.", pictures: ["sopen"], cta: ["Open the demo", DEMO] },
+        { hook: "They build it. They order it.", pictures: ["hconf"], cta: ["See the configurator", DEMO] },
+        { hook: "See who opened it, and who to ring next.", pictures: ["sopen"], cta: ["Book a demo", DEMO] },
       ],
     ),
   },
 ];
 
+/** The campaigns laid out hook, picture, button, beside the launch and its series. */
+const OWN: { name: string; content: EdmContent }[] = [{ name: GTM_VOICE_NAME, content: GTM_VOICE }, ...MORE];
+
+/**
+ * Your AI sales team (27 Nov 2026, Martin: from Xero's email, "a cover, then outlining core features: 1. AI contacts
+ * your lead (sol written + voice call) 2. Assists in your design (builds the quote) 3. Customise your proposal"; then
+ * "remain in RENUABL style (space x, xai, tesla, apple)"; then "this looks very average… it doesnt ooze the intelligence
+ * and sophistication"). Told in frames, as a launch is: a cover, the three features as 01, 02, 03, and a close, each a
+ * full-width picture drawn in launch-art.mjs (huge light type, mono telemetry, the real product lit on the dark), a white
+ * button under each. A few live words under the cover say it all for an inbox that holds pictures back. Laid out as no
+ * other draft is, so it has its own checks (gtm-team.test.ts).
+ */
+export const GTM_TEAM_NAME = "Your AI sales team · three steps";
+/** The ground the frames are drawn on (launch-art.mjs GROUND), so frame meets email without a seam. */
+const FRAME_GROUND = "#1d1f25";
+const WHITE = "#ffffff";
+const team = (id: string, b: Omit<EdmBlock, "id" | "imageId">): EdmBlock => ({ id: `gtmteam${id}`, imageId: null, ...b });
+const frame = (key: keyof typeof GTM_PICTURES, url: string) =>
+  team(`pic${key}`, { kind: "image", text: GTM_PICTURES[key].alt, url, align: "center", width: "full" });
+const go = (id: string, text: string, url: string) => team(id, { kind: "button", text, url, align: "center", colour: WHITE });
+const gap = (id: string) => team(id, { kind: "spacer", text: "", url: null, align: "left", space: "medium" });
+export const GTM_TEAM: EdmContent = {
+  style: { background: FRAME_GROUND, text: "#f5f5f7" },
+  subject: "Meet your AI sales team",
+  preview: "It writes to every lead, calls them, quotes as you draw and sends the proposal in your name.",
+  blocks: [
+    frame("tcover", DEMO),
+    team("t0", {
+      kind: "text",
+      text: "Sol writes to every new lead and your voice agent rings them. The quote builds as you draw, and the proposal goes out in your name.",
+      url: null,
+      align: "center",
+    }),
+    go("b0", "Book a demo", DEMO),
+    gap("g1"),
+    frame("tone", DEMO),
+    go("b1", "See it reach a lead", DEMO),
+    gap("g2"),
+    frame("ttwo", DEMO),
+    go("b2", "See it quote", DEMO),
+    gap("g3"),
+    frame("tthree", DEMO),
+    go("b3", "See a proposal", DEMO),
+    gap("g4"),
+    frame("tclose", SITE),
+    go("b4", "See the pricing", PRICING),
+    gap("g5"),
+    team("picfootv", { kind: "image", text: GTM_PICTURES.footv.alt, url: SITE, align: "center" }),
+    team("picfooter", { kind: "image", text: GTM_PICTURES.footer.alt, url: MARKETPLACE, align: "center" }),
+  ],
+};
+
 /** The campaigns of their own, beside the launch and its series: each added once by its name (the gtm route). */
-export const GTM_CAMPAIGNS: { name: string; content: EdmContent }[] = [{ name: GTM_VOICE_NAME, content: GTM_VOICE }, ...MORE];
+export const GTM_CAMPAIGNS: { name: string; content: EdmContent }[] = [...OWN, { name: GTM_TEAM_NAME, content: GTM_TEAM }];
 
 /** The series: one product an email, each picture with its own hook and button. */
 const SERIES: { wait: number; content: EdmContent }[] = [
@@ -391,7 +465,7 @@ const SERIES: { wait: number; content: EdmContent }[] = [
           cta: ["Hear it call", SITE],
         },
         { hook: "It rings every new lead, and books them in.", pictures: ["xvoice"], cta: ["See how it books", DEMO] },
-        { hook: "Watch any call live. Step in whenever you like.", pictures: ["pvoice"], cta: ["Try the demo", DEMO] },
+        { hook: "Watch any call live. Step in whenever you like.", pictures: ["pvoice"], cta: ["Book a demo", DEMO] },
         {
           hook: `${PRICE_DAY_LINE.replace(" is ", ". That's ")} Your own number included.`,
           pictures: ["pricev"],
@@ -405,21 +479,21 @@ const SERIES: { wait: number; content: EdmContent }[] = [
     content: email("d", "Answer every lead in minutes", "Emailed, rung and in your CRM while you're still with another customer.", [
       { hook: "Every new lead, answered in minutes.", pictures: ["xlead"], cta: ["See it answer", DEMO] },
       { hook: "Your calls written up. Your follow-ups drafted.", pictures: ["xcrm"], cta: ["See Sol at work", DEMO] },
-      { hook: "Open Today and see who needs you.", pictures: ["today"], cta: ["Open the demo", DEMO] },
+      { hook: "Open Today and see who needs you.", pictures: ["today"], cta: ["Book a demo", DEMO] },
     ]),
   },
   {
     wait: 3,
     content: email("b", "Who should you call this morning?", "Sol knows. And he's written what to say.", [
       { hook: "Know who to call, and what to say. Every morning.", pictures: ["sol"], cta: ["Meet Sol", SITE] },
-      { hook: "Ask Sol about any deal. He knows them all.", pictures: ["psol"], cta: ["Ask Sol in the demo", DEMO] },
+      { hook: "Ask Sol about any deal. He knows them all.", pictures: ["psol"], cta: ["See Sol answer", DEMO] },
     ]),
   },
   {
     wait: 3,
     content: email("c", "Quote it before you leave the driveway", "Lay out the panels and it's priced as you go. Signed online.", [
       { hook: "Quote it before you leave the driveway.", pictures: ["xdesigner"], cta: ["See it price", DEMO] },
-      { hook: "Real roofs, laid out and priced as you draw.", pictures: ["designer"], cta: ["Try the designer", DEMO] },
+      { hook: "Real roofs, laid out and priced as you draw.", pictures: ["designer"], cta: ["See the designer", DEMO] },
     ]),
   },
   {
@@ -430,7 +504,7 @@ const SERIES: { wait: number; content: EdmContent }[] = [
       "The order, approvals, install calendar and job card, together for your team.",
       [
         { hook: "Signed? Everything after the sale, in one place.", pictures: ["xruns"], cta: ["See after the sale", DEMO] },
-        { hook: "Every install on one calendar, ready for your crew.", pictures: ["runs"], cta: ["Open the calendar", DEMO] },
+        { hook: "Every install on one calendar, ready for your crew.", pictures: ["runs"], cta: ["See the calendar", DEMO] },
       ],
     ),
   },
@@ -465,7 +539,7 @@ export function gtmSequence(launchCampaignId: string, ids: Record<string, string
 }
 
 /** Every email in the drafts, for the checks and the review copy. */
-export const GTM_EMAILS: EdmContent[] = [GTM_LAUNCH, ...SERIES.map((s) => s.content), ...GTM_CAMPAIGNS.map((c) => c.content)];
+export const GTM_EMAILS: EdmContent[] = [GTM_LAUNCH, ...SERIES.map((s) => s.content), ...OWN.map((c) => c.content)];
 
 /** The picture keys an email uses, so only those are read in when it alone is added. */
 export const pictureKeys = (c: EdmContent): string[] => c.blocks.map(pictureKeyOf).filter((k): k is string => Boolean(k));

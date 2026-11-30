@@ -32,6 +32,8 @@ export type DesignAccount =
       needsPlan?: boolean;
       /** The business has Marketing (domain/marketing/access.ts: RENUABL's own for now). */
       marketing?: boolean;
+      /** Made at Get started with an email not yet confirmed (signup.ts): nothing goes to a customer until it is. */
+      unconfirmed?: boolean;
       /** A demo account (demo.ts): made-up deals, nothing sent to anyone. */
       demo?: boolean;
       /** In a demo, who is trying it hasn't been said yet: asked before a roof is designed, Sol is asked or a proposal published. */

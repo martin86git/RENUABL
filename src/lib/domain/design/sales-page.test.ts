@@ -1,8 +1,29 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { COMING_SOON, JOURNEY, MARKETPLACE, PRICING, SERVICE_SHOT, SOL, CRM_SHOT, salesCopy } from "./sales-page";
+import {
+  COMING_SOON,
+  CRM_SHOT,
+  DEMO_REQUEST,
+  HERO_LIVE,
+  JOURNEY,
+  LAUNCH,
+  MARKETPLACE,
+  PRICING,
+  SALES_HERO,
+  SERVICE_SHOT,
+  SOL,
+  VOICE_INTRO,
+  salesCopy,
+} from "./sales-page";
 
 describe("the sign-up page for solar businesses", () => {
+  it("offers a demo only as one to book: nobody opens a demo account themselves (27 Nov 2026, Martin)", () => {
+    for (const label of [SALES_HERO.demo, VOICE_INTRO.demo, LAUNCH.cta, DEMO_REQUEST.title]) expect(label).toBe("Book a demo");
+    const said = [...salesCopy(), HERO_LIVE.ask.fallback, ...HERO_LIVE.ask.questions.map((q) => q.answer)].join(" ");
+    expect(said).not.toMatch(/start demo|try the demo|press .*demo and you're in/i);
+    expect(DEMO_REQUEST.consent).toMatch(/get in touch about RENUABL/);
+  });
+
   it("makes no claim the product can't prove", () => {
     // "Your first month" is the offer, a plain fact, not a claim to be first at anything.
     for (const line of salesCopy())
@@ -20,14 +41,14 @@ describe("the sign-up page for solar businesses", () => {
     expect(PRICING.firstMonth).toBe("Your first month is free, on either plan, with 6 free sites in the designer. Prices include GST.");
     expect(PRICING.addOns.map((a) => [a.name, a.price])).toEqual([
       ["Calls & Texts", "$49 a month for your business, including GST"],
-      ["Growth", "$19 a month for your business, including GST"],
+      ["Growth", "$59 a month for your business, including GST"],
     ]);
     expect(PRICING.headline).toBe("From $39 a user. Then pay as you go.");
     expect(PRICING.team.map((t) => [t.title, t.price, t.per])).toEqual([
       ["Your AI voice sales team", "$49", "a month for your business"],
       ["Your AI right hand", "50", "credits a user a month, included"],
       ["Your design studio", "$3", "a site"],
-      ["Your marketing department", "$19", "a month for your business"],
+      ["Your marketing department", "$59", "a month for your business"],
       ["Your checkout", "2.5%", "a payment"],
     ]);
   });

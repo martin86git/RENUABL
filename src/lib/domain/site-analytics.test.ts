@@ -104,12 +104,12 @@ describe("site analytics", () => {
     const s = (pages: string[], events: string[]) => ({ pages: new Set(pages), events: new Set(events) });
     expect(
       funnelCounts(steps, [
-        s(["/"], ["pricing-view", "signup-start", "checkout-open", "signup-done"]),
+        s(["/", "/get-started"], ["pricing-view", "signup-start", "account-made", "checkout-open", "signup-done"]),
         s(["/"], ["pricing-view"]),
-        s(["/learn"], ["pricing-view", "signup-start"]),
-        s(["/"], ["signup-start"]),
+        s(["/learn", "/get-started"], ["pricing-view", "signup-start"]),
+        s(["/", "/get-started"], ["signup-start", "account-made"]),
       ]),
-    ).toEqual([3, 2, 1, 1, 1]);
+    ).toEqual([3, 2, 1, 1, 1, 1, 1]);
   });
 
   it("fills the days with no visits", () => {
