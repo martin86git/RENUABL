@@ -1562,6 +1562,8 @@ alter table design_leads add column if not exists demo_remind_lead boolean not n
 alter table design_leads add column if not exists demo_by text;
 alter table design_leads add column if not exists demo_staff_reminded_at timestamptz;
 alter table design_leads add column if not exists demo_lead_reminded_at timestamptz;
+-- The deal a lead became in RENUABL's own CRM (renuabl-leads.ts); 'pending' while it is being made.
+alter table design_leads add column if not exists crm_job text;
 create table if not exists design_sol_credits (
   id text primary key,
   business_id text not null references businesses(id) on delete cascade,

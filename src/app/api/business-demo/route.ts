@@ -4,6 +4,7 @@ import { answer, designAccess, readBody } from "@/lib/server/design-context";
 import { keepDemoDetails } from "@/lib/server/design-demo";
 import { tellStaff } from "@/lib/server/design-staff-note";
 import { allow } from "@/lib/server/rate-limit";
+import { leadsIntoCrmQuietly } from "@/lib/server/renuabl-leads";
 
 /**
  * POST used to be "Try the demo": it made a demo business of the visitor's own and signed the browser into it. Closed
@@ -30,6 +31,7 @@ export async function PUT(request: Request) {
     const cleaned = cleanDemoDetails(read.body);
     if (!cleaned.ok) return Response.json({ ok: false, message: cleaned.message }, { status: 422 });
     const from = await keepDemoDetails(access.member, cleaned.details);
+    after(leadsIntoCrmQuietly);
     // Told once: someone changing what they typed isn't news.
     if (!access.member.firstName) after(() => tellStaff(demoDetailsNote(cleaned.details, from)));
     return Response.json({ ok: true, message: DEMO_DETAILS.title });
