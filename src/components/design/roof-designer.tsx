@@ -8115,7 +8115,20 @@ export function RoofDesigner(props: {
                       phone ? "inset-x-3 mt-1.5 max-h-[calc(100dvh-9rem)]" : "right-0 mt-2 max-h-[70vh] w-[22rem] max-w-[85vw]",
                     )}
                   >
-                    <p className={label}>The customer&apos;s electricity bill</p>
+                    {/* A way out (30 Nov 2026, Martin, from his iPhone: "Can't get out of the bill because there's no
+                        close button"): the head stays at the top of the box as it scrolls, with Done beside it. */}
+                    <div className="sticky -top-3 z-10 -mx-3 -mt-3 mb-2 flex items-center justify-between gap-2 border-b border-line bg-surface px-3 py-2">
+                      <p className={label}>The customer&apos;s electricity bill</p>
+                      <button
+                        type="button"
+                        onClick={() => openMenu(false)}
+                        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-primary px-3 text-[12px] font-semibold text-white"
+                        aria-label="Close the customer's bill"
+                      >
+                        <X className="size-3.5" aria-hidden />
+                        Done
+                      </button>
+                    </div>
                     {props.jobId && (
                       <button
                         type="button"
