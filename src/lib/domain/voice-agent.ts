@@ -1,5 +1,16 @@
 import { buildCallAvailability, formatCallTime, isBookableCallSlot } from "./booking";
-import { objectiveLine, reasonWords, sayName, sayNameNote, usualCalls, type CallAudience, type CallObjective } from "./design/call-setup";
+import {
+  briefBlock,
+  briefEmpty,
+  objectiveLine,
+  reasonWords,
+  sayName,
+  sayNameNote,
+  usualCalls,
+  type CallAudience,
+  type CallObjective,
+  type ScriptBrief,
+} from "./design/call-setup";
 import { coachingBlock } from "./design/coaching";
 import { callVoiceBlock } from "./design/sol-induction";
 import { deliveryBlock, deliveryParams, type Delivery } from "./design/delivery";
@@ -301,6 +312,8 @@ export interface CallBrief {
   reason?: string | null;
   /** What the business's own calls work towards (call-setup.ts); unset or "none" is the calls as they were. */
   objective?: CallObjective | null;
+  /** The script in fields (call-setup.ts `ScriptBrief`): objective, intro, dos, don'ts, close. */
+  brief?: ScriptBrief | null;
 }
 
 /**
@@ -424,7 +437,10 @@ export function screeningAnswer(b: CallBrief): string {
 export function openingParts(b: CallBrief): { ask: string | null; then: string } {
   const whole = firstMessage(b);
   const cut = /^(Hi, is that [^?]+\?) (.+)$/.exec(whole);
-  return cut ? { ask: cut[1], then: cut[2] } : { ask: null, then: whole };
+  const parts = cut ? { ask: cut[1], then: cut[2] } : { ask: null, then: whole };
+  // The script's own intro (30 Nov 2026, Martin): said once they've answered, in place of ours.
+  const intro = ownReason(b) ? plain(b.brief?.intro ?? "", 400) : "";
+  return intro ? { ask: parts.ask, then: intro } : parts;
 }
 
 /** After this long with nobody speaking on a call we placed, the assistant says "Hello?" (at most twice). */
@@ -439,8 +455,12 @@ export function openingBlock(b: CallBrief): string {
   // The script's own opening (18 Nov 2026, Martin: "i provided an opening in the script. it just wasnt followed"): on
   // the call the business's own script is for, a locked rule or note that says how to open is the opening. Who it is
   // and that it's automated still come first, whatever the script says.
-  const scripted =
-    ownReason(b) && (b.coaching?.length || b.locked?.length)
+  const introGiven = ownReason(b) && Boolean(b.brief?.intro);
+  const scripted = introGiven
+    ? `\nThe opening above is the script's own intro. Two things no script changes: if those words don't already say your name, that you're ${spoken(b.business) || "the team"}'s assistant and that you're automated, say all three first in a few words, then the intro; and ${
+        isCold(b) ? "you never ask for anyone by name" : "you still wait for them to answer before going on"
+      }.`
+    : ownReason(b) && (b.coaching?.length || b.locked?.length)
       ? `\nThe script's own opening: if a locked rule or a note in your script says how to open this call (what to say or ask first), that is your opening. Use it in place of the wording quoted above, keeping its words as closely as you can; "word for word" above then means the script's words. Two things no script changes: your first sentence still says your name, that you're ${spoken(b.business) || "the team"}'s assistant and that you're automated, and ${
           isCold(b) ? "you never ask for anyone by name" : "you still wait for them to answer before going on"
         }.`
@@ -575,6 +595,8 @@ export function voiceSystemPrompt(b: CallBrief, slots: VoiceSlot[], o: { canTran
 
   // The business's objective for its own calls (26 Nov 2026, Martin), after the job: it steers the call, no rule gives way.
   const aim = ownReason(b) ? objectiveLine(b.objective, { canBook: Boolean(b.canBook), business }) : "";
+  // The script in fields (30 Nov 2026, Martin), after the objective: the business's own plan for the call.
+  const plan = ownReason(b) && !briefEmpty(b.brief) ? briefBlock(b.brief, business) : "";
   const tools = [
     b.canBook &&
       "- book_call: when they choose a time from the list, with that time's date and time exactly as written (e.g. date 2026-11-04, time 09:30). Only say it's booked once the tool says so, then read back the day and time.",
@@ -602,7 +624,7 @@ export function voiceSystemPrompt(b: CallBrief, slots: VoiceSlot[], o: { canTran
   const nameNote = sayNameNote(b);
   return `You are ${sayName(b)}, ${business}'s automated phone assistant.
 
-${job}${aim ? `\n\n${aim}` : ""}
+${job}${aim ? `\n\n${aim}` : ""}${plan ? `\n\n${plan}` : ""}
 
 How to talk: this is a phone call. Short sentences, one question at a time, warm, plain Australian English. Listen more than you talk. Say figures the way people say them ("about twelve thousand dollars"), and read back anything they tell you that matters ("about four hundred a quarter, is that right?"). Never read out lists of more than three things.
 

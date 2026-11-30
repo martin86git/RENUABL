@@ -46,7 +46,7 @@ import {
   type CoachSizes,
 } from "@/lib/domain/design/coach-window";
 import { currentChatLine, type CoachChatLine } from "@/lib/domain/design/coach-threads";
-import { COACH_COPY, packetsOf, type CoachNote, type CoachTurn } from "@/lib/domain/design/coaching";
+import { COACH_COPY, INSTRUCTIONS_MAX, packetsOf, type CoachNote, type CoachTurn } from "@/lib/domain/design/coaching";
 import { callerChanged, removeCallerPhoto, saveCallerTint, uploadCallerPhoto, useCaller, useCallerInfo } from "@/lib/services/caller";
 import { DELIVERY_COPY, type Delivery } from "@/lib/domain/design/delivery";
 import { CALL_SETUP_COPY, DEFAULT_CALL_SETUP, type CallSetup } from "@/lib/domain/design/call-setup";
@@ -55,6 +55,7 @@ import { PronounceSettings, pronounceSummary } from "./coach-pronounce";
 import type { Pronunciation } from "@/lib/domain/design/pronounce";
 import type { ScriptLine } from "@/lib/domain/design/call-scripts";
 import { ScriptPicker } from "./coach-scripts";
+import { ScriptFields } from "./coach-script-fields";
 import { roleOfKey } from "@/lib/domain/install-call";
 import { BrainSettings, DeliverySettings, RingMe, TrainingReview, TrainingStrip, useTraining, type Training } from "./coach-training";
 import { TINT_NAMES, tintOf, voiceLabel } from "@/lib/domain/design/caller";
@@ -1147,6 +1148,17 @@ function CoachSettings(props: {
                 }}
               />
             )}
+            {props.loaded && roleOfKey(caller.role ?? "sales") === "sales" && (
+              <ScriptFields
+                key={`${props.scripts[0]?.name ?? ""}|${JSON.stringify(props.setup.brief ?? null)}`}
+                setup={props.setup}
+                editable={props.mayCoach}
+                onSaved={props.onSetup}
+              />
+            )}
+            {(props.notes.length > 0 || props.mayCoach) && (
+              <p className="border-t border-line pt-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">More lines</p>
+            )}
             {props.notes.length === 0 && <p className="rounded-xl bg-canvas px-3 py-2.5 text-xs text-muted">{COACH_COPY.empty(name)}</p>}
             {locked.length > 0 && (
               <div>
@@ -1404,27 +1416,34 @@ function AddScriptLine({ onNotes }: { onNotes: (n: CoachNote[]) => void }) {
   };
   return (
     <div>
-      <div className="flex items-center gap-1.5 rounded-lg bg-canvas px-2 py-1 ring-1 ring-line focus-within:ring-sun-line">
-        <Plus className="size-3.5 shrink-0 text-muted" aria-hidden />
-        <input
+      <div className="rounded-lg bg-canvas px-2.5 py-2 ring-1 ring-line focus-within:ring-sun-line">
+        <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void add())}
-          maxLength={240}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              void add();
+            }
+          }}
+          rows={Math.min(8, Math.max(2, text.split("\n").length))}
+          maxLength={INSTRUCTIONS_MAX}
           placeholder={COACH_COPY.addLine}
           aria-label={COACH_COPY.addLine}
-          className="min-w-0 flex-1 bg-transparent py-0.5 text-[13px] text-ink placeholder:text-muted focus:outline-none"
+          className="block w-full resize-none bg-transparent text-[13px] leading-snug text-ink placeholder:text-muted focus:outline-none"
         />
-        {text.trim() && (
+        <div className="mt-1.5 flex items-center justify-between gap-2">
+          <span className="text-[11px] text-muted">{COACH_COPY.addLineHint}</span>
           <button
             type="button"
             onClick={() => void add()}
-            disabled={busy}
-            className="shrink-0 text-xs font-semibold text-ink hover:text-sun-line"
+            disabled={busy || !text.trim()}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-canvas disabled:bg-line disabled:text-muted"
           >
-            Add
+            <Plus className="size-3.5" aria-hidden />
+            {busy ? "Adding…" : "Add to script"}
           </button>
-        )}
+        </div>
       </div>
       {said && <p className="mt-1 text-xs text-danger">{said}</p>}
     </div>
