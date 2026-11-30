@@ -18,6 +18,7 @@ import { Wordmark } from "@/components/ui/primitives";
 import { ENTERPRISE_FROM, TOKEN_PACKS, packWords, type BillingInterval } from "@/lib/domain/design/plans";
 import { CLOSING, FAQ, PRICING, SALES_HERO, STICKY } from "@/lib/domain/design/sales-page";
 import { askSales, startPlan } from "@/lib/services/billing";
+import { flushAnalytics, trackEvent } from "@/lib/services/site-analytics";
 import { PlanCodeField, type AppliedCode } from "./plan-code-field";
 import { Reveal } from "./front-hero";
 
@@ -176,9 +177,13 @@ function TrialForm({
     e.preventDefault();
     setBusy(true);
     setProblem(null);
+    trackEvent("signup-start");
     const a = await startPlan({ email, seats, interval, ...(code ? { code: code.code } : {}) });
-    if (a.ok && a.url) window.location.assign(a.url);
-    else {
+    if (a.ok && a.url) {
+      trackEvent("checkout-open");
+      flushAnalytics();
+      window.location.assign(a.url);
+    } else {
       setBusy(false);
       setProblem(a.message ?? "That didn't go through.");
     }
@@ -426,6 +431,7 @@ function Enterprise() {
     e.preventDefault();
     setBusy(true);
     const a = await askSales(form);
+    if (a.ok) trackEvent("enterprise-sent");
     setBusy(false);
     setState({ ok: a.ok, message: a.message ?? "" });
   };

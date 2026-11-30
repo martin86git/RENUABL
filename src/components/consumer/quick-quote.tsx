@@ -22,6 +22,7 @@ import { formatAddress } from "@/lib/mock/addresses";
 import { sendQuickQuote } from "@/lib/services/consumer";
 import { trackGoogleConversion } from "@/lib/services/google-ads";
 import { trackLead } from "@/lib/services/meta-pixel";
+import { trackEvent } from "@/lib/services/site-analytics";
 import { useWhoopOpen } from "@/lib/services/whoop";
 import { WHOOP_COPY } from "@/lib/domain/whoop-offer";
 import { AddressEntry } from "./address-entry";
@@ -104,6 +105,7 @@ export function QuickQuote({ preset }: { preset?: QuoteAnswers["interest"] }) {
     // The lead is in HubSpot: counted once for the ads, with no details.
     if (!state.quoteTracked) {
       trackLead();
+      trackEvent("quote-lead");
       trackGoogleConversion("follow-up");
     }
     // Carry everything into the full plan, so nothing is asked twice.

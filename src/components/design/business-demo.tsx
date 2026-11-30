@@ -6,6 +6,7 @@ import clsx from "clsx";
 import { ArrowRight, CalendarCheck, FileSignature, LayoutGrid, type LucideIcon } from "lucide-react";
 import { Wordmark } from "@/components/ui/primitives";
 import { DEMO_PAGE } from "@/lib/domain/design/demo";
+import { flushAnalytics, trackEvent } from "@/lib/services/site-analytics";
 import { SolIcon } from "./sol-icon";
 
 const ICONS: readonly (LucideIcon | null)[] = [LayoutGrid, FileSignature, CalendarCheck, null];
@@ -23,6 +24,8 @@ export function TryDemoButton({ look = "main", label }: { look?: "main" | "quiet
     if (busy) return;
     setBusy(true);
     setProblem(null);
+    trackEvent("try-demo");
+    flushAnalytics();
     try {
       // The link's tags (utm_source, utm_campaign) go with the press, so a demo says where it came from.
       const tags = new URLSearchParams(window.location.search);

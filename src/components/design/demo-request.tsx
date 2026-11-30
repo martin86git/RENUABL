@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { DEMO_REQUEST, SALES_HERO } from "@/lib/domain/design/sales-page";
 import { requestDemo } from "@/lib/services/billing";
+import { trackEvent } from "@/lib/services/site-analytics";
 
 /**
  * Request a demo (21 Nov 2026, Martin): a white pill beside Get started, quieter so it doesn't compete with it. It opens a
@@ -17,7 +18,10 @@ export function DemoRequestButton() {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          trackEvent("demo-open");
+          setOpen(true);
+        }}
         className="inline-flex h-12 items-center rounded-full bg-surface px-7 text-[16px] font-semibold text-ink shadow-sm ring-1 ring-line hover:ring-ink/40"
       >
         {SALES_HERO.demo}
@@ -56,6 +60,7 @@ function DemoRequestWindow({ onClose }: { onClose: () => void }) {
     setBusy(true);
     const a = await requestDemo(form);
     setBusy(false);
+    if (a.ok) trackEvent("demo-sent");
     setState({ ok: a.ok, message: a.message ?? (a.ok ? "" : "Please try again.") });
   };
 
