@@ -1142,6 +1142,24 @@ button.team-flash:not([aria-pressed="true"]) {
     animation: none;
   }
 }
+/* The outline of Sol's chat box in the designer's dock, drawn outward from his round (30 Nov 2026, Martin). */
+.sol-box-line {
+  stroke-dasharray: 1;
+  animation: sol-box-line 0.7s ease-out both;
+}
+@keyframes sol-box-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sol-box-line {
+    animation: none;
+  }
+}
 @keyframes sol-heartbeat {
   0%,
   40%,

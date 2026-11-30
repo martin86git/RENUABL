@@ -439,6 +439,64 @@ const SIDEWAYS_BELOW = 500;
 const TURN_HINT_KEY = "renuabl.design.turn-hint";
 const HOME_HINT_KEY = "renuabl.design.home-hint";
 const isSideways = () => window.innerHeight > 0 && window.innerHeight <= SIDEWAYS_BELOW && window.innerWidth > window.innerHeight;
+/**
+ * The outline of Sol's chat box in the tray (30 Nov 2026, Martin: "keep it within the different shade of black text box
+ * but make the outline of the box emerge out of the sol icon"): one line that starts at the top of his round, runs down
+ * both sides of it, through a short neck and round the box under him, drawn outward from him as the box opens. Measured
+ * from his middle; the box's top is `SOL_BOX_NECK` below it.
+ */
+const SOL_BOX_NECK = 60;
+function SolBoxOutline({ w, h, rise }: { w: number; h: number; rise: number }) {
+  const R = 41; // just outside his round
+  const n = 22; // half the neck
+  const r = 22; // the box's corners
+  const D = SOL_BOX_NECK;
+  const yn = Math.round(Math.sqrt(R * R - n * n) * 10) / 10;
+  const half = w / 2;
+  const side = (k: 1 | -1) => {
+    const sweep = k === 1 ? 1 : 0;
+    return [
+      `M 0 ${-R}`,
+      `A ${R} ${R} 0 0 ${sweep} ${k * n} ${yn}`,
+      `L ${k * n} ${D - 12}`,
+      `Q ${k * n} ${D} ${k * (n + 12)} ${D}`,
+      `L ${k * (half - r)} ${D}`,
+      `A ${r} ${r} 0 0 ${sweep} ${k * half} ${D + r}`,
+      `L ${k * half} ${D + h - r}`,
+      `A ${r} ${r} 0 0 ${sweep} ${k * (half - r)} ${D + h}`,
+      `L 0 ${D + h}`,
+    ].join(" ");
+  };
+  const neck = `M ${-(n + 12)} ${D + 1} Q ${-n} ${D} ${-n} ${D - 12} L ${-n} ${yn - 2} L ${n} ${yn - 2} L ${n} ${D - 12} Q ${n} ${D} ${n + 12} ${D + 1} Z`;
+  return (
+    <svg
+      aria-hidden
+      className="pointer-events-none absolute left-1/2 overflow-visible"
+      width={1}
+      height={1}
+      // His middle: 36 px up from the dock row's foot, risen with the tray.
+      style={{ bottom: 36 + rise }}
+    >
+      {/* The darker ground carried up the neck and behind him, so box and round read as one piece. */}
+      <circle r={R} fill="#17181b" />
+      <path d={neck} fill="#17181b" />
+      {([1, -1] as const).map((k) => (
+        <path
+          key={k}
+          d={side(k)}
+          pathLength={1}
+          className="sol-box-line"
+          fill="none"
+          stroke="var(--sun-line)"
+          strokeOpacity={0.85}
+          strokeWidth={1.5}
+          strokeLinecap="round"
+        />
+      ))}
+    </svg>
+  );
+}
+
 /** On a computer, Sol's round in the pop-up's foot: his middle above the picture's foot, and the notch his plate leaves. */
 const DESK_SOL_MIDDLE = 64;
 /** The graphite tray along the pop-up's foot on a computer (22 Nov 2026, Martin: "graphite tray end to end"), px tall. */
@@ -5761,7 +5819,27 @@ export function RoofDesigner(props: {
    */
   const [awayFrom, setAwayFrom] = useState<readonly unknown[] | null>(null);
   const solAway = awayFrom !== null && awayFrom[0] === commandReply && awayFrom[1] === commandBusy && awayFrom[2] === opening;
-  const solPanel = useRef<HTMLDivElement>(null);
+  const solPanel = useRef<HTMLDivElement | null>(null);
+  // On a computer his chat box sits in the tray under him (30 Nov 2026, Martin): its size on screen, so the tray grows to
+  // hold it and its outline is drawn out of his round and round the box.
+  const [chatSize, setChatSize] = useState<{ w: number; h: number } | null>(null);
+  const chatSeen = useRef<ResizeObserver | null>(null);
+  const chatBoxRef = useCallback((el: HTMLDivElement | null) => {
+    chatSeen.current?.disconnect();
+    chatSeen.current = null;
+    solPanel.current = el;
+    if (!el) {
+      setChatSize(null);
+      return;
+    }
+    const read = () =>
+      setChatSize((was) =>
+        was && was.w === el.offsetWidth && was.h === el.offsetHeight ? was : { w: el.offsetWidth, h: el.offsetHeight },
+      );
+    read();
+    chatSeen.current = new ResizeObserver(read);
+    chatSeen.current.observe(el);
+  }, []);
   const solPill = useRef<HTMLButtonElement>(null);
   const putSolAway = () => {
     setAwayFrom([commandReply, commandBusy, opening]);
@@ -7046,7 +7124,8 @@ export function RoofDesigner(props: {
           <X className="size-4" aria-hidden />
         </button>
       )}
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Ready to install</p>
+      {/* In the pop-up the knife's card already heads it (30 Nov 2026, Martin: the heading showed twice). */}
+      {!props.tight && <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Ready to install</p>}
       <ul className="mt-2 space-y-1.5">
         {ready.map((item) => (
           <li key={item.id} className="flex items-start gap-2 text-[13px]">
@@ -7279,11 +7358,16 @@ export function RoofDesigner(props: {
   // (22 Nov 2026, Martin: the same places as upright), with Sol and the rounds beside him on its top edge.
   // On the desktop pop-up too: Sol's step and suggestions form along the foot round him (22 Nov 2026, Martin: "sols
   // replies should form in the bottom half like on mobile").
-  const sideDeck = ((solHolds && sideways && picks.length === 0) || deskFoot) && !solTray && (guideShown || nudgeShown);
+  // On a computer, Sol's chat box is in the tray under him (30 Nov 2026, Martin: "make sols chat box sit under the sol icon
+  // in the dock"); his step then stands over the tray, not in it.
+  const chatDeck = deskFoot && !solAway && Boolean(commandOpen || commandReply || commandBusy || opening || calcOpen);
+  const chatRise = chatDeck && chatSize ? chatSize.h + 8 : 0;
+  const sideDeck = ((solHolds && sideways && picks.length === 0) || deskFoot) && !solTray && (guideShown || nudgeShown) && !chatDeck;
   const sideDeckUp = sideDeck && sideDeckH > 0;
+  const trayH = chatRise ? DESK_TRAY + chatRise : sideDeckUp ? Math.max(DESK_TRAY, sideDeckH) : DESK_TRAY;
   // How far the tray's top row has risen while Sol's card fills the tray: the foot row, Sol, and the tray's own ends
   // (zoom and the tips' bulb on the left, Roof, Sides and the picture's switch on the right) rise together.
-  const trayRise = deskFoot && sideDeckUp ? Math.max(0, sideDeckH - DESK_SOL_MIDDLE) : 0;
+  const trayRise = !deskFoot ? 0 : chatRise ? chatRise : sideDeckUp ? Math.max(0, sideDeckH - DESK_SOL_MIDDLE) : 0;
   const trayRow: React.CSSProperties | undefined = trayRise ? { transform: `translateY(${-trayRise}px)` } : undefined;
   // On a phone, the whole array(s) of what is picked, when that is more than is picked: Sol's controller offers them all
   // (22 Nov 2026, Martin: "when I select a single panel… select the whole array").
@@ -7399,7 +7483,8 @@ export function RoofDesigner(props: {
           its proposal on the right. A firmer line under it sets it off from the work below. */}
       <header
         className={clsx(
-          "z-40 text-ink",
+          // On a computer's pop-up its card opens over the tray's rounds (30 Nov 2026, Martin: three rounds lay on the checks).
+          deskFoot ? "z-[60] text-ink" : "z-40 text-ink",
           // In the pop-up (8 Nov 2026, Martin: no menu bar, the map taller and wider; the buttons can run down one side):
           // a rail of rounds down the left, beside the picture, each saying what it is on hover.
           // On a phone the rail lies across the foot, under Ask Sol: a toolbar in reach of a thumb.
@@ -8299,7 +8384,7 @@ export function RoofDesigner(props: {
                 {
                   maxWidth: fit,
                   // What stands at the picture's foot rises above the tray, however tall Sol's card makes it.
-                  ...(deskFoot ? { "--tray-h": `${sideDeckUp ? Math.max(DESK_TRAY, sideDeckH) : DESK_TRAY}px` } : {}),
+                  ...(deskFoot ? { "--tray-h": `${trayH}px` } : {}),
                   ...(fitPx ? { "--pic-h": `${Math.round((fitPx * ROOF_IMAGE.height) / ROOF_IMAGE.width)}px` } : {}),
                   // A phone: a band above the picture and one below, where the controls stand.
                   ...(phone && stage
@@ -8364,7 +8449,7 @@ export function RoofDesigner(props: {
                   Martin: it should physically connect to Sol below, and stay black): its foot runs behind the pill. */}
               {props.tight && !solAway && (commandOpen || commandReply || commandBusy || opening || calcOpen) && (
                 <div
-                  ref={solPanel}
+                  ref={chatBoxRef}
                   // On a phone held upright his chat stands above the foot row (Select, Add a panel, Sol, the hand, Erase),
                   // drawn full size (25 Nov 2026, Martin: it opened behind them). A style of its own keeps it out of the
                   // phone's smaller drawing.
@@ -8373,180 +8458,200 @@ export function RoofDesigner(props: {
                       ? { bottom: `${Math.round(stage.pb + lift + 52)}px`, paddingBottom: "0.625rem" }
                       : undefined
                   }
-                  className="absolute bottom-[3.5rem] left-1/2 z-50 flex w-[min(36rem,calc(100%-2rem))] -translate-x-1/2 flex-col gap-2 rounded-[28px] bg-primary px-2.5 pb-[2.6rem] pt-2.5 text-white shadow-[0_18px_50px_rgba(11,11,12,0.4)] ring-1 ring-white/10 transition duration-200 ease-out starting:translate-y-3 starting:opacity-0 motion-reduce:transition-none"
+                  className={
+                    chatDeck
+                      ? // In the tray under him: a darker box of its own, its outline drawn from his round (SolBoxOutline).
+                        "absolute bottom-3 left-1/2 z-50 w-[min(36rem,calc(100%-2rem))] -translate-x-1/2 rounded-[22px] bg-[#17181b] text-white"
+                      : "absolute bottom-[3.5rem] left-1/2 z-50 flex w-[min(36rem,calc(100%-2rem))] -translate-x-1/2 flex-col gap-2 rounded-[28px] bg-primary px-2.5 pb-[2.6rem] pt-2.5 text-white shadow-[0_18px_50px_rgba(11,11,12,0.4)] ring-1 ring-white/10 transition duration-200 ease-out starting:translate-y-3 starting:opacity-0 motion-reduce:transition-none"
+                  }
                   data-popup
                 >
-                  {calcOpen ? (
-                    <SolCalculator
-                      kwhPerDay={dailyFromBillFields(bill)}
-                      phase={quoteNow.form.phase === "three" ? "three" : "single"}
-                      {...(summary.kw > 0 ? { startKw: Math.round(summary.kw * 10) / 10 } : {})}
-                      onDesign={(size, choice, phase) => void designFromCalc(size, choice, phase)}
-                      onClose={() => setCalcOpen(false)}
-                    />
-                  ) : (
-                    opening && (
-                      <SolOpening
-                        opening={opening}
-                        onLead={(lead) => designForGoal(lead === "battery" ? "return" : "payback")}
-                        onGoal={designForGoal}
-                        onCalc={() => setCalcOpen(true)}
-                        onPlace={() => {
-                          const daily = dailyFromBillFields(bill);
-                          const sized = daily ? quickSize({ kwhPerDay: daily }) : null;
-                          const lead = opening.kind === "advice" ? opening.advice.lead : "battery";
-                          const kw = sized ? (lead === "battery" ? sized.withBattery.kw : sized.solar.kw) : 6.6;
-                          placeTo(kw);
-                        }}
-                        onClose={() => setOpening(null)}
+                  <div
+                    className={
+                      chatDeck
+                        ? "flex max-h-[min(22rem,calc(var(--pic-h,40rem)*0.5))] flex-col gap-2 overflow-y-auto px-2 py-1.5"
+                        : "contents"
+                    }
+                  >
+                    {calcOpen ? (
+                      <SolCalculator
+                        kwhPerDay={dailyFromBillFields(bill)}
+                        phase={quoteNow.form.phase === "three" ? "three" : "single"}
+                        {...(summary.kw > 0 ? { startKw: Math.round(summary.kw * 10) / 10 } : {})}
+                        onDesign={(size, choice, phase) => void designFromCalc(size, choice, phase)}
+                        onClose={() => setCalcOpen(false)}
                       />
-                    )
-                  )}
-                  {commandShown.showing && asked && (
-                    <div className="flex flex-col gap-2 px-2.5 pt-1.5">
-                      <p className="max-w-[85%] self-end rounded-2xl bg-white/10 px-3 py-1.5 text-[13.5px] text-white/85">{asked}</p>
-                      <div className="[&_.text-muted]:text-white/65">
-                        <SolThinking launching={commandShown.launching} />
+                    ) : (
+                      opening && (
+                        <SolOpening
+                          opening={opening}
+                          onLead={(lead) => designForGoal(lead === "battery" ? "return" : "payback")}
+                          onGoal={designForGoal}
+                          onCalc={() => setCalcOpen(true)}
+                          onPlace={() => {
+                            const daily = dailyFromBillFields(bill);
+                            const sized = daily ? quickSize({ kwhPerDay: daily }) : null;
+                            const lead = opening.kind === "advice" ? opening.advice.lead : "battery";
+                            const kw = sized ? (lead === "battery" ? sized.withBattery.kw : sized.solar.kw) : 6.6;
+                            placeTo(kw);
+                          }}
+                          onClose={() => setOpening(null)}
+                        />
+                      )
+                    )}
+                    {commandShown.showing && asked && (
+                      <div className="flex flex-col gap-2 px-2.5 pt-1.5">
+                        <p className="max-w-[85%] self-end rounded-2xl bg-white/10 px-3 py-1.5 text-[13.5px] text-white/85">{asked}</p>
+                        <div className="[&_.text-muted]:text-white/65">
+                          <SolThinking launching={commandShown.launching} />
+                        </div>
                       </div>
-                    </div>
-                  )}
-                  {commandReply && (
-                    <div className="flex items-start gap-2.5 px-2.5 pt-1.5" role="status">
-                      <SolIcon className="mt-0.5 size-4 shrink-0 text-sun-line" />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[14px] leading-relaxed text-white/90">
-                          {commandReply}
-                          {systemWords && ` ${systemWords}`}
-                        </p>
-                        {existingAsk && !existingQ && (
-                          <div className="mt-3 text-[14px] leading-relaxed text-white/90">
-                            <ExistingAsk
-                              existing={existingNow}
-                              onDone={(details) => {
-                                setExistingAsk(false);
-                                if (!details) return;
-                                setExisting(details, false);
-                                setExistingRev((n) => n + 1);
-                              }}
-                            />
-                          </div>
-                        )}
-                        {existingQ && (
-                          <span className="mt-2 flex flex-wrap gap-1.5">
+                    )}
+                    {commandReply && (
+                      <div className="flex items-start gap-2.5 px-2.5 pt-1.5" role="status">
+                        <SolIcon className="mt-0.5 size-4 shrink-0 text-sun-line" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[14px] leading-relaxed text-white/90">
+                            {commandReply}
+                            {systemWords && ` ${systemWords}`}
+                          </p>
+                          {existingAsk && !existingQ && (
+                            <div className="mt-3 text-[14px] leading-relaxed text-white/90">
+                              <ExistingAsk
+                                existing={existingNow}
+                                onDone={(details) => {
+                                  setExistingAsk(false);
+                                  if (!details) return;
+                                  setExisting(details, false);
+                                  setExistingRev((n) => n + 1);
+                                }}
+                              />
+                            </div>
+                          )}
+                          {existingQ && (
+                            <span className="mt-2 flex flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                disabled={commandBusy}
+                                onClick={() => answerExistingQ(true)}
+                                className="rounded-full bg-sun-line px-3 py-1 text-[12.5px] font-medium text-white hover:brightness-110"
+                              >
+                                Replacing them
+                              </button>
+                              <button
+                                type="button"
+                                disabled={commandBusy}
+                                onClick={() => answerExistingQ(false)}
+                                className="rounded-full px-3 py-1 text-[12.5px] font-medium text-white/85 ring-1 ring-white/20 hover:bg-white/10 hover:text-white"
+                              >
+                                Adding to them
+                              </button>
+                            </span>
+                          )}
+                          {!existingQ && roofCheckNow && hasSolar(roofCheckNow.things) && (
                             <button
                               type="button"
                               disabled={commandBusy}
-                              onClick={() => answerExistingQ(true)}
-                              className="rounded-full bg-sun-line px-3 py-1 text-[12.5px] font-medium text-white hover:brightness-110"
+                              onClick={() => void answerExisting(!replacing)}
+                              className="mt-2 rounded-full px-3 py-1 text-[12.5px] font-medium text-white/85 ring-1 ring-white/20 hover:bg-white/10 hover:text-white"
                             >
-                              Replacing them
+                              {replacing ? "Keep clear of the existing panels" : "The existing panels are being replaced: use their roof"}
                             </button>
+                          )}
+                          {(splitting || splitOffer) && (
                             <button
                               type="button"
                               disabled={commandBusy}
-                              onClick={() => answerExistingQ(false)}
-                              className="rounded-full px-3 py-1 text-[12.5px] font-medium text-white/85 ring-1 ring-white/20 hover:bg-white/10 hover:text-white"
+                              onClick={() => void answerSplit(!splitting)}
+                              className="mr-1.5 mt-2 rounded-full px-3 py-1 text-[12.5px] font-medium text-white/85 ring-1 ring-white/20 hover:bg-white/10 hover:text-white"
                             >
-                              Adding to them
+                              {splitting ? "Keep them on one face" : `Split some to the ${splitOffer}?`}
                             </button>
-                          </span>
-                        )}
-                        {!existingQ && roofCheckNow && hasSolar(roofCheckNow.things) && (
+                          )}
+                        </div>
+                        {!commandOpen && (
                           <button
                             type="button"
-                            disabled={commandBusy}
-                            onClick={() => void answerExisting(!replacing)}
-                            className="mt-2 rounded-full px-3 py-1 text-[12.5px] font-medium text-white/85 ring-1 ring-white/20 hover:bg-white/10 hover:text-white"
+                            onClick={putSolAway}
+                            aria-label="Close"
+                            className="flex size-6 shrink-0 items-center justify-center rounded-full text-white/60 hover:text-white"
                           >
-                            {replacing ? "Keep clear of the existing panels" : "The existing panels are being replaced: use their roof"}
-                          </button>
-                        )}
-                        {(splitting || splitOffer) && (
-                          <button
-                            type="button"
-                            disabled={commandBusy}
-                            onClick={() => void answerSplit(!splitting)}
-                            className="mr-1.5 mt-2 rounded-full px-3 py-1 text-[12.5px] font-medium text-white/85 ring-1 ring-white/20 hover:bg-white/10 hover:text-white"
-                          >
-                            {splitting ? "Keep them on one face" : `Split some to the ${splitOffer}?`}
+                            <X className="size-3.5" aria-hidden />
                           </button>
                         )}
                       </div>
-                      {!commandOpen && (
+                    )}
+                    {/* The box stays under his reply, so the next thing can be typed straight away (9 Nov 2026, Martin). */}
+                    {(commandOpen || commandReply) && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void sendCommand(commandText);
+                        }}
+                        className={
+                          chatDeck
+                            ? clsx(
+                                "flex items-center gap-2 py-0.5 pl-3 pr-0.5",
+                                (commandReply || commandShown.showing || opening || calcOpen) && "border-t border-white/10 pt-2",
+                              )
+                            : "flex items-center gap-2 rounded-full bg-primary p-1.5 pl-3 ring-1 ring-white/15 focus-within:ring-sun-line/70"
+                        }
+                      >
+                        <input
+                          ref={commandBox}
+                          value={commandText}
+                          onFocus={() => setCommandOpen(true)}
+                          onChange={(e) => setCommandText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") putSolAway();
+                            // Tab takes the example (16 Nov 2026, Martin).
+                            if (e.key === "Tab" && !e.shiftKey && !commandText.trim()) {
+                              e.preventDefault();
+                              setCommandText(examplePrompt(summary.panels));
+                            }
+                          }}
+                          placeholder={`${examplePrompt(summary.panels)}  ⇥ Tab`}
+                          aria-label="Tell Sol what to change in the design, or ask him about it"
+                          className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-white outline-none placeholder:text-white/45"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setCalcOpen((o) => !o)}
+                          aria-label="Size a system: the calculator"
+                          title="Size a system: PV kW, a battery or backup"
+                          aria-pressed={calcOpen}
+                          className={clsx(
+                            "flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-white/10 hover:text-white",
+                            calcOpen ? "text-sun-line" : "text-white/70",
+                          )}
+                        >
+                          <Calculator className="size-4" aria-hidden />
+                        </button>
+                        <span className="inline-flex [&_button:hover]:bg-white/10 [&_button:hover]:text-white [&_button]:text-white/70">
+                          <DictateButton
+                            onWords={(words) => void sendCommand(words)}
+                            onHearing={(words) => setCommandText(words)}
+                            label="Say it"
+                          />
+                        </span>
+                        <button
+                          type="submit"
+                          disabled={commandBusy || !commandText.trim()}
+                          className="h-9 rounded-full bg-sun-line px-4 text-sm font-medium text-white disabled:bg-transparent disabled:text-white/40"
+                        >
+                          {commandBusy ? "…" : "Go"}
+                        </button>
                         <button
                           type="button"
                           onClick={putSolAway}
                           aria-label="Close"
-                          className="flex size-6 shrink-0 items-center justify-center rounded-full text-white/60 hover:text-white"
+                          className="flex size-8 shrink-0 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
                         >
-                          <X className="size-3.5" aria-hidden />
+                          <X className="size-4" aria-hidden />
                         </button>
-                      )}
-                    </div>
-                  )}
-                  {/* The box stays under his reply, so the next thing can be typed straight away (9 Nov 2026, Martin). */}
-                  {(commandOpen || commandReply) && (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void sendCommand(commandText);
-                      }}
-                      className="flex items-center gap-2 rounded-full bg-primary p-1.5 pl-3 ring-1 ring-white/15 focus-within:ring-sun-line/70"
-                    >
-                      <input
-                        ref={commandBox}
-                        value={commandText}
-                        onFocus={() => setCommandOpen(true)}
-                        onChange={(e) => setCommandText(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Escape") putSolAway();
-                          // Tab takes the example (16 Nov 2026, Martin).
-                          if (e.key === "Tab" && !e.shiftKey && !commandText.trim()) {
-                            e.preventDefault();
-                            setCommandText(examplePrompt(summary.panels));
-                          }
-                        }}
-                        placeholder={`${examplePrompt(summary.panels)}  ⇥ Tab`}
-                        aria-label="Tell Sol what to change in the design, or ask him about it"
-                        className="h-10 min-w-0 flex-1 bg-transparent text-[15px] text-white outline-none placeholder:text-white/45"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setCalcOpen((o) => !o)}
-                        aria-label="Size a system: the calculator"
-                        title="Size a system: PV kW, a battery or backup"
-                        aria-pressed={calcOpen}
-                        className={clsx(
-                          "flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-white/10 hover:text-white",
-                          calcOpen ? "text-sun-line" : "text-white/70",
-                        )}
-                      >
-                        <Calculator className="size-4" aria-hidden />
-                      </button>
-                      <span className="inline-flex [&_button:hover]:bg-white/10 [&_button:hover]:text-white [&_button]:text-white/70">
-                        <DictateButton
-                          onWords={(words) => void sendCommand(words)}
-                          onHearing={(words) => setCommandText(words)}
-                          label="Say it"
-                        />
-                      </span>
-                      <button
-                        type="submit"
-                        disabled={commandBusy || !commandText.trim()}
-                        className="h-9 rounded-full bg-sun-line px-4 text-sm font-medium text-white disabled:bg-transparent disabled:text-white/40"
-                      >
-                        {commandBusy ? "…" : "Go"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={putSolAway}
-                        aria-label="Close"
-                        className="flex size-8 shrink-0 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
-                      >
-                        <X className="size-4" aria-hidden />
-                      </button>
-                    </form>
-                  )}
+                      </form>
+                    )}
+                  </div>
                 </div>
               )}
               {!props.tight && (opening || calcOpen) && (
@@ -12109,14 +12214,14 @@ export function RoofDesigner(props: {
                 <div
                   aria-hidden
                   className="pointer-events-none absolute inset-x-0 bottom-0 z-[29] rounded-t-[22px] bg-[#26282c] shadow-[0_-10px_30px_rgba(0,0,0,0.25)] transition-[height] duration-300 motion-reduce:transition-none"
-                  style={{ height: sideDeckUp ? Math.max(DESK_TRAY, sideDeckH) : DESK_TRAY }}
+                  style={{ height: trayH }}
                 />
               )}
               {/* The greeting above the tray on a computer: the tray itself is full of the foot row. */}
               {deskFoot && !sideDeckUp && greetingNote && (
                 <div
                   className="pointer-events-none absolute left-1/2 z-[31] -translate-x-1/2 rounded-full bg-[#26282c]/92 px-4 py-2 shadow-lift backdrop-blur"
-                  style={{ bottom: DESK_TRAY + 40 }}
+                  style={{ bottom: trayH + 40 }}
                 >
                   {greetingNote}
                 </div>
@@ -12153,7 +12258,9 @@ export function RoofDesigner(props: {
                             ...solNotch(0, 30),
                             "--sol-rest": `${(stage?.rest ?? 156) - 8 + lift}px`,
                           } as React.CSSProperties)
-                        : undefined
+                        : chatDeck
+                          ? { bottom: trayH + 12 }
+                          : undefined
                   }
                   ref={sideDeck ? sideDeckRef : underUp ? setSolUnder : undefined}
                   onClickCapture={(e) => {
@@ -12629,15 +12736,18 @@ export function RoofDesigner(props: {
                   <span
                     aria-hidden
                     className="pointer-events-none absolute -bottom-3 left-1/2 size-24 -translate-x-1/2 rounded-full bg-[#26282c] transition-transform duration-300 motion-reduce:transition-none"
-                    style={sideDeckUp ? { transform: `translateY(${-Math.max(0, sideDeckH - DESK_SOL_MIDDLE)}px)` } : undefined}
+                    style={trayRow}
                   />
                 )}
+                {/* His chat box's outline, drawn out of his round, down a neck and round the box in the tray (30 Nov 2026,
+                    Martin: "make the outline of the box emerge out of the sol icon"). Its middle is Sol's own. */}
+                {chatDeck && chatSize && <SolBoxOutline w={chatSize.w} h={chatSize.h} rise={trayRise} />}
                 {/* The foot row on a computer (22 Nov 2026, Martin: the phone's bottom tool bar on the desktop designer):
                     Select and Add a panel to Sol's left, the hand and Erase to his right, risen with him when his plate is up. */}
                 {deskFoot && (
                   <div
                     className="pointer-events-none absolute inset-x-0 -bottom-3.5 transition-transform duration-300 motion-reduce:transition-none"
-                    style={sideDeckUp ? { transform: `translateY(${-Math.max(0, sideDeckH - DESK_SOL_MIDDLE)}px)` } : undefined}
+                    style={trayRow}
                   >
                     <div className="pointer-events-auto absolute bottom-0 right-[calc(50%+2.875rem)] flex items-end gap-2">
                       <FootRound
@@ -12736,15 +12846,13 @@ export function RoofDesigner(props: {
                     // His middle on the plate's top edge (the picture's foot upright), worked out from how far that edge
                     // stands above where he sits (the dock is drawn at 0.68, his middle 43.5 px up).
                     style={
-                      sideDeckUp
-                        ? {
-                            transform: deskFoot
-                              ? `translateY(${-Math.max(0, sideDeckH - DESK_SOL_MIDDLE)}px)`
-                              : `translateY(${-Math.max(0, (sideDeckH - 43.5) / 0.68)}px)`,
-                          }
-                        : underUp && stage
-                          ? { transform: `translateY(${-Math.max(0, (stage.pb + lift - 43.5) / 0.68)}px)` }
-                          : undefined
+                      deskFoot
+                        ? trayRow
+                        : sideDeckUp
+                          ? { transform: `translateY(${-Math.max(0, (sideDeckH - 43.5) / 0.68)}px)` }
+                          : underUp && stage
+                            ? { transform: `translateY(${-Math.max(0, (stage.pb + lift - 43.5) / 0.68)}px)` }
+                            : undefined
                     }
                     title={
                       props.tight
