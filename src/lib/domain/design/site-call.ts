@@ -24,8 +24,7 @@ export const SITE_CALL_GAP_HOURS = 24;
 export const SITE_CALLS_PER_NUMBER = 2;
 /** The most website calls a day across the whole site (RENUABL pays for each). */
 export const SITE_CALLS_A_DAY = 60;
-/** Calls start only between these hours, Melbourne time, every day: a typed number may not be the typist's. */
-export const SITE_CALL_HOURS = { from: 8, until: 20 } as const;
+/** No calling hours: a website call rings at any hour (30 Nov 2026, Martin: "Remove the time constraints. Allow it to call anytime"). */
 
 /** The name of the tool that books the demo. */
 export const SITE_CALL_TOOL = "book_demo";
@@ -42,13 +41,12 @@ export const SITE_CALL_WORDS = {
   badMobile: "Enter an Australian mobile, like 0412 345 678.",
   again: "That number had a call from us today. Book a demo instead, or try again tomorrow.",
   used: "That number has had both its calls from us. Book a demo and a person will show you round.",
-  hours: (agent: string) => `${agent} takes calls between 8am and 8pm Melbourne time. Come back then, or book a demo.`,
   busy: "We've had a lot of calls today. Book a demo and we'll show you instead.",
   off: "Calls aren't on just now. Book a demo and we'll show you instead.",
   failed: "That call didn't go through. Try again in a minute, or book a demo.",
 } as const;
 
-export type SiteCallRefusal = "bad-mobile" | "hours" | "again" | "used" | "busy" | "off" | "failed";
+export type SiteCallRefusal = "bad-mobile" | "again" | "used" | "busy" | "off" | "failed";
 
 /** What the visitor typed, as +61 4…, or why not. Only Australian mobiles: landlines and other countries are refused. */
 export function siteCallMobile(raw: unknown): string | null {
@@ -57,7 +55,7 @@ export function siteCallMobile(raw: unknown): string | null {
 
 /**
  * Numbers the website's call never limits (30 Nov 2026, Martin: his own, to try it as often as he likes): no 24-hour
- * gap, no two-call limit and not counted against the site's day. Calling hours and the two-minute call still hold.
+ * gap, no two-call limit and not counted against the site's day. The two-minute call still holds.
  * More can be added with SITE_CALL_UNCAPPED (comma-separated).
  */
 export const UNCAPPED_MOBILES = ["0401498392"];
@@ -68,20 +66,8 @@ export function uncappedMobile(mobile: string, extra = ""): boolean {
   return own.includes(normaliseMobile(mobile) ?? mobile);
 }
 
-/** The hour in Melbourne. */
-export function melbourneHour(now: Date): number {
-  const h = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Melbourne", hour: "numeric", hourCycle: "h23" }).format(now);
-  return Number(h) % 24;
-}
-
-export const inSiteCallHours = (now: Date) => {
-  const h = melbourneHour(now);
-  return h >= SITE_CALL_HOURS.from && h < SITE_CALL_HOURS.until;
-};
-
-export function refusalWords(r: SiteCallRefusal, agent: string): string {
+export function refusalWords(r: SiteCallRefusal): string {
   if (r === "bad-mobile") return SITE_CALL_WORDS.badMobile;
-  if (r === "hours") return SITE_CALL_WORDS.hours(agent);
   if (r === "again") return SITE_CALL_WORDS.again;
   if (r === "used") return SITE_CALL_WORDS.used;
   if (r === "busy") return SITE_CALL_WORDS.busy;

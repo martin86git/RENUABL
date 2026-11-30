@@ -15,7 +15,6 @@ import {
   uncappedMobile,
   SITE_CALLS_PER_NUMBER,
   cleanSiteBooking,
-  inSiteCallHours,
   siteBookingEmail,
   siteBookingNote,
   siteCallFacts,
@@ -55,13 +54,9 @@ export function siteCallsOn(): boolean {
   return Boolean(voiceSettings()) && dbConfigured();
 }
 
-export async function startSiteCall(
-  mobile: string,
-  now = new Date(),
-): Promise<{ ok: true; agent: string } | { ok: false; why: SiteCallRefusal }> {
+export async function startSiteCall(mobile: string): Promise<{ ok: true; agent: string } | { ok: false; why: SiteCallRefusal }> {
   const s = voiceSettings();
   if (!s || !dbConfigured()) return { ok: false, why: "off" };
-  if (!inSiteCallHours(now)) return { ok: false, why: "hours" };
   const hash = hashOf(mobile);
   // Numbers are only held while their call is on; anything older than an hour without a booking is let go.
   await query(
