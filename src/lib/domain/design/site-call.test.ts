@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import {
+  cleanSiteBooking,
+  inSiteCallHours,
+  isSiteCallRef,
+  siteBookingEmail,
+  siteCallFacts,
+  siteCallMobile,
+  siteCallOpening,
+  siteCallPrompt,
+} from "./site-call";
+
+describe("website call", () => {
+  it("takes only Australian mobiles", () => {
+    expect(siteCallMobile("0412 345 678")).toBe("+61412345678");
+    expect(siteCallMobile("+61 412 345 678")).toBe("+61412345678");
+    expect(siteCallMobile("03 9555 1234")).toBeNull();
+    expect(siteCallMobile("+1 415 555 0100")).toBeNull();
+    expect(siteCallMobile(412345678)).toBeNull();
+  });
+
+  it("rings only in Melbourne's daytime", () => {
+    expect(inSiteCallHours(new Date("2026-11-30T00:00:00Z"))).toBe(true); // 11am AEDT
+    expect(inSiteCallHours(new Date("2026-11-30T12:00:00Z"))).toBe(false); // 11pm AEDT
+    expect(inSiteCallHours(new Date("2026-11-29T20:30:00Z"))).toBe(false); // 7:30am AEDT
+  });
+
+  it("knows its own references", () => {
+    expect(isSiteCallRef("sc_0123456789abcdef01234567")).toBe(true);
+    expect(isSiteCallRef("pc_0123456789abcdef")).toBe(false);
+    expect(isSiteCallRef("sc_<script>")).toBe(false);
+  });
+
+  it("opens by saying it's an AI and asking how it can help", () => {
+    const open = siteCallOpening("Charlie");
+    expect(open).toContain("AI voice agent");
+    expect(open).toMatch(/How can I help/);
+    const prompt = siteCallPrompt(siteCallFacts("Charlie"));
+    expect(prompt).toContain(open);
+    expect(prompt).toContain("book_demo");
+    expect(prompt).toContain("$49 a user a month");
+    expect(prompt).not.toMatch(/\$\{/);
+    expect(prompt).not.toMatch(/guarantee|best in|first in Australia/i);
+  });
+
+  it("keeps a booking's words plain and needs a name", () => {
+    expect(cleanSiteBooking({ business: "Sunny" })).toBeNull();
+    expect(cleanSiteBooking({ name: " Jo <b> ", business: "Sunny Solar", when: "Tuesday\narvo" })).toEqual({
+      name: "Jo  b".replace("  ", " "),
+      business: "Sunny Solar",
+      when: "Tuesday arvo",
+    });
+    const mail = siteBookingEmail({ name: "Jo", business: null, when: null }, "+61412345678");
+    expect(mail.text).toContain("+61412345678");
+    expect(mail.text).toContain("No time given");
+  });
+});

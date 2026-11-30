@@ -2118,6 +2118,18 @@ create table if not exists design_marketing_clicks (
   at timestamptz not null default now()
 );
 create index if not exists design_marketing_clicks_send on design_marketing_clicks (business_id, send_id);
+-- Calls from a voice agent asked for on the business page (domain/design/site-call.ts). The number is kept as a hash, to
+-- allow one call a number a day; the number itself only while the call is on, or for good when a demo is booked on it.
+create table if not exists site_calls (
+  id text primary key,
+  mobile_hash text not null,
+  mobile text,
+  vapi_call_id text,
+  booked_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists site_calls_mobile on site_calls (mobile_hash, created_at);
+create index if not exists site_calls_at on site_calls (created_at);
 `;
 
 async function ensureSchema() {
