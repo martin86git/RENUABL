@@ -68,7 +68,7 @@ import { AgentsWindow } from "./agents-window";
 import { SetupWizard } from "./setup-wizard";
 import { openSetup } from "@/lib/services/setup";
 import { TeamChatButton, useTeamUnread } from "./team-chat";
-import { DayWeather, ProfileMenu, TopIcon } from "./shell-menus";
+import { DayWeather, ProfileMenu, StaffSwitch, TopIcon } from "./shell-menus";
 import { MoreProfile, MoreUsage } from "./more-sheet";
 import { RenuablMark } from "./business-loading";
 import { QuickCalc } from "./quick-calc";
@@ -1180,6 +1180,7 @@ function Shell({
             <span className="mx-auto block h-1 w-10 rounded-full bg-line" aria-hidden />
             {/* A menu, not a summary (23 Nov 2026, Martin): you first (your profile and its settings), then this
                 month's usage, then where things come in, the rest of the product, and RENUABL's own. */}
+            {account.staff && <StaffSwitch staff={{ demo: !!account.staffViewing, hq: HQ_PATH }} className="mt-3" />}
             <MoreProfile
               email={account.email}
               firstName={account.firstName}
