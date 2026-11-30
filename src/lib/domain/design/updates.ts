@@ -17,7 +17,7 @@ export const UPDATES: readonly Update[] = [
     day: "2026-11-30",
     area: "Settings",
     words:
-      "For RENUABL staff, Website analytics now opens as a page inside RENUABL Business, and its link in the settings menu and Settings stands out in orange.",
+      "For RENUABL staff, Website analytics is now a tab of RENUABL admin, in its dark look, and its link in the settings menu and Settings stands out in orange.",
   },
   {
     day: "2026-11-30",

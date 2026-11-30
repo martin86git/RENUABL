@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Building2, LifeBuoy, Mail, MonitorPlay, UserRoundSearch, type LucideIcon } from "lucide-react";
+import { Building2, ChartLine, LifeBuoy, Mail, MonitorPlay, UserRoundSearch, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -163,6 +163,13 @@ export function RenuablHq() {
             </button>
           );
         })}
+        {/* The website's analytics, a page of its own drawn on the server, as one of RENUABL admin's tabs (30 Nov 2026). */}
+        <Link
+          href="/design/analytics"
+          className="inline-flex h-9 items-center gap-2 rounded-full bg-surface px-3.5 text-sm font-medium text-ink-2 ring-1 ring-inset ring-line transition-colors hover:text-ink"
+        >
+          <ChartLine className="size-4" aria-hidden /> Website analytics
+        </Link>
       </div>
 
       {problem && <p className="mt-4 text-sm text-warning">{problem}</p>}

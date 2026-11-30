@@ -1,7 +1,8 @@
 import Link from "next/link";
 import clsx from "clsx";
 import { AnalyticsOffSwitch } from "@/components/admin/analytics-off";
-import { PageHeader, Panel } from "@/components/installer/bits";
+import { Building2, ChartLine, LifeBuoy, Mail, UserRoundSearch } from "lucide-react";
+import type { ReactNode } from "react";
 import { formatDate } from "@/lib/domain/format";
 import { LAUNCH_MARKET } from "@/lib/domain/market";
 import { RANGES, durationWords, eventLabel, percent, rangeOf, type RangeKey } from "@/lib/domain/site-analytics";
@@ -10,13 +11,80 @@ import { siteSummary, type Row, type SiteSummary } from "@/lib/server/site-analy
 
 const num = (n: number) => Math.round(n).toLocaleString("en-AU");
 
+// RENUABL Business's own card (design-shell's `ui.card`, written out: a client module's constants can't be read here).
+const CARD = "rounded-lg bg-surface shadow-[var(--shadow-soft)] ring-1 ring-line";
+
+/** A figure tile, as RENUABL admin's. */
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface px-4 py-3">
+    <div className={clsx(CARD, "px-4 py-3")}>
       <p className="text-[12px] text-muted">{label}</p>
-      <p className="mt-1 text-[24px] font-medium tabular-nums tracking-tight">{value}</p>
-      {note && <p className="text-[11.5px] text-muted">{note}</p>}
+      <p className="mt-1 text-[26px] font-semibold leading-none tabular-nums text-ink">{value}</p>
+      <p className="mt-1.5 min-h-4 truncate text-[12px] text-muted">{note ?? ""}</p>
     </div>
+  );
+}
+
+/** A card with its heading, as RENUABL Business's pages have them. */
+function Panel({ className, title, children }: { className?: string; title?: ReactNode; children: ReactNode }) {
+  return (
+    <section className={clsx(CARD, "overflow-hidden", className)}>
+      {title && <h2 className="border-b border-line px-5 py-3 text-[13px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>}
+      {children}
+    </section>
+  );
+}
+
+/** RENUABL admin's tabs, the analytics lit: the others go back to its page (renuabl-hq.tsx). */
+const ADMIN_TABS = [
+  { label: "Enquiries", href: "/design/hq?tab=enquiries", Icon: UserRoundSearch },
+  { label: "Support tickets", href: "/design/hq?tab=tickets", Icon: LifeBuoy },
+  { label: "Emails", href: "/design/hq?tab=emails", Icon: Mail },
+  { label: "Businesses", href: "/design/hq?tab=businesses", Icon: Building2 },
+];
+
+/** The page's head: inside RENUABL Business it is RENUABL admin's, with its tabs; on /admin its own title. */
+function Head({ inBusiness, line, action }: { inBusiness: boolean; line: ReactNode; action?: ReactNode }) {
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-ink">
+          {inBusiness ? "RENUABL admin" : "Website analytics"}
+        </h1>
+        {action}
+      </div>
+      <p className="mt-1 text-sm text-ink-2">{line}</p>
+      {inBusiness && (
+        <nav aria-label="RENUABL admin" className="mt-5 flex flex-wrap gap-1.5">
+          {ADMIN_TABS.map((t) => (
+            <Link
+              key={t.href}
+              href={t.href}
+              className="inline-flex h-9 items-center gap-2 rounded-full bg-surface px-3.5 text-sm font-medium text-ink-2 ring-1 ring-inset ring-line hover:text-ink"
+            >
+              <t.Icon className="size-4" aria-hidden /> {t.label}
+            </Link>
+          ))}
+          <span
+            aria-current="page"
+            className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-3.5 text-sm font-medium text-primary-ink ring-1 ring-inset ring-primary"
+          >
+            <ChartLine className="size-4" aria-hidden /> Website analytics
+          </span>
+        </nav>
+      )}
+    </>
+  );
+}
+
+/** Inside RENUABL Business the page takes RENUABL admin's room and dark look (data-admin-skin, globals.css). */
+function Frame({ inBusiness, children }: { inBusiness: boolean; children: ReactNode }) {
+  return inBusiness ? (
+    <div className="mx-auto w-full max-w-6xl" data-admin-skin>
+      {children}
+    </div>
+  ) : (
+    <>{children}</>
   );
 }
 
@@ -125,22 +193,31 @@ function Funnel({ title, steps }: { title: string; steps: { label: string; count
  */
 export async function SiteAnalyticsView({ range: asked, base }: { range?: string | string[]; base: string }) {
   const inBusiness = base.startsWith("/design");
-  if (!dbConfigured()) return <PageHeader title="Website analytics" subtitle="Connect the database (DATABASE_URL) first." />;
+  if (!dbConfigured())
+    return (
+      <Frame inBusiness={inBusiness}>
+        <Head inBusiness={inBusiness} line="Connect the database (DATABASE_URL) first." />
+      </Frame>
+    );
   const range: RangeKey = rangeOf(asked);
   let s: SiteSummary;
   try {
     s = await siteSummary(range);
   } catch (e) {
     console.error("site summary", e instanceof Error ? e.message : e);
-    return <PageHeader title="Website analytics" subtitle="The analytics couldn't be read just now. Try again shortly." />;
+    return (
+      <Frame inBusiness={inBusiness}>
+        <Head inBusiness={inBusiness} line="The analytics couldn't be read just now. Try again shortly." />
+      </Frame>
+    );
   }
   const t = s.totals;
 
   return (
-    <>
-      <PageHeader
-        title="Website analytics"
-        subtitle={
+    <Frame inBusiness={inBusiness}>
+      <Head
+        inBusiness={inBusiness}
+        line={
           <>
             renuabl.com.au · {s.live} on the site now
             {inBusiness ? null : (
@@ -160,14 +237,14 @@ export async function SiteAnalyticsView({ range: asked, base }: { range?: string
         }
         action={<AnalyticsOffSwitch />}
       />
-      <nav className="mb-5 flex flex-wrap gap-1.5" aria-label="Range">
+      <nav className="mb-4 mt-4 flex flex-wrap gap-1 rounded-full bg-surface-2 p-1 sm:inline-flex" aria-label="Range">
         {(Object.keys(RANGES) as RangeKey[]).map((k) => (
           <Link
             key={k}
             href={`${base}?range=${k}`}
             className={clsx(
-              "rounded-full px-3.5 py-1.5 text-[13px]",
-              k === range ? "bg-primary text-primary-ink" : "bg-surface text-ink ring-1 ring-line hover:ring-ink/40",
+              "rounded-full px-3 py-1 text-[12.5px] font-medium",
+              k === range ? "bg-surface text-ink shadow-[var(--shadow-soft)]" : "text-ink-2 hover:text-ink",
             )}
           >
             {RANGES[k]}
@@ -296,6 +373,6 @@ export async function SiteAnalyticsView({ range: asked, base }: { range?: string
         RENUABL&apos;s own count, kept in our database: no cookies, no IP addresses, robots and staff browsers left out. Visitors are
         browsers, so one person on a phone and a computer counts twice. Ad blockers can stop it, so it reads a little under the truth.
       </p>
-    </>
+    </Frame>
   );
 }
