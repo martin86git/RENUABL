@@ -15,6 +15,11 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-11-30",
+    area: "Billing",
+    words: "Growth (marketing email and custom proposals) is now $59 a month, including GST.",
+  },
+  {
+    day: "2026-11-30",
     area: "Deals",
     words:
       "Each visit your customer makes to their proposal is on the deal's timeline: how long, where their time went and what they pressed.",
