@@ -39,7 +39,10 @@ import {
 } from "@/lib/domain/live-call";
 import { customerFacts } from "@/lib/domain/design/sol-customer";
 import { callbackRequestEmail, consultBookedEmail, installPencilledEmail } from "@/lib/domain/emails";
-import { todayInMarket } from "@/lib/domain/market";
+import { marketDateTime, todayInMarket } from "@/lib/domain/market";
+import { demoBookedEmail, demoInvite } from "@/lib/domain/design/business-leads";
+import { leadAlertRecipients } from "@/lib/domain/emails";
+import { bookDemoFromCall, htmlOf } from "./business-leads-repo";
 import { publicSiteUrl } from "@/lib/domain/site";
 import { siteUrl } from "@/lib/domain/sms";
 import {
@@ -77,7 +80,7 @@ import { loadBrand, publicProposal, tokenForJob } from "./design-proposal-repo";
 import { emailProvider, sendEmail } from "./email";
 import { alertNewLead, textStaff } from "./lead-alert";
 import { BRAIN_MODELS, modelOfBrain, testCallWords } from "@/lib/domain/design/caller";
-import { callerOf, scriptFor } from "./design-caller-repo";
+import { callSetupOf, callerOf, scriptFor } from "./design-caller-repo";
 import { pencilledLine, PENCILLED_WORDS, readInstallDay, cleanCallerKey, roleOfMode, type CallerKey } from "@/lib/domain/install-call";
 import { installDaysFor, pencilInstall } from "./design-install-call";
 import { voiceStanding, type VoiceStanding } from "@/lib/domain/design/add-ons";
@@ -552,6 +555,9 @@ export async function handleToolCall(
         .slice(0, 6)
         .map((s) => `${s.label} (date ${s.date}, time ${s.time})`)
         .join("; ")}.`;
+    // A demo of RENUABL when the agent's objective says so (30 Nov 2026, Martin): the demo's email, invite and pipeline.
+    const demo = (await callSetupOf(row.business_id, keyOfCall(row)).catch(() => null))?.objective === "demo";
+    if (demo) return bookDemoOnCall(row, slot, assistant, later);
     await said(row, "booked", { status: "booked", call_label: slot.label });
     await event(row, "booked", { outcome: "booked", summary: slot.label });
     await onDeal(row, bookedLine(slot.label));
@@ -1270,4 +1276,55 @@ export async function endAssistantCall(
     }),
   ).catch((e) => console.error("ended call not written on the deal", e instanceof Error ? e.message : e));
   return "ended";
+}
+
+/** book_call on a call whose objective is a RENUABL demo: kept on the deal, on Demo booked, and emailed with its invite. */
+async function bookDemoOnCall(
+  row: VoiceRow,
+  slot: { date: string; time: string; label: string },
+  assistant: string,
+  later: (fn: () => Promise<void>) => void,
+): Promise<string> {
+  const label = `${slot.label}, a RENUABL demo`;
+  await said(row, "booked", { status: "booked", call_label: label });
+  await event(row, "booked", { outcome: "booked", summary: label });
+  await onDeal(row, bookedLine(label));
+  const [h, m] = slot.time.split(":").map(Number);
+  const at = marketDateTime(slot.date, h, m);
+  const by =
+    process.env.RENUABL_CRM_EMAIL?.trim().toLowerCase() ||
+    leadAlertRecipients(process.env.LEAD_ALERT_EMAILS || process.env.ALERT_EMAILS)[0] ||
+    "";
+  later(async () => {
+    const id = await bookDemoFromCall({
+      email: row.email,
+      mobile: row.mobile,
+      name: row.first_name,
+      at,
+      by,
+      note: `Demo booked by ${assistant} (automated) on a call for ${slot.label}.`,
+    }).catch((e) => {
+      console.error("demo booking not kept", e instanceof Error ? e.message : e);
+      return null;
+    });
+    await alertNewLead({
+      kind: "call",
+      name: row.first_name || "New lead",
+      email: row.email ?? undefined,
+      mobile: row.mobile,
+      details: { Stage: `Booked a RENUABL demo on a call from ${assistant} (automated)`, Demo: slot.label },
+    }).catch(() => undefined);
+    if (!row.email) return;
+    const lead = { id: id ?? `call-${row.id}`, name: row.first_name, email: row.email, business: null, mobile: row.mobile };
+    const mail = demoBookedEmail({ firstName: row.first_name, when: slot.label, assistant });
+    await sendEmail({
+      to: row.email,
+      subject: mail.subject,
+      text: mail.text,
+      html: htmlOf(mail.text),
+      attachments: [demoInvite(lead, { at, link: null }, "lead")],
+      ...(by ? { replyTo: by } : {}),
+    }).catch((e) => console.error("demo booking email failed", e instanceof Error ? e.message : e));
+  });
+  return `Booked: a RENUABL demo on ${slot.label}.${row.email ? " A calendar invite is on its way by email." : ""}`;
 }
