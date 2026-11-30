@@ -39,11 +39,12 @@ export function SettingsFrame({ children }: { children: React.ReactNode }) {
             </p>
             <div className="contents lg:ml-4 lg:mt-1.5 lg:block lg:border-l lg:border-line lg:pl-2">
               {group.items.map((item) => {
-                const on = path === settingsPath(item.slug);
+                const href = item.href ?? settingsPath(item.slug);
+                const on = path === href;
                 return (
                   <Link
                     key={item.slug}
-                    href={settingsPath(item.slug)}
+                    href={href}
                     aria-current={on ? "page" : undefined}
                     className={clsx(
                       "flex h-9 shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-md px-3 text-[13px] font-medium lg:h-8 lg:px-2.5 lg:text-[12px] lg:whitespace-normal",

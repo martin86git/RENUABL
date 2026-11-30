@@ -32,6 +32,10 @@ export const SALES_HERO = {
    * of 90s advertising, as clean as Apple's product pages). Bold, but only what's true: no superlative we can't prove.
    */
   introducing: "Introducing Sol and your voice agents",
+  /**
+   * Kept (30 Nov 2026, Martin: "Build a winning solar operation" was tried and put back: "i want to keep to solar just
+   * got a brain. its catchier").
+   */
   headline: ["Solar just", "got a brain."],
   /** Under the headline, smaller (18 Nov 2026, Martin): Sol is the brain, the voice agents the voice. */
   andVoice: "…and a voice.",

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { PartnerDecision } from "@/components/admin/partner-decision";
@@ -113,6 +114,12 @@ export default async function AdminPage() {
   return (
     <>
       <PageHeader title="Partners and jobs" subtitle={`Signed in as ${session.email}`} />
+      <p className="-mt-2 mb-2 text-[13px]">
+        <Link href="/admin/analytics" className="font-medium underline underline-offset-4">
+          Website analytics
+        </Link>{" "}
+        <span className="text-muted">: visitors, sources, what they press, demo requests and sign-ups on renuabl.com.au.</span>
+      </p>
       <p className="-mt-2 mb-6 text-[13px] text-muted">
         Leads not reaching HubSpot?{" "}
         <a href="/api/admin/hubspot-test" target="_blank" rel="noreferrer" className="underline underline-offset-4">

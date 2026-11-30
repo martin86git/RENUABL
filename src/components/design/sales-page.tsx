@@ -19,6 +19,7 @@ import { Wordmark } from "@/components/ui/primitives";
 import { ENTERPRISE_FROM, TOKEN_PACKS, packWords } from "@/lib/domain/design/plans";
 import { CLOSING, FAQ, LOGO_LINE, PRICING, SALES_HERO, STICKY } from "@/lib/domain/design/sales-page";
 import { askSales } from "@/lib/services/billing";
+import { trackEvent } from "@/lib/services/site-analytics";
 import { Reveal } from "./front-hero";
 
 /**
@@ -77,92 +78,136 @@ const PAGE_LINKS = [
 ] as const;
 
 /**
- * The top bar (17 Nov 2026, Martin): the menu on the left, RENUABL alone in the middle (the wordmark, no "Business"
- * beside it), Sign in, Book a demo and Get started on the right (no self-serve demo since 27 Nov 2026, Martin).
+ * The top bar (30 Nov 2026, Martin, from Harvey's: "On first fold landing I want the Renuabl logo on its own on the left
+ * and the menu on the right… remove the delineation line… an opaque effect upon scroll"). The wordmark alone on the left
+ * and the menu on the right; Sign in and Get started (and Book a demo from sm) come in beside the menu only once the
+ * first screen has scrolled away (`pastFold`). No line under it: it is clear at the top and turns frosted once the page
+ * moves (`scrolled`).
  */
 function Header({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [pastFold, setPastFold] = useState(false);
   useEffect(() => {
     if (!open) return;
     const close = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, [open]);
+  useEffect(() => {
+    const read = () => {
+      setScrolled(window.scrollY > 4);
+      setPastFold(window.scrollY > window.innerHeight * 0.85);
+    };
+    read();
+    window.addEventListener("scroll", read, { passive: true });
+    window.addEventListener("resize", read);
+    return () => {
+      window.removeEventListener("scroll", read);
+      window.removeEventListener("resize", read);
+    };
+  }, []);
   return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/85 backdrop-blur-md sm:pb-2">
+    <header
+      className={clsx(
+        "sticky top-0 z-40 transition-[background-color,backdrop-filter,box-shadow] duration-300 sm:pb-2",
+        scrolled ? "bg-canvas/75 shadow-[0_10px_30px_-24px_rgba(0,0,0,0.35)] backdrop-blur-xl backdrop-saturate-150" : "bg-transparent",
+      )}
+    >
       {/* RENUABL Business: the network's side for retailers and installers (the front page since 19 Nov 2026; the homeowner homepage is kept at /homeowners). */}
-      <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[auto_1fr_auto] items-center gap-2 px-4 sm:grid-cols-[1fr_auto_1fr] sm:gap-3 sm:px-5 lg:px-8">
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setOpen((o) => !o)}
-            aria-expanded={open}
-            aria-controls="page-menu"
-            aria-label={open ? "Close the menu" : "Open the menu"}
-            className="grid size-10 place-items-center rounded-full text-ink hover:bg-surface-2"
-          >
-            {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
-          </button>
-          {open && (
-            <>
-              <button type="button" aria-hidden tabIndex={-1} className="fixed inset-0 z-0 cursor-default" onClick={() => setOpen(false)} />
-              <nav id="page-menu" className="absolute left-0 top-12 z-10 w-60 rounded-2xl bg-surface p-2 shadow-lift ring-1 ring-line">
-                {PAGE_LINKS.map((l) => (
-                  <a
-                    key={l.href}
-                    href={l.href}
-                    onClick={() => setOpen(false)}
-                    className="block rounded-xl px-3 py-2.5 text-[15px] text-ink-2 hover:bg-surface-2 hover:text-ink"
-                  >
-                    {l.label}
-                  </a>
-                ))}
-                <div className="my-1.5 h-px bg-line" />
-                <Link
-                  href={signedIn ? "/design" : "/design/sign-in"}
-                  className="block rounded-xl px-3 py-2.5 text-[15px] text-ink-2 hover:bg-surface-2 hover:text-ink"
-                >
-                  {signedIn ? "Open RENUABL" : "Sign in"}
-                </Link>
-              </nav>
-            </>
-          )}
-        </div>
-        <Link href="/" aria-label="RENUABL Business" className="justify-self-start sm:justify-self-center">
-          {/* The line under the logo (27 Nov 2026, Martin: smaller than the logo, spaced under it, centred). From sm up:
-              on a phone the wordmark sits beside the menu and the buttons, with no room for it. The wordmark stays
-              level with the menu icon; the line hangs below it, and the bar is a little deeper from sm to hold it. */}
-          <span className="relative flex flex-col items-center">
+      <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-2 px-5 lg:px-8">
+        <Link href="/" aria-label="RENUABL Business" className="shrink-0">
+          {/* The line under the logo (27 Nov 2026, Martin): from sm up, under the wordmark. */}
+          <span className="relative flex flex-col items-start">
             <Wordmark className="leading-none" />
-            <span className="absolute left-1/2 top-full mt-3.5 hidden -translate-x-1/2 whitespace-nowrap text-[9.5px] font-medium uppercase leading-none tracking-[0.2em] text-muted sm:block">
+            <span className="absolute left-0 top-full mt-3.5 hidden whitespace-nowrap text-[9.5px] font-medium uppercase leading-none tracking-[0.2em] text-muted sm:block">
               {LOGO_LINE}
             </span>
           </span>
         </Link>
-        {/* Top right (21 Nov 2026, Martin: "We need a get started button next to Sign In"): Sign in, or straight back
-            into RENUABL when signed in, and Get started (to the pricing, as every Get started on the page) when signed out. On a phone (21 Nov 2026, Martin: "show it on phones too, make them smaller") both are smaller and the wordmark sits beside the menu, so they fit. */}
         <div className="flex items-center justify-end gap-1.5 sm:gap-2">
-          <Link
-            href={signedIn ? "/design" : "/design/sign-in"}
-            className="inline-flex h-8 items-center whitespace-nowrap rounded-full px-3 text-[12px] sm:h-9 sm:px-4 sm:text-[13px] font-semibold text-ink ring-1 ring-line-strong hover:bg-surface"
+          {/* Sign in (or Open RENUABL), Book a demo and Get started: only once the first screen has gone, since the hero
+              carries Get started and Book a demo itself. */}
+          <div
+            aria-hidden={!pastFold}
+            className={clsx(
+              "flex items-center gap-1.5 transition-[opacity,transform] duration-300 sm:gap-2",
+              pastFold ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-1 opacity-0",
+            )}
           >
-            {signedIn ? "Open RENUABL" : "Sign in"}
-          </Link>
-          {/* Book a demo (27 Nov 2026, Martin: "you either have to sign up, or book a demo in"). From sm up: a phone's
-              bar has no room for a third button, and the hero's Book a demo is in its first screen. */}
-          {!signedIn && (
-            <span className="hidden sm:inline-flex">
-              <DemoRequestButton look="bar" />
-            </span>
-          )}
-          {!signedIn && (
             <Link
-              href="/get-started"
-              className="inline-flex h-8 items-center whitespace-nowrap rounded-full bg-sun-line px-3 text-[12px] sm:h-9 sm:px-4 sm:text-[13px] font-semibold text-white hover:brightness-105"
+              href={signedIn ? "/design" : "/design/sign-in"}
+              tabIndex={pastFold ? undefined : -1}
+              className="inline-flex h-8 items-center whitespace-nowrap rounded-full px-3 text-[12px] font-semibold text-ink ring-1 ring-line-strong hover:bg-surface sm:h-9 sm:px-4 sm:text-[13px]"
             >
-              {SALES_HERO.cta}
+              {signedIn ? "Open RENUABL" : "Sign in"}
             </Link>
-          )}
+            {!signedIn && (
+              <span className="hidden sm:inline-flex">
+                <DemoRequestButton look="bar" />
+              </span>
+            )}
+            {!signedIn && (
+              <Link
+                href="/get-started"
+                tabIndex={pastFold ? undefined : -1}
+                className="inline-flex h-8 items-center whitespace-nowrap rounded-full bg-sun-line px-3 text-[12px] font-semibold text-white hover:brightness-105 sm:h-9 sm:px-4 sm:text-[13px]"
+              >
+                {SALES_HERO.cta}
+              </Link>
+            )}
+          </div>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setOpen((o) => !o)}
+              aria-expanded={open}
+              aria-controls="page-menu"
+              aria-label={open ? "Close the menu" : "Open the menu"}
+              className="grid size-10 place-items-center rounded-full text-ink hover:bg-surface-2"
+            >
+              {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
+            </button>
+            {open && (
+              <>
+                <button
+                  type="button"
+                  aria-hidden
+                  tabIndex={-1}
+                  className="fixed inset-0 z-0 cursor-default"
+                  onClick={() => setOpen(false)}
+                />
+                <nav id="page-menu" className="absolute right-0 top-12 z-10 w-60 rounded-2xl bg-surface p-2 shadow-lift ring-1 ring-line">
+                  {PAGE_LINKS.map((l) => (
+                    <a
+                      key={l.href}
+                      href={l.href}
+                      onClick={() => setOpen(false)}
+                      className="block rounded-xl px-3 py-2.5 text-[15px] text-ink-2 hover:bg-surface-2 hover:text-ink"
+                    >
+                      {l.label}
+                    </a>
+                  ))}
+                  <div className="my-1.5 h-px bg-line" />
+                  <Link
+                    href={signedIn ? "/design" : "/design/sign-in"}
+                    className="block rounded-xl px-3 py-2.5 text-[15px] text-ink-2 hover:bg-surface-2 hover:text-ink"
+                  >
+                    {signedIn ? "Open RENUABL" : "Sign in"}
+                  </Link>
+                  {!signedIn && (
+                    <Link
+                      href="/get-started"
+                      onClick={() => setOpen(false)}
+                      className="block rounded-xl px-3 py-2.5 text-[15px] font-semibold text-sun-line hover:bg-surface-2"
+                    >
+                      {SALES_HERO.cta}
+                    </Link>
+                  )}
+                </nav>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </header>
@@ -368,6 +413,7 @@ function Enterprise() {
     e.preventDefault();
     setBusy(true);
     const a = await askSales(form);
+    if (a.ok) trackEvent("enterprise-sent");
     setBusy(false);
     setState({ ok: a.ok, message: a.message ?? "" });
   };

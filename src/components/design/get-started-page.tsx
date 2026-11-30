@@ -8,6 +8,7 @@ import { BUSINESS_KINDS, type BusinessKind } from "@/lib/domain/design/business-
 import { PASSWORD_MIN } from "@/lib/domain/design/password";
 import { SIGNUP_WORDS } from "@/lib/domain/design/signup";
 import { GOOGLE_SIGN_IN } from "@/lib/services/design-account";
+import { flushAnalytics, trackEvent } from "@/lib/services/site-analytics";
 import { GoogleMark, input } from "./sign-in-form";
 
 /**
@@ -30,6 +31,7 @@ export function GetStartedPage() {
     setBusy(true);
     setProblem(null);
     setTaken(false);
+    trackEvent("signup-start");
     const r = await fetch("/api/design/signup", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -47,6 +49,8 @@ export function GetStartedPage() {
       );
     if (r.ok) {
       setWelcome(r.firstName ?? f.firstName);
+      trackEvent("account-made");
+      flushAnalytics();
       window.setTimeout(() => window.location.assign("/design"), 1400);
       return;
     }
