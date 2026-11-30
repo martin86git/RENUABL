@@ -6,7 +6,7 @@
  *
  * Prices (16 Nov 2026, Martin; Calls & Texts raised 21 Nov 2026): **Calls & Texts** (key `voice`) $49 a month, with the
  * business number, 30 voice-agent minutes and 30 texts free, beyond them charged at cost plus margin (voice-usage.ts);
- * **Growth** (key `marketing`) $19 a month: custom proposals
+ * **Growth** (key `marketing`) $59 a month: custom proposals
  * and marketing email, 2,000 emails a month, then $10 per 5,000 more (`GROWTH_EMAILS`). Custom proposals are no longer
  * sold apart: they come with Growth (`CUSTOM_PROPOSALS` is its key). Prices are Martin's to set; one set to null is
  * "Price on request": pressing Add to your plan asks for it (kept
@@ -33,7 +33,7 @@ export const cleanAddOnKey = (raw: unknown): AddOnKey | null => (ADD_ON_KEYS.inc
  */
 export const ADD_ON_MONTHLY_CENTS: Record<AddOnKey, number | null> = {
   voice: 4900,
-  marketing: 1900,
+  marketing: 5900,
 };
 
 /** What Calls & Texts includes free each month; beyond it, minutes and texts are charged (voice-usage.ts). */
