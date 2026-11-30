@@ -15,6 +15,16 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-11-30",
+    area: "Website",
+    words: "A link to renuabl.com.au shared in a text now shows a bolder picture: Sol large, with the voice agents beside him.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Settings",
+    words: "For staff, Website analytics is now a tab of RENUABL admin, and its link in the settings menu stands out in orange.",
+  },
+  {
+    day: "2026-11-30",
     area: "Today",
     words: "On a phone, asking Sol from Today now drops the keyboard and his chat fills the screen, with no gap showing Today underneath.",
   },

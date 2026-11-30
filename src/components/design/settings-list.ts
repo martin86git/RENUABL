@@ -73,7 +73,7 @@ export const SETTINGS: { title: string; items: { slug: string; label: string; so
     items: [
       { slug: "view-as", label: "View as", staff: true },
       // renuabl.com.au's own visitors (29 Nov 2026): the staff page, opened from here with the Business sign-in.
-      { slug: "analytics", label: "Website analytics", staff: true, href: "/admin/analytics" },
+      { slug: "analytics", label: "Website analytics", staff: true, href: "/design/analytics" },
     ],
   },
 ];

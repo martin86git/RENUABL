@@ -537,7 +537,8 @@ export const COACH_COPY = {
   lockedTitle: "Locked rules",
   lockedNote: (name: string) => `${name} follows these on every call, every time. Only you can unlock one.`,
   notesTitle: "Script lines",
-  addLine: "Add a line to the script",
+  addLine: "Write or paste your script, one line each",
+  addLineHint: "Enter adds it · Shift+Enter for a new line",
   lockFull: "That's as many rules as can be locked in. Unlock one first.",
   callAbout: (name: string) => `What should ${name} have done differently on this call?`,
 } as const;

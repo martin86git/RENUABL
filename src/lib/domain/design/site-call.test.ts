@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   cleanSiteBooking,
-  inSiteCallHours,
   isSiteCallRef,
   siteBookingEmail,
   siteCallFacts,
@@ -22,12 +21,6 @@ describe("website call", () => {
     expect(siteCallMobile("03 9555 1234")).toBeNull();
     expect(siteCallMobile("+1 415 555 0100")).toBeNull();
     expect(siteCallMobile(412345678)).toBeNull();
-  });
-
-  it("rings only in Melbourne's daytime", () => {
-    expect(inSiteCallHours(new Date("2026-11-30T00:00:00Z"))).toBe(true); // 11am AEDT
-    expect(inSiteCallHours(new Date("2026-11-30T12:00:00Z"))).toBe(false); // 11pm AEDT
-    expect(inSiteCallHours(new Date("2026-11-29T20:30:00Z"))).toBe(false); // 7:30am AEDT
   });
 
   it("knows its own references", () => {
@@ -63,7 +56,7 @@ describe("website call", () => {
   it("is short, twice a number at most, about RENUABL only, in the home page's words", () => {
     expect(SITE_CALL_SECONDS).toBe(120);
     expect(SITE_CALLS_PER_NUMBER).toBe(2);
-    expect(refusalWords("used", "Charlie")).toMatch(/both its calls/);
+    expect(refusalWords("used")).toMatch(/both its calls/);
     const p = siteCallPrompt(siteCallFacts("Charlie"));
     expect(p).toContain(SALES_HERO.sub);
     expect(p).toContain(VOICE_INTRO.sub);

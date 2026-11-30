@@ -279,3 +279,22 @@ export function leadBoard(leads: readonly BusinessLead[]): { stage: BusinessLead
 
 /** How many are still to act on: everything not yet won or lost. */
 export const openLeads = (leads: readonly BusinessLead[]) => leads.filter((l) => l.stage !== "won" && l.stage !== "lost").length;
+
+/** The email to someone who booked a demo on a call with a voice agent (30 Nov 2026): RENUABL's words only. */
+export function demoBookedEmail(o: { firstName: string | null; when: string; assistant: string }): { subject: string; text: string } {
+  const who =
+    (o.firstName ?? "")
+      .replace(/[^\p{L}\p{M}' -]/gu, "")
+      .trim()
+      .slice(0, 40) || "there";
+  return {
+    subject: `Your RENUABL demo: ${o.when}`,
+    text: [
+      `Hi ${who},`,
+      `Thanks for talking with ${o.assistant}, our automated assistant. Your demo of RENUABL is booked for ${o.when}.`,
+      "It's a short video call to show you round RENUABL Business: the voice agents, Sol, the designer and the CRM. We'll send you the link to join, or call you, just before.",
+      "If that time no longer suits, reply to this email and we'll find another. The calendar invite is attached.",
+      "The RENUABL team",
+    ].join("\n\n"),
+  };
+}
