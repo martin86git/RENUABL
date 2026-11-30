@@ -21,6 +21,7 @@ import { CLOSING, FAQ, LOGO_LINE, PRICING, SALES_HERO, STICKY } from "@/lib/doma
 import { askSales, startPlan } from "@/lib/services/billing";
 import { PlanCodeField, type AppliedCode } from "./plan-code-field";
 import { Reveal } from "./front-hero";
+import { GET_STARTED, openGetStarted } from "./get-started";
 
 /**
  * The sign-up page for solar businesses (`/design` signed out; copy in `domain/design/sales-page.ts`, prices in
@@ -47,6 +48,7 @@ export function SalesPage({ notice, signedIn = false }: { notice?: string | null
       <Faq />
       <Closing />
       <StickySignUp />
+      <GetStartedSheet />
       <footer className="snap-end border-t border-line px-5 py-10 text-center text-xs text-muted">
         <p>RENUABL · Reburthed Pty Ltd · ABN 96 662 374 905</p>
         <p className="mt-2 space-x-4">
@@ -159,6 +161,7 @@ function Header({ signedIn }: { signedIn: boolean }) {
           {!signedIn && (
             <a
               href="#pricing"
+              onClick={openGetStarted}
               className="inline-flex h-8 items-center whitespace-nowrap rounded-full bg-sun-line px-3 text-[12px] sm:h-9 sm:px-4 sm:text-[13px] font-semibold text-white hover:brightness-105"
             >
               {SALES_HERO.cta}
@@ -245,6 +248,7 @@ function SignUpLink({ dark = false }: { dark?: boolean }) {
   return (
     <a
       href="#pricing"
+      onClick={openGetStarted}
       className={clsx(
         "inline-flex h-12 items-center gap-2 rounded-full px-7 text-[16px] font-semibold hover:brightness-105",
         dark ? "bg-white text-ink" : "bg-sun-line text-white shadow-lift",
@@ -325,6 +329,7 @@ function StickySignUp() {
         </span>
         <a
           href="#pricing"
+          onClick={openGetStarted}
           tabIndex={show ? 0 : -1}
           className="group inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-sun-line pl-5 pr-4 text-[15px] font-semibold text-white shadow-[0_8px_24px_-8px_rgba(255,90,31,0.8)] transition hover:brightness-110"
         >
@@ -647,5 +652,67 @@ function Closing() {
         </div>
       </Reveal>
     </section>
+  );
+}
+
+/**
+ * Get started, wherever it is pressed (30 Nov 2026, Martin, from his iPhone: "The get started button is resulting in
+ * nothing. It should take me somewhere to get started"). Every Get started on the page linked to #pricing, a long jump
+ * up a page that snaps from slide to slide, and on his iPhone it went nowhere. Now each opens this card where the
+ * reader is: their work email, then Stripe's secure page for the plan, as the pricing's own form. The link to #pricing
+ * stays underneath, for a browser without scripts.
+ */
+function GetStartedSheet() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = () => setOpen(true);
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener(GET_STARTED, show);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener(GET_STARTED, show);
+      window.removeEventListener("keydown", key);
+    };
+  }, []);
+  if (!open) return null;
+  const toPricing = () => {
+    setOpen(false);
+    document.getElementById("pricing")?.scrollIntoView({ block: "start" });
+  };
+  return (
+    <div
+      className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center"
+      role="dialog"
+      aria-modal
+      aria-labelledby="get-started-title"
+    >
+      <button type="button" aria-label="Close" className="absolute inset-0 bg-black/55" onClick={() => setOpen(false)} />
+      <div className="relative w-full max-w-md rounded-t-[28px] bg-canvas p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-lift sm:rounded-[28px]">
+        <button
+          type="button"
+          aria-label="Close"
+          onClick={() => setOpen(false)}
+          className="absolute right-4 top-4 grid size-9 place-items-center rounded-full text-muted hover:bg-ink/5 hover:text-ink"
+        >
+          <X className="size-4" aria-hidden />
+        </button>
+        <h2 id="get-started-title" className="pr-10 text-[24px] font-semibold tracking-[-0.02em]">
+          Get started
+        </h2>
+        <p className="mt-2 text-[15px] text-ink-2">
+          Enter your work email, then start your plan on Stripe&apos;s secure page. You&apos;ll come straight back to set up your business.
+        </p>
+        <div className="mt-5">
+          <TrialForm id="sheet" label="Continue" />
+        </div>
+        <button
+          type="button"
+          onClick={toPricing}
+          className="mt-4 text-[14px] font-medium text-ink-2 underline-offset-4 hover:text-ink hover:underline"
+        >
+          See the pricing first
+        </button>
+      </div>
+    </div>
   );
 }
