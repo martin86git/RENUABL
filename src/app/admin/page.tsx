@@ -39,6 +39,9 @@ import { SupportReply } from "@/components/admin/support-reply";
 import { STAFF_STATE_WORDS, staffOrder } from "@/lib/domain/design/support";
 import { staffTickets } from "@/lib/server/design-support";
 import { BusinessLeadsBoard } from "@/components/admin/business-leads";
+import { ProposalInsightsPanel } from "@/components/admin/proposal-insights";
+import { platformInsights } from "@/lib/domain/design/proposal-insights";
+import { platformVisits } from "@/lib/server/design-proposal-insights";
 import { openLeads } from "@/lib/domain/design/business-leads";
 import { listBusinessLeads } from "@/lib/server/business-leads-repo";
 
@@ -80,6 +83,7 @@ export default async function AdminPage() {
     addOnsOn,
     planCodes,
     salesLeads,
+    proposalVisits,
     support,
   ] = await Promise.all([
     listPartners(),
@@ -95,6 +99,7 @@ export default async function AdminPage() {
     addOnsOnForStaff().catch(() => []),
     stripe ? listPlanCodes(stripe).catch(() => null) : null,
     listBusinessLeads().catch(() => []),
+    platformVisits().catch(() => []),
     staffTickets().catch(() => []),
   ]);
   const tickets = staffOrder(support);
@@ -117,6 +122,9 @@ export default async function AdminPage() {
       </p>
       <Panel title={`RENUABL Business sales · ${openLeads(salesLeads)} open`}>
         <BusinessLeadsBoard leads={salesLeads} />
+      </Panel>
+      <Panel className="mt-6" title="Proposal insights · last 90 days, every business">
+        <ProposalInsightsPanel data={platformInsights(proposalVisits)} />
       </Panel>
       <Panel className="mt-6" title="Send a brief">
         <BriefSender />
