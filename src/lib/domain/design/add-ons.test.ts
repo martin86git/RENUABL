@@ -21,8 +21,8 @@ import {
 } from "./add-ons";
 
 describe("add-ons", () => {
-  it("prices Calls & Texts at $49 and Growth at $19 a month (Martin, 21 Nov 2026)", () => {
-    expect(ADD_ON_MONTHLY_CENTS).toEqual({ voice: 4900, marketing: 1900 });
+  it("prices Calls & Texts at $49 and Growth at $59 a month (Martin, 30 Nov 2026)", () => {
+    expect(ADD_ON_MONTHLY_CENTS).toEqual({ voice: 4900, marketing: 5900 });
     expect(addOnPriceWords("voice")).toBe("$49 a month for your business, including GST");
     expect(addOnPriceWords("voice", null)).toBe("Price on request");
     expect(addOnPriceWords("voice", 4900)).toBe("$49 a month for your business, including GST");

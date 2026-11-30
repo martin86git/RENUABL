@@ -21,7 +21,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import sharp from "sharp";
 
-const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const CHROME = process.env.CHROME_PATH ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const OUT = resolve("marketing/launch");
 const ONLY = process.argv[2] && process.argv[2] !== "all" ? process.argv[2] : null;
 const SITE = `http://localhost:${process.argv[3] ?? "3100"}`;
@@ -1199,7 +1199,7 @@ const ART = {
       "Customers with",
       "Solar. No battery.",
       "One list. One email. Written by Sol.",
-      "GROWTH · $19 A MONTH, ON TOP OF YOUR RENUABL PLAN.",
+      "GROWTH · $59 A MONTH, ON TOP OF YOUR RENUABL PLAN.",
       128,
     ),
   },
@@ -1625,7 +1625,7 @@ const ART = {
 const ART_PORT = process.env.ART_PORT ?? "9336";
 const chrome = spawn(
   CHROME,
-  ["--headless=new", `--remote-debugging-port=${ART_PORT}`, `--user-data-dir=${work}`, "--hide-scrollbars", "about:blank"],
+  ["--headless=new", "--no-sandbox", `--remote-debugging-port=${ART_PORT}`, `--user-data-dir=${work}`, "--hide-scrollbars", "about:blank"],
   {
     stdio: "ignore",
   },
