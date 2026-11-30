@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useVisitTracker } from "./proposal-tracker";
 import Link from "next/link";
 import { themeVars } from "@/lib/domain/design/brand";
 import {
@@ -39,6 +40,7 @@ export function OrderPage(props: {
 }) {
   const { token, view } = props;
   const urls = useMemo(() => proposalUrls(token), [token]);
+  useVisitTracker({ token, page: "order" });
   const [name, setName] = useState("");
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);

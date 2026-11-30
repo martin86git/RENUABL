@@ -36,6 +36,9 @@ import { MakePlanCode, StopPlanCode } from "@/components/admin/plan-codes";
 import { stripeClient } from "@/lib/server/stripe";
 import { listPlanCodes } from "@/lib/server/stripe-plan-codes";
 import { BusinessLeadsBoard } from "@/components/admin/business-leads";
+import { ProposalInsightsPanel } from "@/components/admin/proposal-insights";
+import { platformInsights } from "@/lib/domain/design/proposal-insights";
+import { platformVisits } from "@/lib/server/design-proposal-insights";
 import { openLeads } from "@/lib/domain/design/business-leads";
 import { listBusinessLeads } from "@/lib/server/business-leads-repo";
 
@@ -63,22 +66,37 @@ export default async function AdminPage() {
   // Briefs left partway for a few hours get their "not finished" note when staff look (and from the daily cron).
   await noteUnfinishedBriefs();
   const stripe = stripeClient();
-  const [partners, jobs, uploads, claims, checks, briefs, businesses, voiceCalls, solCosts, addOnsAsked, addOnsOn, planCodes, salesLeads] =
-    await Promise.all([
-      listPartners(),
-      listAllJobs(),
-      listPriceUploads(),
-      listWhoopClaims(),
-      allHealthAnswers(),
-      listBriefs(),
-      listDesignBusinesses(),
-      listVoiceCalls().catch(() => []),
-      solCostsThisMonth(todayInMarket()).catch(() => []),
-      addOnsAskedFor().catch(() => []),
-      addOnsOnForStaff().catch(() => []),
-      stripe ? listPlanCodes(stripe).catch(() => null) : null,
-      listBusinessLeads().catch(() => []),
-    ]);
+  const [
+    partners,
+    jobs,
+    uploads,
+    claims,
+    checks,
+    briefs,
+    businesses,
+    voiceCalls,
+    solCosts,
+    addOnsAsked,
+    addOnsOn,
+    planCodes,
+    salesLeads,
+    proposalVisits,
+  ] = await Promise.all([
+    listPartners(),
+    listAllJobs(),
+    listPriceUploads(),
+    listWhoopClaims(),
+    allHealthAnswers(),
+    listBriefs(),
+    listDesignBusinesses(),
+    listVoiceCalls().catch(() => []),
+    solCostsThisMonth(todayInMarket()).catch(() => []),
+    addOnsAskedFor().catch(() => []),
+    addOnsOnForStaff().catch(() => []),
+    stripe ? listPlanCodes(stripe).catch(() => null) : null,
+    listBusinessLeads().catch(() => []),
+    platformVisits().catch(() => []),
+  ]);
   const kinds = countByKind(businesses);
   const tallies = interestSummary(checks);
   const held = claims.filter((c) => c.status !== "released").length;
@@ -97,6 +115,9 @@ export default async function AdminPage() {
       </p>
       <Panel title={`RENUABL Business sales · ${openLeads(salesLeads)} open`}>
         <BusinessLeadsBoard leads={salesLeads} />
+      </Panel>
+      <Panel className="mt-6" title="Proposal insights · last 90 days, every business">
+        <ProposalInsightsPanel data={platformInsights(proposalVisits)} />
       </Panel>
       <Panel className="mt-6" title="Send a brief">
         <BriefSender />
