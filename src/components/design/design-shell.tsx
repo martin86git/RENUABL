@@ -13,6 +13,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeftRight,
+  ChartLine,
   CalendarDays,
   Newspaper,
   ClipboardCheck,
@@ -391,6 +392,8 @@ function Shell({
   // nothing of the CRM is asked for.
   const kind: BusinessKind = cleanKind(account?.signedIn ? account.business?.kind : undefined);
   const retail = on && kind === "retailer";
+  // RENUABL staff in their own account (not the demo or a sample): the admin skin and its own tools.
+  const admin = Boolean(account?.signedIn && account.staff && !account.staffViewing);
   // Marketing beside Customers only where the business has it (domain/marketing/access.ts).
   const sections = withMarketing(KIND_SECTIONS[kind], Boolean(account?.signedIn && account.business));
   // How many of the customers' messages nobody has seen, the service cases to put right, and this member's unread mentions.
@@ -715,6 +718,9 @@ function Shell({
   };
   return (
     <div className="theme-studio studio-frame min-h-dvh pb-24 lg:pb-0">
+      {/* RENUABL staff in their own account, on any page: the dark admin skin (globals.css, 30 Nov 2026, Martin:
+          "everything when in admin, should be black mode"). The demo account stays light. */}
+      {admin && <span hidden data-admin-skin />}
       {/* The screen lock: covers the page after a while unused, until Face ID, the PIN or signing in again. */}
       <ScreenLock />
       {/* The design tool slides over whatever page this is, never a page of its own. */}
@@ -795,11 +801,16 @@ function Shell({
         <MinimisedTabs />
         <div className="grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-start gap-4 px-2 pt-4">
           <div className="flex min-w-0 items-start gap-5">
-            <Link href={PATHS.home} aria-label="RENUABL, today" className="shrink-0">
-              <span className="studio-mark-full mt-[1.45rem]">
+            {/* In admin the logo reads RENUABL ADMIN, the second word in the signal orange (30 Nov 2026, Martin). */}
+            <Link href={PATHS.home} aria-label={admin ? "RENUABL Admin, today" : "RENUABL, today"} className="shrink-0">
+              <span className="studio-mark-full mt-[1.45rem] whitespace-nowrap">
                 <Wordmark className="text-[17px]" />
+                {admin && <span className="ml-1.5 select-none text-[17px] font-medium tracking-[0.28em] text-sun-line">ADMIN</span>}
               </span>
-              <RenuablMark className="studio-mark-short mt-[1.25rem]" />
+              <span className="studio-mark-short mt-[1.25rem] items-center gap-2">
+                <RenuablMark className="flex" />
+                {admin && <span className="select-none text-[12px] font-semibold tracking-[0.22em] text-sun-line">ADMIN</span>}
+              </span>
             </Link>
             {/* Search sits by the wordmark (8 Nov 2026, Martin: lost on the right among the icons): where people look
                 for it, and the left had room for the word. */}
@@ -936,6 +947,18 @@ function Shell({
                     </Link>,
                   ];
                 })}
+              {/* Website analytics, for RENUABL staff in their own account (30 Nov 2026, Martin: "a WEBSITE analytics
+                  ICON in the top centre menu"). */}
+              {admin && (
+                <Link
+                  href="/admin/analytics"
+                  aria-label="Website analytics"
+                  title="Website analytics"
+                  className="glass-item flex size-8 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:text-ink"
+                >
+                  <ChartLine className="size-[18px]" aria-hidden />
+                </Link>
+              )}
               {/* The Marketplace as the blue round at the far end, where Sol was (20 Nov 2026, Martin): the two
                   rounds frame the sections. Sol heads the floating bar on the right. */}
               {(() => {

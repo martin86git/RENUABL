@@ -1,13 +1,14 @@
 "use client";
 
 import clsx from "clsx";
-import { Building2, ChartLine, LifeBuoy, Mail, MonitorPlay, UserRoundSearch, type LucideIcon } from "lucide-react";
+import { Building2, ChartLine, Eraser, LifeBuoy, Mail, MonitorPlay, UserRoundSearch, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { BUSINESS_KINDS, kindLabel } from "@/lib/domain/design/business-kind";
 import {
   HQ_TABS,
+  REMOVE_WORD,
   cleanHqTab,
   isDemoOwner,
   isMadeUpOwner,
@@ -16,9 +17,10 @@ import {
   recentLeads,
   type HqLead,
   type HqTab,
+  type OwnCustomer,
 } from "@/lib/domain/design/hq";
 import { STAFF_STATE_WORDS } from "@/lib/domain/design/support";
-import { answerTicket, loadHq, type HqView } from "@/lib/services/hq";
+import { answerTicket, loadHq, removeOwnCustomers, type HqView } from "@/lib/services/hq";
 import { useDesignAccount } from "./design-account";
 import { PageHead, ui } from "./design-shell";
 import { InboxPage } from "./inbox";
@@ -39,7 +41,13 @@ const when = (at: string) =>
     timeZone: "Australia/Melbourne",
   });
 
-const TAB_ICONS: Record<HqTab, LucideIcon> = { enquiries: UserRoundSearch, tickets: LifeBuoy, emails: Mail, businesses: Building2 };
+const TAB_ICONS: Record<HqTab, LucideIcon> = {
+  enquiries: UserRoundSearch,
+  tickets: LifeBuoy,
+  emails: Mail,
+  businesses: Building2,
+  deals: Eraser,
+};
 
 export function RenuablHq() {
   const [account] = useDesignAccount();
@@ -57,7 +65,7 @@ export function RenuablHq() {
     const res = await loadHq();
     if (res.ok) {
       setProblem(null);
-      setView({ leads: res.leads, tickets: res.tickets, businesses: res.businesses });
+      setView({ leads: res.leads, tickets: res.tickets, businesses: res.businesses, own: res.own ?? [] });
     } else setProblem(res.message);
   }, []);
   useEffect(() => {
@@ -65,7 +73,7 @@ export function RenuablHq() {
     let gone = false;
     void loadHq().then((res) => {
       if (gone) return;
-      if (res.ok) setView({ leads: res.leads, tickets: res.tickets, businesses: res.businesses });
+      if (res.ok) setView({ leads: res.leads, tickets: res.tickets, businesses: res.businesses, own: res.own ?? [] });
       else setProblem(res.message);
     });
     return () => {
@@ -99,10 +107,11 @@ export function RenuablHq() {
     tickets: toAnswer,
     emails: 0,
     businesses: 0,
+    deals: 0,
   };
 
   return (
-    <div className={ui.page} data-admin-skin>
+    <div className={ui.page}>
       <PageHead title="RENUABL admin">
         <button type="button" onClick={() => void toDemo()} disabled={busy} className={ui.quiet}>
           <MonitorPlay className="size-4" aria-hidden /> {viewing === "retailer" ? "Back to the demo" : "Open the demo account"}
@@ -186,6 +195,8 @@ export function RenuablHq() {
           <Enquiries leads={view.leads} />
         ) : tab === "tickets" ? (
           <Tickets tickets={view.tickets} onChange={load} />
+        ) : tab === "deals" ? (
+          <TestDeals rows={view.own} onChange={load} />
         ) : (
           <Businesses rows={real} demos={demos.length} />
         )}
@@ -382,6 +393,102 @@ function Reply({ id, resolved, onChange }: { id: string; resolved: boolean; onCh
         </button>
         {said && <span className="text-[13px] text-muted">{said}</span>}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Test deals made in the staff member's own account (30 Nov 2026, Martin: "all the test deals need to only be in demo
+ * mode. they need to be removed from admin"): everyone in it, ticked to remove with their deals for good. Nothing goes
+ * until the word is typed. The demo account has its own example deals.
+ */
+function TestDeals({ rows, onChange }: { rows: OwnCustomer[]; onChange: () => Promise<void> }) {
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [word, setWord] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  const toggle = (id: string) =>
+    setPicked((was) => {
+      const now = new Set(was);
+      if (now.has(id)) now.delete(id);
+      else now.add(id);
+      return now;
+    });
+  const chosen = rows.filter((r) => picked.has(r.id));
+  const deals = chosen.reduce((n, r) => n + r.jobs, 0);
+  const remove = async () => {
+    setBusy(true);
+    const res = await removeOwnCustomers(chosen.map((r) => r.id));
+    setBusy(false);
+    if (!res.ok) return setSaid(res.message);
+    setPicked(new Set());
+    setWord("");
+    setSaid(`Removed ${res.removed} ${res.removed === 1 ? "person" : "people"} and their deals.`);
+    await onChange();
+  };
+  if (rows.length === 0)
+    return (
+      <p className={clsx(ui.card, "px-5 py-4 text-sm text-ink-2")}>
+        {said ?? "Your account has no customers or deals in it."} New demo requests arrive in your Sales pipeline as leads.
+      </p>
+    );
+  const small = "h-8 px-3 text-[13px]";
+  return (
+    <div>
+      <p className="text-sm text-ink-2">
+        Everyone in your own account, with their deals. Tick the test ones and remove them: they go for good, with their proposals, chats
+        and records. Roof designs are kept. The demo account keeps its own example deals.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button type="button" className={clsx(ui.quiet, small)} onClick={() => setPicked(new Set(rows.map((r) => r.id)))}>
+          Tick all {rows.length}
+        </button>
+        <button type="button" className={clsx(ui.quiet, small)} onClick={() => setPicked(new Set())}>
+          Untick all
+        </button>
+        {said && <span className="text-[13px] text-muted">{said}</span>}
+      </div>
+      <ul className={clsx(ui.card, "mt-3 divide-y divide-line")}>
+        {rows.map((r) => (
+          <li key={r.id}>
+            <label className="flex cursor-pointer flex-wrap items-center gap-3 px-5 py-2.5">
+              <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)} className="size-4 accent-[var(--sun-line)]" />
+              <span className="min-w-0 flex-1">
+                <span className="text-sm font-semibold text-ink">{r.name}</span>
+                <span className="block truncate text-[13px] text-muted">
+                  {[r.email, r.source && `from ${r.source}`, `added ${when(r.createdAt)}`].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+              <Pill>
+                {r.jobs} {r.jobs === 1 ? "deal" : "deals"}
+              </Pill>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {chosen.length > 0 && (
+        <div className={clsx(ui.card, "mt-3 flex flex-wrap items-center gap-3 px-5 py-4")}>
+          <p className="min-w-0 flex-1 text-sm text-ink">
+            Remove {chosen.length} {chosen.length === 1 ? "person" : "people"} and {deals} {deals === 1 ? "deal" : "deals"} for good? This
+            can&apos;t be undone. Type {REMOVE_WORD} to go ahead.
+          </p>
+          <input
+            value={word}
+            onChange={(e) => setWord(e.target.value)}
+            aria-label={`Type ${REMOVE_WORD} to remove them`}
+            placeholder={REMOVE_WORD}
+            className={clsx(ui.input, "h-9 w-32")}
+          />
+          <button
+            type="button"
+            disabled={busy || word.trim().toUpperCase() !== REMOVE_WORD}
+            onClick={() => void remove()}
+            className={clsx(ui.primary, "h-9 px-4 text-[13px]")}
+          >
+            {busy ? "Removing…" : "Remove for good"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

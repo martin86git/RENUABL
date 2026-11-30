@@ -10,6 +10,7 @@ export const HQ_TABS = [
   { id: "tickets", label: "Support tickets" },
   { id: "emails", label: "Emails" },
   { id: "businesses", label: "Businesses" },
+  { id: "deals", label: "Test deals" },
 ] as const;
 export type HqTab = (typeof HQ_TABS)[number]["id"];
 
@@ -30,6 +31,29 @@ export interface HqLead {
   note: string | null;
   at: string;
 }
+
+/**
+ * A customer in the staff member's own account, with how many deals they have: what the Test deals tab lists so test
+ * deals made there can be cleared (30 Nov 2026, Martin: "all the test deals need to only be in demo mode").
+ */
+export interface OwnCustomer {
+  id: string;
+  name: string;
+  email: string;
+  source: string;
+  jobs: number;
+  stage: string | null;
+  createdAt: string;
+}
+
+/** Ids of customers to remove, as the browser sent them: only well-formed ones, none twice, at most 200 a press. */
+export function cleanRemoveIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.filter((v): v is string => typeof v === "string" && /^cus_[0-9a-z]{6,40}$/i.test(v)))].slice(0, 200);
+}
+
+/** What typing must match before test deals are removed for good. */
+export const REMOVE_WORD = "REMOVE";
 
 export const LEAD_WORDS: Record<string, string> = {
   "demo-request": "Book a demo",

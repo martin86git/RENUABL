@@ -1562,6 +1562,8 @@ alter table design_leads add column if not exists demo_remind_lead boolean not n
 alter table design_leads add column if not exists demo_by text;
 alter table design_leads add column if not exists demo_staff_reminded_at timestamptz;
 alter table design_leads add column if not exists demo_lead_reminded_at timestamptz;
+-- The deal a lead became in RENUABL's own CRM (renuabl-leads.ts); 'pending' while it is being made.
+alter table design_leads add column if not exists crm_job text;
 create table if not exists design_sol_credits (
   id text primary key,
   business_id text not null references businesses(id) on delete cascade,
@@ -2118,6 +2120,18 @@ create table if not exists design_marketing_clicks (
   at timestamptz not null default now()
 );
 create index if not exists design_marketing_clicks_send on design_marketing_clicks (business_id, send_id);
+-- Calls from a voice agent asked for on the business page (domain/design/site-call.ts). The number is kept as a hash, to
+-- allow one call a number a day; the number itself only while the call is on, or for good when a demo is booked on it.
+create table if not exists site_calls (
+  id text primary key,
+  mobile_hash text not null,
+  mobile text,
+  vapi_call_id text,
+  booked_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists site_calls_mobile on site_calls (mobile_hash, created_at);
+create index if not exists site_calls_at on site_calls (created_at);
 `;
 
 async function ensureSchema() {
