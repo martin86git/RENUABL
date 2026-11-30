@@ -15,6 +15,12 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-11-30",
+    area: "Website",
+    words:
+      "A link to renuabl.com.au shared in a text or chat now shows a bolder picture: the logo, Solar just got a brain, and Sol rising.",
+  },
+  {
+    day: "2026-11-30",
     area: "Deals",
     words:
       "Each visit your customer makes to their proposal is on the deal's timeline: how long, where their time went and what they pressed.",
