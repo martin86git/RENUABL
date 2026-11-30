@@ -24,7 +24,7 @@ export const metadata: Metadata = {
         url: "/og/business",
         width: 1200,
         height: 630,
-        alt: "RENUABL: Solar just got a brain, and a voice. Sol, RENUABL's AI, rising over the horizon beside a voice agent on a call and a drafted follow-up.",
+        alt: "RENUABL: Solar just got a brain, and a voice. Sol, RENUABL's AI, with two voice agents orbiting him.",
       },
     ],
   },
