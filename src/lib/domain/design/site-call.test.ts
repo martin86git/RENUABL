@@ -11,6 +11,7 @@ import {
   refusalWords,
   SITE_CALL_SECONDS,
   SITE_CALLS_PER_NUMBER,
+  uncappedMobile,
 } from "./site-call";
 import { SALES_HERO, VOICE_INTRO } from "./sales-page";
 
@@ -70,4 +71,10 @@ describe("website call", () => {
     expect(p).toMatch(/two minutes/);
     expect(p).not.toMatch(/five minutes/);
   });
+});
+
+it("Martin's own number is never limited", () => {
+  expect(uncappedMobile(siteCallMobile("0401 498 392")!)).toBe(true);
+  expect(uncappedMobile(siteCallMobile("0412 345 678")!)).toBe(false);
+  expect(uncappedMobile(siteCallMobile("0412 345 678")!, "0412345678")).toBe(true);
 });

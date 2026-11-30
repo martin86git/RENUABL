@@ -12,6 +12,7 @@ import {
   SITE_CALL_SECONDS,
   SITE_CALL_TOOL,
   SITE_CALLS_A_DAY,
+  uncappedMobile,
   SITE_CALLS_PER_NUMBER,
   cleanSiteBooking,
   inSiteCallHours,
@@ -74,9 +75,11 @@ export async function startSiteCall(
     query<{ n: number }>(`select count(*)::int as n from site_calls where mobile_hash = $1`, [hash]),
     query<{ n: number }>(`select count(*)::int as n from site_calls where created_at > now() - interval '24 hours'`),
   ]);
-  if ((ever[0]?.n ?? 0) >= SITE_CALLS_PER_NUMBER) return { ok: false, why: "used" };
-  if ((again[0]?.n ?? 0) > 0) return { ok: false, why: "again" };
-  if ((today[0]?.n ?? 0) >= SITE_CALLS_A_DAY) return { ok: false, why: "busy" };
+  if (!uncappedMobile(mobile, process.env.SITE_CALL_UNCAPPED ?? "")) {
+    if ((ever[0]?.n ?? 0) >= SITE_CALLS_PER_NUMBER) return { ok: false, why: "used" };
+    if ((again[0]?.n ?? 0) > 0) return { ok: false, why: "again" };
+    if ((today[0]?.n ?? 0) >= SITE_CALLS_A_DAY) return { ok: false, why: "busy" };
+  }
 
   const agent = await siteAgent();
   const id = newId("sc");

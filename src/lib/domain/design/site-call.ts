@@ -55,6 +55,19 @@ export function siteCallMobile(raw: unknown): string | null {
   return typeof raw === "string" && raw.length <= 30 ? normaliseMobile(raw) : null;
 }
 
+/**
+ * Numbers the website's call never limits (30 Nov 2026, Martin: his own, to try it as often as he likes): no 24-hour
+ * gap, no two-call limit and not counted against the site's day. Calling hours and the two-minute call still hold.
+ * More can be added with SITE_CALL_UNCAPPED (comma-separated).
+ */
+export const UNCAPPED_MOBILES = ["0401498392"];
+
+/** Whether a number (as `siteCallMobile` gives it) is never limited. */
+export function uncappedMobile(mobile: string, extra = ""): boolean {
+  const own = [...UNCAPPED_MOBILES, ...extra.split(",")].map((m) => normaliseMobile(m.trim())).filter(Boolean);
+  return own.includes(normaliseMobile(mobile) ?? mobile);
+}
+
 /** The hour in Melbourne. */
 export function melbourneHour(now: Date): number {
   const h = new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Melbourne", hour: "numeric", hourCycle: "h23" }).format(now);
