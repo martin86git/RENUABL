@@ -23,6 +23,7 @@ import {
   type RenderLinks,
 } from "@/lib/domain/marketing/edm";
 import { cleanSequence, inSendingHours, roomThisRun, stepAction, stopReason, type SequenceDraft } from "@/lib/domain/marketing/sequences";
+import { MACHINE_CLICK_SECONDS } from "@/lib/domain/marketing/analytics";
 import { marketDateTime, todayInMarket } from "@/lib/domain/market";
 import { siteUrl } from "@/lib/domain/sms";
 import { newId, query, randomToken } from "./db";
@@ -422,8 +423,10 @@ export async function recordOpen(token: string): Promise<void> {
 
 /** The link a click goes on to, counted; null when the token or index isn't one of ours (no open redirects). */
 export async function recordClick(token: string, index: number): Promise<string | null> {
-  const rows = await query<{ id: string; content: unknown; campaign: unknown }>(
-    `select s.id, s.content, c.content as campaign from design_marketing_sends s
+  const rows = await query<{ id: string; business_id: string; content: unknown; campaign: unknown; machine: boolean }>(
+    `select s.id, s.business_id, s.content, c.content as campaign,
+            coalesce(s.sent_at > now() - make_interval(secs => ${MACHINE_CLICK_SECONDS}), false) as machine
+       from design_marketing_sends s
        left join design_marketing_campaigns c on c.id = s.campaign_id and c.business_id = s.business_id where s.token = $1`,
     [token],
   );
@@ -436,6 +439,14 @@ export async function recordClick(token: string, index: number): Promise<string 
     `update design_marketing_sends set clicked_at = coalesce(clicked_at, now()), click_count = click_count + 1, opened_at = coalesce(opened_at, now()) where id = $1`,
     [r.id],
   );
+  // Which link, and whether it came too soon after sending for a person (a link scanner): for the campaign's report.
+  await query(`insert into design_marketing_clicks (business_id, send_id, link_index, url, machine) values ($1, $2, $3, $4, $5)`, [
+    r.business_id,
+    r.id,
+    index,
+    url.slice(0, 2000),
+    r.machine,
+  ]).catch(() => undefined);
   return url;
 }
 
@@ -526,7 +537,7 @@ export async function recordDeliveryProblem(
   }
   if (bySend[0])
     await query(
-      `update design_marketing_sends set ${kind === "bounce" ? "bounced_at = coalesce(bounced_at, now())" : "unsubscribed_at = coalesce(unsubscribed_at, now())"} where id = $1`,
+      `update design_marketing_sends set ${kind === "bounce" ? "bounced_at = coalesce(bounced_at, now())" : "unsubscribed_at = coalesce(unsubscribed_at, now()), complained_at = coalesce(complained_at, now())"} where id = $1`,
       [bySend[0].id],
     );
   return targets.length > 0;

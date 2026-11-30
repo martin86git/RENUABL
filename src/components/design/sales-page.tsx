@@ -10,13 +10,14 @@ import { LiveSun } from "./live-sun";
 import { SalesLoop } from "./sales-loop";
 import { DesignerSlide } from "./designer-slide";
 import { InterfaceSlide } from "./interface-slide";
+import { DemoRequestButton } from "./demo-request";
 import { LaunchSlide } from "./launch-slide";
 import { KnowledgeOrbit } from "./business-slides";
 import { RaysSlide } from "./rays-slide";
 import { VoiceSlide } from "./voice-slide";
 import { Wordmark } from "@/components/ui/primitives";
 import { ENTERPRISE_FROM, TOKEN_PACKS, packWords, type BillingInterval } from "@/lib/domain/design/plans";
-import { CLOSING, FAQ, PRICING, SALES_HERO, STICKY } from "@/lib/domain/design/sales-page";
+import { CLOSING, FAQ, LOGO_LINE, PRICING, SALES_HERO, STICKY } from "@/lib/domain/design/sales-page";
 import { askSales, startPlan } from "@/lib/services/billing";
 import { PlanCodeField, type AppliedCode } from "./plan-code-field";
 import { Reveal } from "./front-hero";
@@ -78,7 +79,7 @@ const PAGE_LINKS = [
 
 /**
  * The top bar (17 Nov 2026, Martin): the menu on the left, RENUABL alone in the middle (the wordmark, no "Business"
- * beside it), Start demo and Sign up on the right.
+ * beside it), Sign in, Book a demo and Get started on the right (no self-serve demo since 27 Nov 2026, Martin).
  */
 function Header({ signedIn }: { signedIn: boolean }) {
   const [open, setOpen] = useState(false);
@@ -89,7 +90,7 @@ function Header({ signedIn }: { signedIn: boolean }) {
     return () => window.removeEventListener("keydown", close);
   }, [open]);
   return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/85 backdrop-blur-md sm:pb-2">
       {/* RENUABL Business: the network's side for retailers and installers (the front page since 19 Nov 2026; the homeowner homepage is kept at /homeowners). */}
       <div className="mx-auto grid h-16 w-full max-w-7xl grid-cols-[auto_1fr_auto] items-center gap-2 px-4 sm:grid-cols-[1fr_auto_1fr] sm:gap-3 sm:px-5 lg:px-8">
         <div className="relative">
@@ -129,7 +130,15 @@ function Header({ signedIn }: { signedIn: boolean }) {
           )}
         </div>
         <Link href="/" aria-label="RENUABL Business" className="justify-self-start sm:justify-self-center">
-          <Wordmark />
+          {/* The line under the logo (27 Nov 2026, Martin: smaller than the logo, spaced under it, centred). From sm up:
+              on a phone the wordmark sits beside the menu and the buttons, with no room for it. The wordmark stays
+              level with the menu icon; the line hangs below it, and the bar is a little deeper from sm to hold it. */}
+          <span className="relative flex flex-col items-center">
+            <Wordmark className="leading-none" />
+            <span className="absolute left-1/2 top-full mt-3.5 hidden -translate-x-1/2 whitespace-nowrap text-[9.5px] font-medium uppercase leading-none tracking-[0.2em] text-muted sm:block">
+              {LOGO_LINE}
+            </span>
+          </span>
         </Link>
         {/* Top right (21 Nov 2026, Martin: "We need a get started button next to Sign In"): Sign in, or straight back
             into RENUABL when signed in, and Get started (to the pricing, as every Get started on the page) when signed out. On a phone (21 Nov 2026, Martin: "show it on phones too, make them smaller") both are smaller and the wordmark sits beside the menu, so they fit. */}
@@ -140,6 +149,13 @@ function Header({ signedIn }: { signedIn: boolean }) {
           >
             {signedIn ? "Open RENUABL" : "Sign in"}
           </Link>
+          {/* Book a demo (27 Nov 2026, Martin: "you either have to sign up, or book a demo in"). From sm up: a phone's
+              bar has no room for a third button, and the hero's Book a demo is in its first screen. */}
+          {!signedIn && (
+            <span className="hidden sm:inline-flex">
+              <DemoRequestButton look="bar" />
+            </span>
+          )}
           {!signedIn && (
             <a
               href="#pricing"

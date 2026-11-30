@@ -16,6 +16,7 @@ import {
 } from "./crm";
 import { todayInMarket } from "../market";
 import type { ISODate } from "../types";
+import { existingDetail } from "./existing-system";
 import { editOf, type CostGroup, type CostLine, type QuoteForm } from "./quote";
 import { arrayCount, designSummary, tiltedPanels, type RoofDesign } from "./roof-design";
 
@@ -28,6 +29,11 @@ export interface Pipeline {
   id: string;
   name: string;
   stages: readonly JobStage[];
+  /**
+   * Where a deal goes by itself when it leaves this pipeline: reaching the stage `at`, it is no longer in this
+   * pipeline and is in the pipeline `to` (which starts at that stage).
+   */
+  next?: { at: JobStage; to: string };
 }
 
 /**
@@ -36,14 +42,25 @@ export interface Pipeline {
  * "Custom" is whichever stages the person has ticked without saving.
  */
 export const PIPELINES: readonly Pipeline[] = [
-  // Selling: from a new lead to the deal signed.
-  { id: "sales", name: "Sales pipeline", stages: ["lead", "designed", "proposal", "won"] },
+  // Selling: from a new lead to the proposal out. A deal won (marked so, or its proposal signed) leaves it for the
+  // Post sale pipeline by itself (27 Nov 2026, Martin: "it doesnt sit in the sales pipeline"), unless the business
+  // switched that off (`setPipelines`).
+  { id: "sales", name: "Sales pipeline", stages: ["lead", "designed", "proposal"], next: { at: "won", to: "post-sale" } },
   // Sold, and being got ready: the stock and the date.
   { id: "post-sale", name: "Post sale pipeline", stages: ["won", "ordered", "scheduled", "installed"] },
   // On the roof, and being finished off: inspection, the certificate, the grid connection, the rebates.
   { id: "post-installation", name: "Post installation pipeline", stages: ["installed", "inspection", "coes", "grid", "claimed"] },
   { id: "lost", name: "Lost", stages: ["lost"] },
 ];
+
+/**
+ * The set pipelines as a business has them (Settings → Pipeline automations): with the hand-on from Sales to Post
+ * sale switched off, a deal won stays in the Sales pipeline as its last column, as well as starting Post sale.
+ */
+export function setPipelines(wonLeavesSales: boolean): readonly Pipeline[] {
+  if (wonLeavesSales) return PIPELINES;
+  return PIPELINES.map((p) => (p.next ? { id: p.id, name: p.name, stages: [...p.stages, p.next.at] } : p));
+}
 
 export type DealView = "cards" | "list";
 
@@ -113,6 +130,7 @@ export const DETAIL_LABELS: Record<DetailKey, string> = {
   arrays: "Arrays",
   strings: "Strings",
   tiltFrames: "Tilt frames",
+  existingSystem: "Already on the home",
   switchboard: "Switchboard",
   distributor: "Electricity distributor",
   nmi: "NMI",
@@ -127,7 +145,12 @@ const ROOFS: Record<QuoteForm["roof"], string> = { tile: "Tile", tin: "Tin", fla
  * quote settings. A detail the design can't know (the property type, the
  * NMI) is never here: only a person can give those.
  */
-export function designDetails(design: RoofDesign | null, form: QuoteForm | null): Partial<Record<DetailKey, string>> {
+export function designDetails(
+  design: RoofDesign | null,
+  form: QuoteForm | null,
+  /** Whether this design takes the home's existing system off (`QuoteFields.existingOut`), when the caller knows. */
+  existingOut?: boolean,
+): Partial<Record<DetailKey, string>> {
   const summary = design ? designSummary(design) : null;
   const panels = summary?.panels ?? 0;
   const inverters = design?.inverters ?? [];
@@ -162,6 +185,8 @@ export function designDetails(design: RoofDesign | null, form: QuoteForm | null)
     arrays: panels && design ? String(arrayCount(design)) : null,
     strings: strings ? String(strings) : null,
     tiltFrames: tilted ? `${tilted} panels` : null,
+    // What the home already has (`existing-system.ts`): the home's own, never part of what is supplied.
+    existingSystem: form?.existing ? existingDetail(form.existing, existingOut) : null,
   };
   const kept: Partial<Record<DetailKey, string>> = {};
   for (const key of DETAIL_KEYS) if (said[key]) kept[key] = said[key]!;
@@ -181,8 +206,13 @@ export interface DealDetail extends DetailLine {
  * hand, else what the design says, else empty, so it is plain what is still
  * to come.
  */
-export function systemDetails(design: RoofDesign | null, form: QuoteForm | null, typed: Record<string, string> = {}): DealDetail[] {
-  const designed = designDetails(design, form);
+export function systemDetails(
+  design: RoofDesign | null,
+  form: QuoteForm | null,
+  typed: Record<string, string> = {},
+  existingOut?: boolean,
+): DealDetail[] {
+  const designed = designDetails(design, form, existingOut);
   return DETAIL_KEYS.map((key) => ({
     key,
     label: DETAIL_LABELS[key],

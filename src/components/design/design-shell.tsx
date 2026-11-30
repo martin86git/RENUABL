@@ -42,7 +42,8 @@ import { MarketplaceMark, MarketplaceMenu } from "./marketplace-bar";
 import { BUSINESS_KINDS, cleanKind, pageAllowed, type BusinessKind } from "@/lib/domain/design/business-kind";
 import { DemoBar, DemoDetailsPrompt } from "./demo-details";
 import { staffView } from "./staff-view-as";
-import { notificationCount, serviceCount, approvalCounts, updatesUnseen } from "@/lib/services/crm";
+import { HQ_PATH } from "@/lib/domain/design/hq";
+import { notificationCount, serviceCount, approvalCounts, supportUnread, updatesUnseen } from "@/lib/services/crm";
 import { useUnreadMessages } from "./chat-panel";
 import { DesignAccountGate, Reconnecting, SignOut, useDesignAccount } from "./design-account";
 import { PageSearch } from "./page-search";
@@ -50,7 +51,7 @@ import { SolDock, SolNavButton, SolRail, useSolOpen } from "./sol-dock";
 import { UsageButton } from "./usage-pop";
 import { PhoneVoiceTab } from "./phone-voice";
 import { PhoneTop } from "./phone-top";
-import { PageMinimise } from "./page-minimise";
+import { MinimisedTabs, PageMinimise } from "./page-minimise";
 import { toggleSolHere } from "@/lib/services/sol";
 import { DrawerFrameLinks, ShellDesignDrawer, useInDrawer } from "./design-drawer";
 import { ComputerCallBar } from "./computer-call";
@@ -95,6 +96,7 @@ export const PATHS = {
   inbox: "/design/inbox",
   marketplace: "/design/marketplace",
   feedback: "/design/feedback",
+  support: "/design/support",
   proposalsSent: "/design/sales/proposals",
   proposalsSigned: "/design/sales/signed",
   calls: "/design/calls",
@@ -481,6 +483,11 @@ function Shell({
     const res = await updatesUnseen();
     return res.ok ? res.unseen : null;
   });
+  // Support tickets RENUABL has answered that nobody here has opened yet (support.ts).
+  const support = useCount(on, "renuabl:support", async () => {
+    const res = await supportUnread();
+    return res.ok ? res.unread : null;
+  });
   const path = usePathname();
   const router = useRouter();
   // A page that isn't part of this login (an installer following a link to a deal) goes back to its Today.
@@ -604,6 +611,7 @@ function Shell({
     { label: "Industry news", href: "/design/news", n: 0 },
     { label: "Updates", href: PATHS.updates, n: updates },
     { label: "Feedback", href: PATHS.feedback, n: 0 },
+    { label: "RENUABL support", href: PATHS.support, n: support },
   ];
   const linkRow = (r: { label: string; href: string; n: number }) => (
     <Link
@@ -759,7 +767,7 @@ function Shell({
             type="button"
             onClick={async () => {
               await staffView("own");
-              window.location.replace("/design/settings/view-as");
+              window.location.replace(HQ_PATH);
             }}
             className="rounded-full bg-white px-3 py-0.5 text-xs font-semibold text-ink"
           >
@@ -781,6 +789,8 @@ function Shell({
         {/* Each side is at least as wide as what it holds (5 Nov 2026, from Primero's), so on a narrower window nothing
             runs under anything else: the wordmark shrinks to its small mark and the day and weather give way first
             (`.studio-mark-*`, `.studio-day*` in globals.css). */}
+        {/* Minimised pages and Sol's chats as a browser's tabs across the top (27 Nov 2026, Martin). */}
+        <MinimisedTabs />
         <div className="grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-start gap-4 px-2 pt-4">
           <div className="flex min-w-0 items-start gap-5">
             <Link href={PATHS.home} aria-label="RENUABL, today" className="shrink-0">
@@ -958,15 +968,18 @@ function Shell({
                 account={PATHS.account}
                 updates={PATHS.updates}
                 feedback={PATHS.feedback}
+                support={{ href: PATHS.support, answered: support }}
                 // An installer's connections live here (its menu is My Jobs, the designer and the Marketplace).
                 connections={kind === "installer" ? { href: "/design/connections", waiting: requests } : undefined}
                 unseen={updates}
                 onSetup={retail && !account.demo ? openSetup : undefined}
+                staff={account.staff ? { demo: !!account.staffViewing, hq: HQ_PATH } : undefined}
                 usage={kind !== "inspector" ? `${PATHS.settings}/usage` : undefined}
                 on={
                   settingsOn ||
                   path.startsWith(PATHS.updates) ||
                   path.startsWith(PATHS.feedback) ||
+                  path.startsWith(PATHS.support) ||
                   (kind === "installer" && path.startsWith("/design/connections"))
                 }
               />
@@ -1013,7 +1026,7 @@ function Shell({
       ) : (
         // `studio-room`: beside Sol's panel the pad keeps clear of the floating bar and of the panel (globals.css).
         <div className="studio-room relative px-3 pb-4 pt-2 lg:pb-20 sm:px-6 lg:px-14 lg:pt-9">
-          {/* Minimise, inside the pad's top right, puts the page aside as a chip at the foot (26 Nov 2026, Martin). */}
+          {/* Minimise, inside the pad's top right, puts the page aside as a tab in the strip across the top. */}
           <PageMinimise fallback={here?.page.label ?? current.label} />
           <div data-tour="pad" data-sol-page className={PAD}>
             {/* The pad's top edge stays put while the page scrolls under it (15 Nov 2026, Martin: the top of the grey pad

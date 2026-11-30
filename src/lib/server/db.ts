@@ -2107,6 +2107,17 @@ create table if not exists design_marketing_images (
   by_email text not null,
   at timestamptz not null default now()
 );
+alter table design_marketing_sends add column if not exists complained_at timestamptz;
+create table if not exists design_marketing_clicks (
+  id bigserial primary key,
+  business_id text not null references businesses(id) on delete cascade,
+  send_id text not null references design_marketing_sends(id) on delete cascade,
+  link_index integer not null,
+  url text not null,
+  machine boolean not null default false,
+  at timestamptz not null default now()
+);
+create index if not exists design_marketing_clicks_send on design_marketing_clicks (business_id, send_id);
 `;
 
 async function ensureSchema() {
