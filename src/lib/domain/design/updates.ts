@@ -19,6 +19,12 @@ export const UPDATES: readonly Update[] = [
     words: "Marketing has Reports: open, click, unsubscribe, bounce and spam rates for every campaign, a health check, and links clicked.",
   },
   {
+    day: "2026-11-30",
+    area: "Marketing",
+    words:
+      "In the email builder, a block's tools (Improve, centre, move, remove) now sit above the block instead of over its first line of words.",
+  },
+  {
     day: "2026-11-27",
     area: "Deals",
     words: "A won or signed deal leaves the Sales pipeline for Post sale by itself. Switch it off in Settings, Pipeline automations.",
