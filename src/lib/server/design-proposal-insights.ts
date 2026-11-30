@@ -4,7 +4,9 @@
  * own people (its preview, or a member opening the link).
  */
 import { createHash } from "node:crypto";
-import { INSIGHT_LIMITS, mergeBeat, readVisit, type Beat, type Visit } from "@/lib/domain/design/proposal-insights";
+import { FROM_CUSTOMER } from "@/lib/domain/design/proposal";
+import { INSIGHT_LIMITS, mergeBeat, readVisit, visitLine, type Beat, type Visit } from "@/lib/domain/design/proposal-insights";
+import { record } from "./design-crm-repo";
 import { query, transaction } from "./db";
 import { proposalJob } from "./design-proposal-repo";
 
@@ -22,14 +24,16 @@ const table = () =>
   primary key (business_id, token, visit, page)
 );
 create index if not exists design_proposal_visits_job on design_proposal_visits (business_id, job_id, last_at);
-create index if not exists design_proposal_visits_last on design_proposal_visits (last_at)`).catch((e) => {
+create index if not exists design_proposal_visits_last on design_proposal_visits (last_at);
+alter table design_proposal_visits add column if not exists activity_id text`).catch((e) => {
     ready = null;
     throw e;
   }));
 
 /**
  * A beat from the customer's page, added to its visit. Nothing is kept for a link we never made, a proposal taken back,
- * or someone signed in to the business that sent it (`notBusiness`).
+ * or someone signed in to the business that sent it (`notBusiness`). Once the visit has had `VISIT_LINE_FROM` seconds
+ * of use it is one line on the deal's timeline (`visitLine`, by the customer), kept up to date as the visit goes on.
  */
 export async function keepBeat(token: string, beat: Beat, notBusiness?: string): Promise<boolean> {
   const job = await proposalJob(token).catch(() => null);
@@ -37,8 +41,8 @@ export async function keepBeat(token: string, beat: Beat, notBusiness?: string):
   if (!beat.active && !Object.keys(beat.picks).length && !beat.taps.length && !beat.scroll) return false;
   await table();
   return transaction(async (q) => {
-    const rows = await q<{ data: unknown }>(
-      `select data from design_proposal_visits where business_id = $1 and token = $2 and visit = $3 and page = $4 for update`,
+    const rows = await q<{ data: unknown; activity_id: string | null }>(
+      `select data, activity_id from design_proposal_visits where business_id = $1 and token = $2 and visit = $3 and page = $4 for update`,
       [job.businessId, token, beat.visit, beat.page],
     );
     const now = new Date().toISOString();
@@ -56,6 +60,28 @@ export async function keepBeat(token: string, beat: Beat, notBusiness?: string):
        on conflict (business_id, token, visit, page) do update set last_at = excluded.last_at, data = excluded.data`,
       [job.businessId, job.jobId, token, beat.visit, beat.page, merged.startedAt, merged.lastAt, JSON.stringify(merged)],
     );
+    const line = visitLine(merged, job.labels);
+    if (line) {
+      const kept = rows[0]?.activity_id;
+      if (kept) {
+        await q(`update design_activity set text = $3 where business_id = $1 and id = $2`, [job.businessId, kept, line]);
+      } else {
+        const made = await record(q, job.businessId, {
+          customerId: job.customerId,
+          jobId: job.jobId,
+          kind: "proposal",
+          text: line,
+          by: FROM_CUSTOMER,
+        });
+        await q(`update design_proposal_visits set activity_id = $5 where business_id = $1 and token = $2 and visit = $3 and page = $4`, [
+          job.businessId,
+          token,
+          beat.visit,
+          beat.page,
+          made.id,
+        ]);
+      }
+    }
     return true;
   });
 }

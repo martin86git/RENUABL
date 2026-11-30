@@ -73,6 +73,25 @@ describe.skipIf(!url)("proposal insights (database)", () => {
     expect(await insights.visitsForJob(b, jobId)).toEqual([]);
   });
 
+  it("puts each visit on the deal's timeline once, kept up to date as it goes on", async () => {
+    const lines = () =>
+      db.query<{ text: string; by_email: string; kind: string }>(
+        `select text, by_email, kind from design_activity where business_id = $1 and job_id = $2 and text like 'The customer viewed%'`,
+        [a, jobId],
+      );
+    const first = await lines();
+    expect(first).toHaveLength(1);
+    expect(first[0]).toMatchObject({ kind: "proposal", by_email: "Customer" });
+    expect(first[0].text).toContain("on a phone for 15s");
+    await insights.keepBeat(
+      token,
+      cleanBeat({ visit: "visit0001", page: "proposal", device: "phone", active: 60, blocks: { price: 60 } })!,
+    );
+    const after = await lines();
+    expect(after).toHaveLength(1);
+    expect(after[0].text).toContain("for 1m");
+  });
+
   it("gives RENUABL every business's visits with no link", async () => {
     const all = await insights.platformVisits();
     const ours = all.filter((v) => v.visit === "visit0001");

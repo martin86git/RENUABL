@@ -429,3 +429,62 @@ export function platformInsights(rows: readonly (Visit & { proposal: string })[]
     watch,
   };
 }
+
+/** A visit goes on the deal's timeline once it has had this many seconds of use (a glance in passing doesn't). */
+export const VISIT_LINE_FROM = 15;
+
+const PAGE_WORDS: Record<InsightPage, string> = {
+  proposal: "viewed their proposal",
+  configure: "tried the configurator",
+  order: "looked at the order page",
+};
+
+/**
+ * One visit in a line for the deal's timeline (30 Nov 2026, Martin: "add this into a timeline event in the deal"):
+ * which page, on what, for how long, where the time went, how far down, the systems on show and pressed, and taps
+ * on things that do nothing. Read by rule; null while the visit is under `VISIT_LINE_FROM` seconds of use.
+ */
+export function visitLine(
+  v: Visit,
+  ctx: { headings?: Record<string, string>; options?: readonly { key: string; name: string }[] } = {},
+): string | null {
+  if (v.active < VISIT_LINE_FROM) return null;
+  const optionName = (key: string) => ctx.options?.find((o) => o.key === key)?.name ?? null;
+  const bits = [`The customer ${PAGE_WORDS[v.page]} on a ${v.device} for ${timeWords(v.active)}`];
+
+  const top = Object.entries(v.blocks)
+    .filter(([id]) => !id.startsWith("cfg-"))
+    .sort((a, b) => b[1] - a[1])[0];
+  if (top && top[1] >= 10) {
+    const back = v.returns[top[0]] ?? 0;
+    bits.push(`most time on ${partName(top[0], ctx.headings)} (${timeWords(top[1])}${back ? `, back ${back}×` : ""})`);
+  }
+  if (v.page !== "configure" && v.scroll > 0) bits.push(v.scroll >= 95 ? "read to the end" : `read ${v.scroll}% of the way down`);
+
+  const shown = Object.entries(v.options)
+    .map(([key, s]) => ({ name: optionName(key), s }))
+    .filter((o): o is { name: string; s: number } => Boolean(o.name))
+    .sort((a, b) => b.s - a.s);
+  if (shown.length > 1) bits.push(`looked at ${shown[0].name} most`);
+  const pressed = (prefix: string) =>
+    Object.keys(v.picks)
+      .filter((k) => k.startsWith(prefix))
+      .map((k) => optionName(k.slice(prefix.length)))
+      .filter((n): n is string => Boolean(n));
+  const picked = pressed("pick:");
+  if (picked.length) bits.push(`picked ${picked.join(", ")}`);
+  const liked = pressed("like:");
+  if (liked.length) bits.push(`liked ${liked.join(", ")}`);
+
+  const steps = Object.keys(CONFIG_STEPS)
+    .filter((id) => (v.picks[id] ?? 0) > 0)
+    .sort((a, b) => v.picks[b] - v.picks[a])
+    .slice(0, 3)
+    .map((id) => `${CONFIG_STEPS[id]} ${v.picks[id]}×`);
+  if (steps.length) bits.push(`pressed ${steps.join(", ")}`);
+  if (v.ups >= 2) bits.push(`scrolled back up ${v.ups} times`);
+
+  const tap = v.taps.find((t) => t.rage) ?? v.taps[0];
+  if (tap?.what) bits.push(`tapped "${tap.what}"${tap.rage ? " again and again" : ""} (nothing happens there)`);
+  return `${bits.join(" · ")}.`;
+}

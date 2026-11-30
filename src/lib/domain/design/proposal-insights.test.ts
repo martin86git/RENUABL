@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { cleanBeat, cleanWhat, mergeBeat, platformInsights, proposalInsights, readVisit, type Beat, type Visit } from "./proposal-insights";
+import {
+  cleanBeat,
+  cleanWhat,
+  mergeBeat,
+  platformInsights,
+  proposalInsights,
+  readVisit,
+  visitLine,
+  type Beat,
+  type Visit,
+} from "./proposal-insights";
 
 const beat = (b: Partial<Beat> = {}): Beat => ({
   visit: "abc12345",
@@ -124,5 +134,37 @@ describe("platformInsights", () => {
     expect(p.parts.find((x) => x.id === "price")?.reach).toBeCloseTo(4 / 12);
     expect(p.watch.join(" ")).toContain("reach the price");
     expect(JSON.stringify(p)).not.toContain("Secret Street");
+  });
+});
+
+describe("visitLine", () => {
+  const options = [
+    { key: "payback", name: "Fastest payback" },
+    { key: "return", name: "Best return" },
+  ];
+  it("says nothing for a glance", () => expect(visitLine(visit({ active: 10 }))).toBeNull());
+  it("says where the time went, what was pressed and what was tapped", () => {
+    const line = visitLine(
+      visit({
+        device: "phone",
+        active: 240,
+        blocks: { cover: 20, price: 120 },
+        returns: { price: 3 },
+        scroll: 80,
+        options: { payback: 30, return: 90 },
+        picks: { "pick:return": 1, "like:payback": 1 },
+        taps: [{ block: "roof", what: "6.6 kW", kind: "figure", rage: true }],
+      }),
+      { options, headings: { price: "What it costs" } },
+    );
+    expect(line).toBe(
+      'The customer viewed their proposal on a phone for 4m · most time on What it costs (2m, back 3×) · read 80% of the way down · looked at Best return most · picked Best return · liked Fastest payback · tapped "6.6 kW" again and again (nothing happens there).',
+    );
+  });
+  it("names the configurator's steps pressed", () => {
+    const line = visitLine(
+      visit({ page: "configure", active: 90, blocks: { "cfg-battery": 60 }, picks: { "cfg-battery": 4, "cfg-size": 2 } }),
+    );
+    expect(line).toBe("The customer tried the configurator on a computer for 2m · pressed Battery 4×, Size 2×.");
   });
 });
