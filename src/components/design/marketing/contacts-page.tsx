@@ -22,6 +22,7 @@ import {
   type ContactsView,
   type ImportedFile,
 } from "@/lib/services/marketing";
+import { AddEmails } from "./add-emails";
 import { CrmImport } from "./crm-import";
 
 const box = "rounded-2xl bg-surface p-5 shadow-[var(--shadow-soft)]";
@@ -359,6 +360,7 @@ function ListsBar({
   onChange: () => void;
 }) {
   const [naming, setNaming] = useState<string | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
   const chip = (on: boolean) =>
     cn("h-8 rounded-full border px-3.5 text-[13px]", on ? "border-ink bg-ink text-canvas" : "border-line bg-surface hover:border-ink/40");
   const current = view?.lists.find((l) => l.id === list);
@@ -420,7 +422,19 @@ function ListsBar({
           >
             Remove list
           </button>
+          {" · "}
+          <button
+            className="font-medium text-ink underline underline-offset-4"
+            onClick={() => setAdding(adding === current.id ? null : current.id)}
+          >
+            Add emails
+          </button>
         </p>
+      )}
+      {current && adding === current.id && (
+        <div className="order-last basis-full">
+          <AddEmails listId={current.id} listName={current.name} onDone={onChange} onClose={() => setAdding(null)} />
+        </div>
       )}
     </>
   );

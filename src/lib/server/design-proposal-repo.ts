@@ -896,6 +896,8 @@ export async function proposalJob(token: string): Promise<{
   businessName: string;
   customerName: string;
   title: string;
+  /** The sent copy's own headings and its systems' names, for words about what the customer looked at. */
+  labels: { headings: Record<string, string>; options: { key: string; name: string }[] };
 } | null> {
   const row = await behind(query, token);
   if (!row) return null;
@@ -913,6 +915,10 @@ export async function proposalJob(token: string): Promise<{
     businessName: row.view.business.name,
     customerName: who[0].name,
     title: who[0].title,
+    labels: {
+      headings: Object.fromEntries((row.view.blocks ?? []).filter((b) => b.heading).map((b) => [b.id, b.heading as string])),
+      options: (row.view.options ?? []).map((o) => ({ key: o.goal, name: o.name })),
+    },
   };
 }
 

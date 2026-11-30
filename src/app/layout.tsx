@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { publicSiteUrl, searchIndexing } from "@/lib/domain/site";
 import { AdTags } from "@/components/ad-tags";
+import { SiteAnalytics } from "@/components/site-analytics";
 import { googleAdsConfig } from "@/lib/domain/google-ads";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
@@ -91,6 +92,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Google Ads IDs are public; read here so short Vercel names (GADS_*) work. */}
         <AdTags googleAds={googleAdsConfig(process.env)} />
         <Analytics />
+        <SiteAnalytics />
       </body>
     </html>
   );

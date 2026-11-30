@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import clsx from "clsx";
 import { Wordmark } from "@/components/ui/primitives";
 import { welcomeBack } from "@/lib/services/billing";
+import { flushAnalytics, trackEvent } from "@/lib/services/site-analytics";
 import { ui } from "./design-shell";
 
 /**
@@ -20,6 +21,10 @@ export function Welcome({ sessionId }: { sessionId: string | null }) {
       return;
     }
     void welcomeBack(sessionId).then((a) => {
+      if (a.ok) {
+        trackEvent("signup-done");
+        flushAnalytics();
+      }
       // Signed in already (a new retailer paying after naming the business): straight in.
       if (a.ok && a.claimed) return window.location.replace("/design");
       setState(a.ok ? { email: a.email } : { message: a.message });

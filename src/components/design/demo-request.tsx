@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { DEMO_REQUEST, SALES_HERO } from "@/lib/domain/design/sales-page";
 import { requestDemo } from "@/lib/services/billing";
+import { trackEvent } from "@/lib/services/site-analytics";
 
 /** The address that opens the Book a demo box as the front page loads: old demo links and emails land on it. */
 export const DEMO_QUERY = "demo";
@@ -39,7 +40,10 @@ export function DemoRequestButton({
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          trackEvent("demo-open");
+          setOpen(true);
+        }}
         className={clsx(
           "inline-flex items-center justify-center whitespace-nowrap rounded-full font-semibold",
           look === "pill" && "h-12 bg-surface px-7 text-[16px] text-ink shadow-sm ring-1 ring-line hover:ring-ink/40",
@@ -85,6 +89,7 @@ function DemoRequestWindow({ onClose }: { onClose: () => void }) {
     const tags = new URLSearchParams(window.location.search);
     const a = await requestDemo({ ...form, utm_source: tags.get("utm_source") ?? "", utm_campaign: tags.get("utm_campaign") ?? "" });
     setBusy(false);
+    if (a.ok) trackEvent("demo-sent");
     setState({ ok: a.ok, message: a.message ?? (a.ok ? "" : "Please try again.") });
   };
 

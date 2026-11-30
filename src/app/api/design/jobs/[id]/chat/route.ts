@@ -44,7 +44,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/design/jobs
 export async function POST(request: Request, ctx: RouteContext<"/api/design/jobs/[id]/chat">) {
   return answer(async () => {
     const { id } = await ctx.params;
-    const who = await requireMember("design");
+    const who = await requireMember("design", { sends: true });
     if ("refuse" in who) return who.refuse;
     if (!allow(request, "design-chat-reply", 300))
       return Response.json({ ok: false, message: "Try again in a little while." }, { status: 429 });

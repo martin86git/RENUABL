@@ -61,7 +61,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/design/jobs
 export async function POST(request: Request, ctx: RouteContext<"/api/design/jobs/[id]/email">) {
   return answer(async () => {
     const { id } = await ctx.params;
-    const who = await requireMember("design");
+    const who = await requireMember("design", { sends: true });
     if ("refuse" in who) return who.refuse;
     if (!allow(request, "design-deal-email", 30)) return fail("That's a lot of emails at once. Try again in a minute.", 429);
     let raw: Record<string, unknown>;

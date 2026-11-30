@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { normaliseEmail } from "@/lib/domain/accounts";
+import { TYPED_LIMITS, emailsFrom } from "@/lib/domain/marketing/contacts";
 import { cleanContent, contentProblem, senderProblem } from "@/lib/domain/marketing/edm";
 import { SEND_CONFIRM_WORD, cleanSendAt } from "@/lib/domain/marketing/sequences";
 import { answer } from "@/lib/server/design-context";
@@ -55,7 +55,7 @@ export async function PUT(request: Request, ctx: RouteContext<"/api/design/marke
 
 /**
  * POST {do} (members who may publish):
- * - "test" {to?, content?}: one copy to the member's own address (or one typed), marked [Test], no tracking.
+ * - "test" {to?, content?}: one copy each to the member's own address, or up to 10 typed, marked [Test], no tracking.
  * - "send" {confirm: "SEND", at?}: the deliberate send, now or at a time; the cron queues it then. Refused unless the
  *   email is ready, the business names itself and how to reach it, a list is chosen and someone on it may be emailed.
  * - "cancel": back to a draft while scheduled, or stops a send under way.
@@ -73,14 +73,25 @@ export async function POST(request: Request, ctx: RouteContext<"/api/design/mark
     if (!c) return refuse("Not found", 404);
     if (b.do === "test") {
       if (!allow(request, "marketing-test", 30)) return refuse("Too many tests in an hour. Try again later.", 429);
-      const to = b.to ? normaliseEmail(b.to) : email;
-      if (!to) return refuse("Enter an email address for the test.");
+      const typed = typeof b.to === "string" && b.to.trim() ? emailsFrom(b.to, TYPED_LIMITS.test) : null;
+      if (typed?.tooMany) return refuse(`A test goes to at most ${TYPED_LIMITS.test} addresses.`);
+      if (typed?.bad.length) return refuse(`These aren't email addresses: ${typed.bad.join(", ")}`);
+      const to = typed ? typed.emails : [email];
+      if (!to.length) return refuse("Enter an email address for the test.");
       const content = cleanContent(b.content ?? c.content);
       const problem = contentProblem(content) ?? senderProblem(await senderFor(biz));
       if (problem) return refuse(problem);
-      const r = await sendTest(biz, content, to).catch((e: unknown) => (e instanceof Error ? e.message : "failed"));
-      if (r === "sent") return Response.json({ ok: true, to });
-      return refuse(r === "skipped" ? "Email isn't set up on this site." : `Not sent: ${r}`);
+      const sent: string[] = [];
+      for (const address of to) {
+        const r = await sendTest(biz, content, address).catch((e: unknown) => (e instanceof Error ? e.message : "failed"));
+        if (r === "sent") sent.push(address);
+        else
+          return refuse(
+            (sent.length ? `Sent to ${sent.join(", ")}, then stopped. ` : "") +
+              (r === "skipped" ? "Email isn't set up on this site." : `Not sent to ${address}: ${r}`),
+          );
+      }
+      return Response.json({ ok: true, to: sent.join(", ") });
     }
     if (b.do === "send") {
       if (b.confirm !== SEND_CONFIRM_WORD) return refuse(`Type ${SEND_CONFIRM_WORD} to send.`);

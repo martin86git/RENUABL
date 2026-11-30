@@ -149,7 +149,9 @@ export async function createPlanCheckout(
           ? freeForGood(code.coupon)
             ? `Code ${code.code}: ${PLAN_CODE_WORDS.forever}`
             : `Code ${code.code}: ${code.words}, then ${dollars(SEAT_MONTHLY_CENTS)} a user a month. Cancel any time.`
-          : `Your first month, ${dollars(FIRST_MONTH_CENTS)} a user, is charged today; then ${dollars(SEAT_MONTHLY_CENTS)} a user a month, or ${dollars(COMMIT_SEAT_CENTS)} if you choose the 12-month plan. Cancel any time.`,
+          : FIRST_MONTH_CENTS === 0
+            ? `Your first month is FREE: nothing is charged today. Then ${dollars(SEAT_MONTHLY_CENTS)} a user a month, or ${dollars(COMMIT_SEAT_CENTS)} if you choose the 12-month plan. Cancel any time before the month ends and you pay nothing.`
+            : `Your first month, ${dollars(FIRST_MONTH_CENTS)} a user, is charged today; then ${dollars(SEAT_MONTHLY_CENTS)} a user a month, or ${dollars(COMMIT_SEAT_CENTS)} if you choose the 12-month plan. Cancel any time.`,
       },
     },
     success_url: `${opts.origin}/design/welcome?session_id={CHECKOUT_SESSION_ID}`,

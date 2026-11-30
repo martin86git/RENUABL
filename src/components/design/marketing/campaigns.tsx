@@ -31,6 +31,7 @@ import {
   type CampaignLine,
   type CampaignView,
 } from "@/lib/services/marketing";
+import { AddEmails } from "./add-emails";
 import { EdmBuilder, field } from "./edm-builder";
 import { CampaignReport } from "./reports";
 
@@ -332,6 +333,10 @@ export function CampaignEditor({ id }: { id: string }) {
             loaded.current = false;
             refresh();
           }}
+          onListChanged={() => {
+            void refresh();
+            loadContacts({ q: "", list: null, offset: 0 }).then((r) => r.ok && setLists(r.lists));
+          }}
         />
       ) : (
         <div className={box}>
@@ -384,6 +389,7 @@ function SendPanel({
   onList,
   saved,
   onSent,
+  onListChanged,
 }: {
   id: string;
   content: EdmContent;
@@ -393,7 +399,9 @@ function SendPanel({
   onList: (id: string | null) => void;
   saved: boolean;
   onSent: () => void;
+  onListChanged: () => void;
 }) {
+  const [adding, setAdding] = useState(false);
   const [testTo, setTestTo] = useState("");
   const [timing, setTiming] = useState<"now" | "later">("now");
   const [at, setAt] = useState("");
@@ -434,9 +442,16 @@ function SendPanel({
     <div className="grid gap-4 lg:grid-cols-2">
       <div className={box}>
         <h2 className="text-[15px] font-semibold">Send a test</h2>
-        <p className="mt-1 text-[13px] text-muted">One copy marked [Test], to you unless you type another address. Nothing is tracked.</p>
+        <p className="mt-1 text-[13px] text-muted">
+          One copy each, marked [Test], to you unless you type other addresses (up to 10, separated by commas). Nothing is tracked.
+        </p>
         <div className="mt-3 flex gap-2">
-          <input value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="Your own email" className={field} />
+          <input
+            value={testTo}
+            onChange={(e) => setTestTo(e.target.value)}
+            placeholder="Your own email, or a@x.com, b@y.com"
+            className={field}
+          />
           <Button size="sm" variant="secondary" disabled={Boolean(problem) || busy !== null} onClick={test}>
             {busy === "test" ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} Test
           </Button>
@@ -458,6 +473,21 @@ function SendPanel({
             ))}
           </select>
         </label>
+        {list ? (
+          <div className="mt-2">
+            {adding ? (
+              <AddEmails listId={list.id} listName={list.name} onDone={onListChanged} onClose={() => setAdding(false)} />
+            ) : (
+              <button className="text-[13px] font-medium underline underline-offset-4" onClick={() => setAdding(true)}>
+                Add people by email to {list.name}
+              </button>
+            )}
+          </div>
+        ) : (
+          <p className="mt-2 text-[12px] text-muted">
+            To send to particular people, put them on a list: make one in Contacts, then add their emails here.
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-4 text-[13px]">
           {(["now", "later"] as const).map((t) => (
             <label key={t} className="flex items-center gap-2">

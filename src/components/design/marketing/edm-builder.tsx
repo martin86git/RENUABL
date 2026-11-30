@@ -1022,8 +1022,9 @@ function CanvasBlock({
       onFocus={onPick}
       data-edm-block
       className={cn(
-        "group relative mx-5 my-1 rounded-lg px-3 py-2",
-        picked ? "outline-2 outline-sun-line outline-solid" : "outline-1 outline-dashed",
+        "group relative mx-5 mb-1 rounded-lg px-3 py-2 transition-[margin-top] duration-150 motion-reduce:transition-none",
+        // A picked block makes room above itself for its tools, so they never lie over its own words or the block before.
+        picked ? "mt-10 outline-2 outline-sun-line outline-solid" : "mt-1 outline-1 outline-dashed",
       )}
       // The dashed edge is drawn in the words' own colour, so it shows on a dark background as on a light one.
       style={{
@@ -1035,7 +1036,8 @@ function CanvasBlock({
     >
       <div
         className={cn(
-          "absolute -top-4 right-2 z-20 pl-1.5 items-center gap-0.5 rounded-full border border-line bg-surface py-0.5 pr-0.5 shadow-[var(--shadow-soft)]",
+          // Wholly above the block (it used to sit half over its first line of words).
+          "absolute bottom-full right-2 z-20 mb-1 pl-1.5 after:absolute after:inset-x-0 after:top-full after:h-2 items-center gap-0.5 rounded-full border border-line bg-surface py-0.5 pr-0.5 shadow-[var(--shadow-soft)]",
           picked ? "flex" : "hidden group-hover:flex",
         )}
       >

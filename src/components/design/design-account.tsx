@@ -37,6 +37,7 @@ import { MemberAvatar } from "./member-avatar";
 import { SignInPageSection } from "./sign-in-page-section";
 import { ScreenLockSection } from "./screen-lock-settings";
 import { OwnerOnlySection } from "./owner-only-section";
+import { flushAnalytics, trackEvent } from "@/lib/services/site-analytics";
 import { importDeviceWork, listSavedRoofs, rememberRoof, type DesignRoof } from "@/lib/services/design-store";
 
 const SIGN_IN = "/design/sign-in";
@@ -325,6 +326,8 @@ function PlanStep({ account, onSkip }: { account: Extract<DesignAccount, { signe
   const go = async () => {
     setBusy(true);
     setProblem(null);
+    trackEvent("checkout-open");
+    flushAnalytics();
     const failed = await choosePlan(account.email, seats, code?.code);
     if (failed) {
       setBusy(false);
@@ -335,8 +338,25 @@ function PlanStep({ account, onSkip }: { account: Extract<DesignAccount, { signe
   return (
     <Frame>
       <p className={eyebrow}>{account.business?.name ?? "Your business"}</p>
-      <h1 className="mt-3 text-[30px] leading-tight tracking-tight text-ink">Choose your plan.</h1>
-      <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{PLAN_WORDS.offer}</p>
+      {/* The first month leads (30 Nov 2026, Martin: "Make the words FREE stand out. All I'm seeing is I need to pay"). */}
+      {FIRST_MONTH_CENTS === 0 && !code ? (
+        <>
+          <p className="mt-4 inline-flex items-center rounded-full bg-positive px-3 py-1 text-[12px] font-bold uppercase tracking-[0.14em] text-white">
+            First month free
+          </p>
+          <h1 className="mt-3 text-[30px] leading-tight tracking-tight text-ink">
+            Try RENUABL <span className="font-semibold text-positive">free</span> for a month.
+          </h1>
+          <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
+            Nothing to pay today. Then {dollars(SEAT_MONTHLY_CENTS)} a user a month, only if you stay.
+          </p>
+        </>
+      ) : (
+        <>
+          <h1 className="mt-3 text-[30px] leading-tight tracking-tight text-ink">Choose your plan.</h1>
+          <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{PLAN_WORDS.offer}</p>
+        </>
+      )}
       <div className={`${card} mt-6 space-y-4`}>
         <div className="flex items-center justify-between gap-3">
           <span className="text-sm font-medium text-ink">Users</span>
@@ -368,9 +388,23 @@ function PlanStep({ account, onSkip }: { account: Extract<DesignAccount, { signe
           </p>
         ) : (
           <dl className="space-y-1.5 border-t border-line pt-4 text-[14px]">
+            {FIRST_MONTH_CENTS === 0 && (
+              <div className="-mx-2 mb-2 flex items-center justify-between gap-3 rounded-xl bg-positive/10 px-3 py-3 ring-1 ring-positive/30">
+                <dt className="text-[15px] font-semibold text-ink">Due today</dt>
+                <dd className="text-[26px] font-bold leading-none tabular-nums text-positive">$0</dd>
+              </div>
+            )}
             <div className="flex justify-between gap-3">
               <dt className="text-ink-2">Your first month</dt>
-              <dd className="font-medium tabular-nums text-ink">{FIRST_MONTH_CENTS === 0 ? "Free" : dollars(FIRST_MONTH_CENTS * seats)}</dd>
+              <dd
+                className={
+                  FIRST_MONTH_CENTS === 0
+                    ? "text-[15px] font-bold uppercase tracking-wide text-positive"
+                    : "font-medium tabular-nums text-ink"
+                }
+              >
+                {FIRST_MONTH_CENTS === 0 ? "Free" : dollars(FIRST_MONTH_CENTS * seats)}
+              </dd>
             </div>
             <div className="flex justify-between gap-3">
               <dt className="text-ink-2">Then each month</dt>
@@ -393,8 +427,17 @@ function PlanStep({ account, onSkip }: { account: Extract<DesignAccount, { signe
         <span>{PLAN_WORDS.tryFirstMonth}</span>
       </p>
       <button type="button" className={`${primary} mt-4 w-full`} onClick={() => void go()} disabled={busy}>
-        {busy ? "Opening the secure payment page…" : code?.free ? "Continue" : "Continue to payment"}
+        {busy
+          ? "Opening the secure payment page…"
+          : code?.free
+            ? "Continue"
+            : FIRST_MONTH_CENTS === 0 && !code
+              ? "Start my free month"
+              : "Continue to payment"}
       </button>
+      {FIRST_MONTH_CENTS === 0 && !code && (
+        <p className="mt-2 text-center text-[12px] text-muted">Your card is needed for after the free month. Nothing is charged today.</p>
+      )}
       <p className="mt-3 text-center text-[12px] text-muted">{PLAN_WORDS.enterprise}</p>
       <div className="mt-8 flex flex-wrap items-center gap-3 text-[13px] text-muted">
         <span>Signed in as {account.email}.</span>

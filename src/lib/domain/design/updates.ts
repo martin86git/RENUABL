@@ -15,8 +15,45 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-11-30",
+    area: "Today",
+    words: "On a phone, asking Sol from Today now drops the keyboard and his chat fills the screen, with no gap showing Today underneath.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Marketing",
+    words: "Type or paste emails onto a list, from Contacts or a campaign's send box. A test can go to up to 10 addresses.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Billing",
+    words: "Growth (marketing email and custom proposals) is now $59 a month, including GST.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Front page",
+    words: "Get started opens its own page: make your account with Google or your email, then choose your plan.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Deals",
+    words:
+      "Each visit your customer makes to their proposal is on the deal's timeline: how long, where their time went and what they pressed.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Proposals",
+    words: "The proposal screen shows what your customer read, the systems they pressed, what they missed and what it may mean.",
+  },
+  {
+    day: "2026-11-30",
     area: "Marketing",
     words: "Marketing has Reports: open, click, unsubscribe, bounce and spam rates for every campaign, a health check, and links clicked.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Marketing",
+    words:
+      "In the email builder, a block's tools (Improve, centre, move, remove) now sit above the block instead of over its first line of words.",
   },
   {
     day: "2026-11-27",

@@ -7,6 +7,7 @@ import { renewSessionCookie } from "@/lib/server/accounts";
 import { answer, designAccess } from "@/lib/server/design-context";
 import { staffBehind } from "@/lib/server/design-staff-view";
 import { marketingOn } from "@/lib/server/marketing-access";
+import { isUnconfirmed } from "@/lib/server/design-email-confirm";
 import { isNotBilled } from "@/lib/server/design-not-billed";
 import { existingSignInPage, rememberSignInPage } from "@/lib/server/design-sign-in-page";
 
@@ -46,8 +47,11 @@ export async function GET() {
       const page = await existingSignInPage(member.businessId).catch(() => null);
       if (page) await rememberSignInPage(page);
     }
+    // Get started (signup.ts): an email not yet confirmed, so the shell offers to resend the link.
+    const unconfirmed = member && !member.viewedBy ? await isUnconfirmed(member.email).catch(() => false) : false;
     return Response.json({
       signedIn: true,
+      ...(unconfirmed ? { unconfirmed: true } : {}),
       state: access.state,
       email: access.email,
       business: member && { id: member.businessId, name: member.businessName, role: member.role, kind: member.businessKind },
