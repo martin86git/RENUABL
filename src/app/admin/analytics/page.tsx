@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/domain/format";
 import { LAUNCH_MARKET } from "@/lib/domain/market";
 import { RANGES, durationWords, eventLabel, percent, rangeOf, type RangeKey } from "@/lib/domain/site-analytics";
 import { currentSession } from "@/lib/server/accounts";
+import { staffBehind } from "@/lib/server/design-staff-view";
 import { dbConfigured } from "@/lib/server/db";
 import { siteSummary, type Row, type SiteSummary } from "@/lib/server/site-analytics-repo";
 
@@ -126,8 +127,10 @@ function Funnel({ title, steps }: { title: string; steps: { label: string; count
 
 export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/analytics">) {
   await connection();
+  // Staff signed in on /admin, or into RENUABL Business with a staff email (Settings → Website analytics).
   const session = await currentSession();
-  if (session?.role !== "staff") redirect("/login?as=partner&next=/admin/analytics");
+  const staff = session?.role === "staff" || Boolean(await staffBehind().catch(() => null));
+  if (!staff) redirect("/login?as=partner&next=/admin/analytics");
   if (!dbConfigured()) return <PageHeader title="Website analytics" subtitle="Connect the database (DATABASE_URL) first." />;
   const range: RangeKey = rangeOf((await searchParams).range);
   let s: SiteSummary;
@@ -146,8 +149,12 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
         subtitle={
           <>
             renuabl.com.au · {s.live} on the site now ·{" "}
+            <Link href="/design/settings" className="underline underline-offset-4">
+              Back to RENUABL Business
+            </Link>{" "}
+            ·{" "}
             <Link href="/admin" className="underline underline-offset-4">
-              Back to staff
+              Staff page
             </Link>
           </>
         }

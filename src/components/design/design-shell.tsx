@@ -963,6 +963,7 @@ function Shell({
                 unseen={updates}
                 onSetup={retail && !account.demo ? openSetup : undefined}
                 usage={kind !== "inspector" ? `${PATHS.settings}/usage` : undefined}
+                analytics={account.staff ? "/admin/analytics" : undefined}
                 on={
                   settingsOn ||
                   path.startsWith(PATHS.updates) ||

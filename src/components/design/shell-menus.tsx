@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  ChartLine,
   Gauge,
   Bell,
   CheckCheck,
@@ -431,6 +432,8 @@ export function ProfileMenu(props: {
   onSetup?: () => void;
   /** The Usage page: this month's allowances, read as the menu opens (only for those who may see them). */
   usage?: string;
+  /** RENUABL staff only: renuabl.com.au's own website analytics (/admin/analytics). */
+  analytics?: string;
 }) {
   const [open, setOpen, box] = useWindow();
   const [meters, setMeters] = useState<MeterNow[] | null>(null);
@@ -504,6 +507,7 @@ export function ProfileMenu(props: {
             </Link>
           )}
           {props.connections && row("Connections", props.connections.href, Users, props.connections.waiting)}
+          {props.analytics && row("Website analytics", props.analytics, ChartLine)}
           {props.onSetup && (
             <button
               type="button"
