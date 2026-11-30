@@ -2,6 +2,7 @@
  * Server only. Sign-in by email link and the session cookie. Tokens and
  * session ids are stored hashed, so a database leak can't be used to sign in.
  */
+import { markConfirmed } from "./design-email-confirm";
 import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import {
@@ -47,6 +48,8 @@ export async function redeemLoginToken(token: string): Promise<{ sessionId: stri
     partnerId = p.id;
   }
   if (t.role === "staff" && !isStaff(t.email)) return null;
+  // A link pressed proves the email: an account made at Get started may now send to customers.
+  if (t.role === "business") await markConfirmed(t.email);
   return { sessionId: await openSession(t.email, t.role, partnerId), role: t.role, next: t.next };
 }
 

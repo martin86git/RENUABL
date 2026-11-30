@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmEmailBar } from "./confirm-email-bar";
 import { tradeUnreadCount } from "@/lib/services/trade";
 import { incomingRequests } from "@/lib/services/connections";
 import { waitingJobs } from "@/lib/services/job-shares";
@@ -777,6 +778,7 @@ function Shell({
       )}
       {/* A demo account (demo.ts): says so on every page, with the way to what RENUABL is. */}
       <DemoBar account={account} />
+      <ConfirmEmailBar account={account} />
       <DemoDetailsPrompt account={account} />
       {/* Across the top on a wide screen: the logo, the sections (with the design tool in orange and Sol at the end), and on
           the right the search, the Marketplace and a small card with the date and weather and the profile round. */}

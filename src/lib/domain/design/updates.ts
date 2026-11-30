@@ -20,6 +20,11 @@ export const UPDATES: readonly Update[] = [
   },
   {
     day: "2026-11-30",
+    area: "Front page",
+    words: "Get started opens its own page: make your account with Google or your email, then choose your plan.",
+  },
+  {
+    day: "2026-11-30",
     area: "Deals",
     words:
       "Each visit your customer makes to their proposal is on the deal's timeline: how long, where their time went and what they pressed.",

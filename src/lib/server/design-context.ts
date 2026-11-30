@@ -5,6 +5,8 @@
  * loses access at once, and nothing a browser sends can name another business.
  * It is also the one place a member's role is checked (`can`).
  */
+import { UNCONFIRMED_REFUSAL } from "@/lib/domain/design/signup";
+import { isUnconfirmed } from "./design-email-confirm";
 import { BUSINESS_TERMS_VERSION, can, refusal, seesAllDeals, type DealViewer, type MemberAction } from "@/lib/domain/design/account";
 import { cookies, headers } from "next/headers";
 import { VIEW_AS_COOKIE, mayViewAs } from "@/lib/domain/design/view-as";
@@ -65,7 +67,7 @@ export const lockedAnswer = () => Response.json({ ok: false, locked: true, messa
  * send back: 401 when nobody is signed in to a business, 403 when their role
  * or the permissions the owner has given them don't allow it.
  */
-export async function requireMember(action: MemberAction): Promise<{ member: Member } | { refuse: Response }> {
+export async function requireMember(action: MemberAction, opts?: { sends?: boolean }): Promise<{ member: Member } | { refuse: Response }> {
   const access = await designAccess(true);
   if (access.state !== "ready") return { refuse: refused(401, "Sign in to your business to do this.") };
   if (access.locked) return { refuse: lockedAnswer() };
@@ -84,6 +86,9 @@ export async function requireMember(action: MemberAction): Promise<{ member: Mem
         refuse: Response.json({ ok: false, message: DEMO_DETAILS.needed }, { status: 403, headers: { [DEMO_DETAILS_HEADER]: "details" } }),
       };
   }
+  // An account made at Get started with an email not yet confirmed sends nothing to a customer (signup.ts).
+  if ((action === "publish" || opts?.sends) && (await isUnconfirmed(access.member.email).catch(() => false)))
+    return { refuse: refused(403, UNCONFIRMED_REFUSAL) };
   return { member: access.member };
 }
 

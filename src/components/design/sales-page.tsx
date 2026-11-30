@@ -16,10 +16,9 @@ import { KnowledgeOrbit } from "./business-slides";
 import { RaysSlide } from "./rays-slide";
 import { VoiceSlide } from "./voice-slide";
 import { Wordmark } from "@/components/ui/primitives";
-import { ENTERPRISE_FROM, TOKEN_PACKS, packWords, type BillingInterval } from "@/lib/domain/design/plans";
+import { ENTERPRISE_FROM, TOKEN_PACKS, packWords } from "@/lib/domain/design/plans";
 import { CLOSING, FAQ, LOGO_LINE, PRICING, SALES_HERO, STICKY } from "@/lib/domain/design/sales-page";
-import { askSales, startPlan } from "@/lib/services/billing";
-import { PlanCodeField, type AppliedCode } from "./plan-code-field";
+import { askSales } from "@/lib/services/billing";
 import { Reveal } from "./front-hero";
 
 /**
@@ -148,13 +147,13 @@ function Header({ signedIn }: { signedIn: boolean }) {
               </span>
             )}
             {!signedIn && (
-              <a
-                href="#pricing"
+              <Link
+                href="/get-started"
                 tabIndex={pastFold ? undefined : -1}
                 className="inline-flex h-8 items-center whitespace-nowrap rounded-full bg-sun-line px-3 text-[12px] font-semibold text-white hover:brightness-105 sm:h-9 sm:px-4 sm:text-[13px]"
               >
                 {SALES_HERO.cta}
-              </a>
+              </Link>
             )}
           </div>
           <div className="relative">
@@ -196,13 +195,13 @@ function Header({ signedIn }: { signedIn: boolean }) {
                     {signedIn ? "Open RENUABL" : "Sign in"}
                   </Link>
                   {!signedIn && (
-                    <a
-                      href="#pricing"
+                    <Link
+                      href="/get-started"
                       onClick={() => setOpen(false)}
                       className="block rounded-xl px-3 py-2.5 text-[15px] font-semibold text-sun-line hover:bg-surface-2"
                     >
                       {SALES_HERO.cta}
-                    </a>
+                    </Link>
                   )}
                 </nav>
               </>
@@ -214,81 +213,11 @@ function Header({ signedIn }: { signedIn: boolean }) {
   );
 }
 
-/** The email box that starts the plan: Stripe's page next, then back. */
-function TrialForm({
-  seats = 1,
-  interval = "month",
-  dark = false,
-  label = SALES_HERO.cta,
-  id = "plan",
-}: {
-  seats?: number;
-  interval?: BillingInterval;
-  dark?: boolean;
-  label?: string;
-  id?: string;
-}) {
-  const [email, setEmail] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [code, setCode] = useState<AppliedCode | null>(null);
-  const go = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setProblem(null);
-    const a = await startPlan({ email, seats, interval, ...(code ? { code: code.code } : {}) });
-    if (a.ok && a.url) window.location.assign(a.url);
-    else {
-      setBusy(false);
-      setProblem(a.message ?? "That didn't go through.");
-    }
-  };
-  return (
-    <form onSubmit={(e) => void go(e)} className="w-full">
-      <div
-        className={clsx(
-          "flex flex-col gap-2 rounded-2xl p-1.5 sm:flex-row",
-          dark ? "bg-white/10 ring-1 ring-white/15" : "bg-surface shadow-lift ring-1 ring-line",
-        )}
-      >
-        <label className="sr-only" htmlFor={`trial-email-${id}`}>
-          Work email
-        </label>
-        <input
-          id={`trial-email-${id}`}
-          type="email"
-          required
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Your work email"
-          className={clsx(
-            "h-12 min-w-0 flex-1 rounded-xl bg-transparent px-4 text-[16px] outline-none",
-            dark ? "text-white placeholder:text-white/50" : "text-ink placeholder:text-muted",
-          )}
-        />
-        <button
-          type="submit"
-          disabled={busy}
-          className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-sun-line px-5 text-[15px] font-semibold text-white hover:brightness-105 disabled:opacity-80"
-        >
-          {busy ? "Opening secure checkout…" : label}
-          {!busy && <ArrowRight className="size-4" aria-hidden />}
-        </button>
-      </div>
-      {problem && <p className={clsx("mt-2 text-sm", dark ? "text-sun-bright" : "text-danger")}>{problem}</p>}
-      <div className="mt-2 px-1">
-        <PlanCodeField applied={code} onApply={setCode} dark={dark} />
-      </div>
-    </form>
-  );
-}
-
-/** "Sign up": every one on the page goes to the pricing, where the plan is chosen (3 Nov 2026, Martin). */
+/** "Get started": every one on the page goes to /get-started, which makes the account first (30 Nov 2026, Martin). */
 function SignUpLink({ dark = false }: { dark?: boolean }) {
   return (
-    <a
-      href="#pricing"
+    <Link
+      href="/get-started"
       className={clsx(
         "inline-flex h-12 items-center gap-2 rounded-full px-7 text-[16px] font-semibold hover:brightness-105",
         dark ? "bg-white text-ink" : "bg-sun-line text-white shadow-lift",
@@ -296,7 +225,7 @@ function SignUpLink({ dark = false }: { dark?: boolean }) {
     >
       {SALES_HERO.cta}
       <ArrowRight className="size-4" aria-hidden />
-    </a>
+    </Link>
   );
 }
 
@@ -367,14 +296,14 @@ function StickySignUp() {
           <span className="block truncate text-[15px] font-semibold tracking-[-0.01em]">{STICKY.line}</span>
           <span className="block truncate text-[12.5px] text-white/55">{STICKY.offer}</span>
         </span>
-        <a
-          href="#pricing"
+        <Link
+          href="/get-started"
           tabIndex={show ? 0 : -1}
           className="group inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-sun-line pl-5 pr-4 text-[15px] font-semibold text-white shadow-[0_8px_24px_-8px_rgba(255,90,31,0.8)] transition hover:brightness-110"
         >
           {SALES_HERO.cta}
           <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
-        </a>
+        </Link>
         <button
           type="button"
           onClick={() => setClosed(true)}
@@ -394,11 +323,10 @@ function StickySignUp() {
 
 /**
  * The pricing, as a software pricing page (3 Nov 2026, Martin): Monthly and the 12-month plan side by side with
- * Enterprise, nothing crossed out. Each plan's Sign up opens the email box under it and goes to Stripe's checkout; the
+ * Enterprise, nothing crossed out. Each plan's Get started goes to /get-started, which makes the account first; the
  * 12-month plan is then chosen in Billing (it can't be bought at sign-up). Figures from `plans.ts` through `PRICING`.
  */
 function Pricing() {
-  const [open, setOpen] = useState<string | null>(null);
   return (
     <section id="pricing" className="snap-start scroll-mt-16 px-5 py-20 lg:px-8 lg:py-12" aria-labelledby="pricing-title">
       <Reveal className="mx-auto w-full max-w-7xl">
@@ -429,20 +357,18 @@ function Pricing() {
               featured={p.featured}
               badge={"badge" in p ? p.badge : undefined}
             >
-              {open === p.key ? (
-                <TrialForm id={p.key} label="Continue" />
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setOpen(p.key)}
+              {
+                <Link
+                  href="/get-started"
                   className={clsx(
+                    "inline-flex items-center justify-center",
                     "h-11 w-full rounded-full text-[15px] font-semibold text-white hover:brightness-110",
                     p.featured ? "bg-sun-line shadow-[0_10px_30px_-10px_rgba(255,90,31,0.7)]" : "bg-primary",
                   )}
                 >
                   {SALES_HERO.cta}
-                </button>
-              )}
+                </Link>
+              }
             </PlanCard>
           ))}
           <Enterprise />
