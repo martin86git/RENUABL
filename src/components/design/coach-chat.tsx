@@ -40,6 +40,7 @@ import {
   PANE_ORDER,
   cleanCoachSizes,
   coachLayout,
+  coachPlace,
   dragCoach,
   type CoachLayout,
   type CoachPane,
@@ -187,8 +188,11 @@ function readSizes(): CoachSizes {
     return NO_SIZES;
   }
 }
+// The width without the page's scroll bar: the window is placed from the edge of what is drawn, not of the browser.
 const viewNow = () =>
-  typeof window === "undefined" ? { width: 1440, height: 900 } : { width: window.innerWidth, height: window.innerHeight };
+  typeof window === "undefined"
+    ? { width: 1440, height: 900 }
+    : { width: document.documentElement.clientWidth || window.innerWidth, height: window.innerHeight };
 
 /**
  * An edge dragged to resize (14 Nov 2026, Martin: resize the panes): it reports how far the pointer has moved since
@@ -320,8 +324,15 @@ function CoachWindowFor() {
   const [view, setView] = useState(viewNow);
   useEffect(() => {
     const on = () => setView(viewNow());
+    on();
     window.addEventListener("resize", on);
-    return () => window.removeEventListener("resize", on);
+    // The page's scroll bar coming or going changes the room without a resize.
+    const seen = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(on);
+    seen?.observe(document.documentElement);
+    return () => {
+      window.removeEventListener("resize", on);
+      seen?.disconnect();
+    };
   }, []);
   // Folded to its header bar (13 Nov 2026, Martin: minimise it, so what is behind it can be reached).
   const [small, setSmall] = useState(false);
@@ -475,7 +486,9 @@ function CoachWindowFor() {
   const toggleDeals = (on: boolean) => toggle("deals", on);
   const open: CoachPane[] = PANE_ORDER.filter((p) => isOn[p]);
   const onPhone = (p: CoachPane) => (front ?? open[open.length - 1]) === p;
-  const layout = coachLayout(sizes, open, view);
+  // Where it stands and what that leaves it (1 Dec 2026, Martin: "the menu is off screen on the left").
+  const place = coachPlace(view, { besideCall: Boolean(watching) && !dockCall, dockedCall: dockCall });
+  const layout = coachLayout(sizes, open, view, place.taken);
   const resize = (next: CoachSizes) => {
     setSizes(next);
     try {
@@ -669,6 +682,7 @@ function CoachWindowFor() {
           small
             ? undefined
             : ({
+                maxWidth: `calc(100vw - ${place.right + 16}px)`,
                 height: layout.height,
                 // On a wide screen the window's middle is the floating bar's (14 Nov 2026, Martin), never off the top.
                 "--coach-top": `max(1rem, calc(50dvh - ${layout.height / 2}px))`,
@@ -690,7 +704,7 @@ function CoachWindowFor() {
             small
               ? undefined
               : ({
-                  width: `min(${layout.chat + layout.calls + layout.deals + layout.settings}px, calc(100vw - 2rem))`,
+                  width: `min(${layout.chat + layout.calls + layout.deals + layout.settings}px, calc(100vw - ${place.right + 16}px))`,
                   "--coach-calls": `${layout.calls}px`,
                   "--coach-deals": `${layout.deals}px`,
                   "--coach-settings": `${layout.settings}px`,
