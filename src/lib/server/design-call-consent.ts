@@ -29,6 +29,7 @@ import { jobById, record } from "./design-crm-repo";
 import { loadBrand } from "./design-proposal-repo";
 import { emailProvider, sendEmail } from "./email";
 import { callMeFor, queueCall } from "./voice-calls";
+import { firstNameToSay } from "@/lib/domain/real-name";
 
 interface ConsentRow {
   id: string;
@@ -86,7 +87,7 @@ async function readyToAsk(member: { businessId: string }, jobId: string, viewer:
   if (!emailProvider()) return { ok: false as const, why: "no-email-service" as AskRefusal };
   const assistant = (await callerOf(member.businessId)).name;
   const business = await businessName(member.businessId);
-  const firstName = customer.firstName || customer.name.split(" ")[0] || "";
+  const firstName = firstNameToSay(customer);
   return { ok: true as const, customer, site, assistant, business, firstName };
 }
 

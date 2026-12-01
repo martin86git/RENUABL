@@ -10,6 +10,7 @@
  * Pure: who gets the opening, the words, and the text with the link. Nothing here sends anything.
  */
 import type { FeedDeal } from "./deal-feed";
+import { firstNameToSay } from "../real-name";
 
 /** The kinds of thing on a deal that mean someone from the business has been in touch already. */
 const TOUCHES = new Set(["email", "call", "reply", "proposal"]);
@@ -61,6 +62,6 @@ export const OPENING_WORDS = {
  * The member's sign-off is added on the server (texts.ts), so it isn't here.
  */
 export function helloText(input: { firstName: string; business: string; url: string }): string {
-  const name = input.firstName.trim();
+  const name = firstNameToSay(input.firstName);
   return `Hi${name ? ` ${name}` : ""}, thanks for getting in touch with ${input.business}. Here's your home from above: ${input.url} Tap to tell us if we've found the right home, and ask us anything there.`;
 }

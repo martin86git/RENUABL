@@ -76,6 +76,7 @@ import {
 import { dbConfigured, newId, query, transaction } from "./db";
 import { agentSettings } from "./design-routine-settings";
 import { jobById, record } from "./design-crm-repo";
+import { cleanGivenName, firstNameToSay, isPlaceholderName } from "@/lib/domain/real-name";
 import { loadBrand, publicProposal, tokenForJob } from "./design-proposal-repo";
 import { emailProvider, sendEmail } from "./email";
 import { alertNewLead, textStaff } from "./lead-alert";
@@ -244,7 +245,8 @@ export async function queueCall(o: {
           customer.id,
           o.mode,
           o.asked,
-          speakableName(customer.firstName || customer.name.split(" ")[0]) || null,
+          // Never a label kept in place of a name ("New lead (+61…)", real-name.ts): no name is no name.
+          speakableName(firstNameToSay(customer)) || null,
           mobile,
           customer.email || null,
           JSON.stringify({
@@ -394,7 +396,10 @@ async function placeCall(s: VoiceSettings, row: VoiceRow, window: { from: Date; 
   const scheduled = window.from.getTime() > Date.now() + 60_000;
   const body = {
     phoneNumberId: from,
-    customer: { number: row.mobile, ...(row.first_name ? { name: row.first_name } : {}) },
+    customer: {
+      number: row.mobile,
+      ...(firstNameToSay({ firstName: row.first_name }) ? { name: firstNameToSay({ firstName: row.first_name }) } : {}),
+    },
     name: `RENUABL deal ${row.id}`,
     assistant: assistantConfig({
       brief,
@@ -535,6 +540,40 @@ async function teamOf(businessId: string): Promise<string[]> {
  * One of the assistant's tools during a call. Answers in words for it to act on (Vapi wants a string). `later` takes
  * the emails off the call's critical path (the route runs it after answering).
  */
+/**
+ * The name someone gave on a call, kept on their record (1 Dec 2026, Martin: the agent greeted callers as "New lead"
+ * "rather than asking for their name"). Only a plain name, and only in place of a label such as "New lead (+61…)":
+ * a real name on the record is never written over by what a call heard.
+ */
+async function keepGivenName(row: VoiceRow, args: unknown): Promise<string> {
+  const given = cleanGivenName(args);
+  if (!given) return "That didn't read as a name. Carry on without using one; don't ask again.";
+  const whole = [given.firstName, given.lastName].filter(Boolean).join(" ");
+  const now = await query<{ first: string | null; name: string | null }>(
+    `select first_name as first, name from design_customers where business_id = $1 and id = $2`,
+    [row.business_id, row.customer_id],
+  );
+  if (!now[0]) return `Thanks. Call them ${given.firstName} from here on.`;
+  const onRecord = firstNameToSay({ firstName: now[0].first, name: now[0].name });
+  if (onRecord || !isPlaceholderName(now[0].first || now[0].name))
+    return `Their record already has a name${onRecord ? ` (${onRecord})` : ""}, so it is left as it is. Call them ${given.firstName} on this call if that's what they said.`;
+  await query(
+    `update design_customers set first_name = $3, last_name = $4, name = $5, updated_at = now() where business_id = $1 and id = $2`,
+    [row.business_id, row.customer_id, given.firstName, given.lastName, whole],
+  );
+  await query(`update voice_calls set first_name = $2, updated_at = now() where id = $1`, [row.id, given.firstName]);
+  await transaction((q) =>
+    record(q, row.business_id, {
+      customerId: row.customer_id,
+      jobId: row.job_id,
+      kind: "note",
+      text: `Gave their name on the call: ${whole}. Their record is updated.`,
+      by: row.lead.assistant || "Sol",
+    }),
+  ).catch((e) => console.error("a caller's name not written on the deal", e instanceof Error ? e.message : e));
+  return `Kept: they are ${whole} on their record now. Use ${given.firstName} from here on.`;
+}
+
 export async function handleToolCall(
   row: VoiceRow,
   name: string,
@@ -578,7 +617,11 @@ export async function handleToolCall(
           const ics = buildIcs([consultEvent({ id, date: slot.date, time: slot.time })]);
           await sendEmail({
             to: row.email,
-            ...consultBookedEmail({ firstName: row.first_name || "there", call: slot.label, link: `${site}/` }),
+            ...consultBookedEmail({
+              firstName: firstNameToSay({ firstName: row.first_name }) || "there",
+              call: slot.label,
+              link: `${site}/`,
+            }),
             attachments: [{ filename: "renuabl-call.ics", content: ics, contentType: "text/calendar" }],
           });
         } catch (e) {
@@ -616,6 +659,8 @@ export async function handleToolCall(
     });
     return `Done: ${day.label} is ${PENCILLED_WORDS}. Tell them exactly that, and that it isn't final until the team confirms.`;
   }
+
+  if (name === VOICE_TOOLS.name) return keepGivenName(row, args);
 
   if (name === VOICE_TOOLS.callback) {
     const about = toolWords(args, "about");
@@ -882,7 +927,7 @@ async function inboundRow(s: VoiceSettings, businessId: string, mobile: string, 
       businessId,
       jobId,
       customerId,
-      speakableName(found.customer.firstName || found.customer.name.split(" ")[0]) || null,
+      speakableName(firstNameToSay(found.customer)) || null,
       mobile,
       found.customer.email || null,
       JSON.stringify({
@@ -1316,7 +1361,7 @@ async function bookDemoOnCall(
     }).catch(() => undefined);
     if (!row.email) return;
     const lead = { id: id ?? `call-${row.id}`, name: row.first_name, email: row.email, business: null, mobile: row.mobile };
-    const mail = demoBookedEmail({ firstName: row.first_name, when: slot.label, assistant });
+    const mail = demoBookedEmail({ firstName: firstNameToSay({ firstName: row.first_name }) || null, when: slot.label, assistant });
     await sendEmail({
       to: row.email,
       subject: mail.subject,

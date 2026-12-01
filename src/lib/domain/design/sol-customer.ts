@@ -15,6 +15,7 @@ import { voiceBlock } from "./sol-induction";
 import { INDICATIVE_STEPS, PRODUCTION_NOTE, SAVING_NOTE, STC_NOTE, type ProposalView } from "./proposal";
 import { MAX_LINE, SOL_BY, type ChatLine } from "./chat";
 import { solCustomerRegulations } from "./standards";
+import { isPlaceholderName } from "../real-name";
 
 /** How the customer is shown who Sol is, over each of his answers. */
 export const solLabel = (business: string) => `Sol · ${business.trim() || "the team"}'s AI assistant`;
@@ -75,7 +76,8 @@ export function customerFacts(view: ProposalView): string {
   if (contact.length) out.push(`How to reach the team: ${contact.join(", ")}.`);
   if (b.about) out.push(`About the business, in its own words: ${b.about}`);
   if (b.points.length) out.push(`What the business says about itself: ${b.points.join("; ")}.`);
-  out.push(`Customer: ${view.customer.name}, at ${view.customer.address}.`);
+  // A record with no real name ("New lead (+61…)", real-name.ts) is never handed over as a name to use.
+  out.push(`Customer: ${isPlaceholderName(view.customer.name) ? "name not given" : view.customer.name}, at ${view.customer.address}.`);
   out.push(`Proposal: ${view.title}, published ${day(view.publishedAt)}, the price stands until ${day(view.validUntil)}.`);
   if (view.indicative)
     out.push(

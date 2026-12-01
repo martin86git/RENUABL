@@ -103,6 +103,7 @@ import { TodayCalls, type CallsSummary } from "./today-calls";
 import { TodayNews } from "./today-news";
 import { SolDraftPanel } from "./sol-draft-panel";
 import { solSuggestions, type SolSuggestion } from "@/lib/domain/design/sol-suggestions";
+import { firstNameToSay } from "@/lib/domain/real-name";
 
 const FEED_PICK_KEY = "renuabl.design.feed-pipeline";
 const POLL_MS = 60_000;
@@ -1694,7 +1695,13 @@ function BookInstall(props: { deal: FeedDeal; days: string[]; signOff?: { sender
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const email = day
-    ? (edits ?? installDayEmail({ firstName: first, day, sender: props.signOff?.sender ?? "", business: props.signOff?.business ?? "" }))
+    ? (edits ??
+      installDayEmail({
+        firstName: firstNameToSay(d.customer),
+        day,
+        sender: props.signOff?.sender ?? "",
+        business: props.signOff?.business ?? "",
+      }))
     : null;
   const pick = (next: string) => {
     setDay(next);
