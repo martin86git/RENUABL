@@ -15,6 +15,11 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-01",
+    area: "Calls",
+    words: "A voice agent's live call shows who it's talking to: their name, number and deal. An unknown caller shows by their number.",
+  },
+  {
+    day: "2026-12-01",
     area: "Voice agents",
     words: "A voice agent’s settings are now folder tabs across the top, and the boxes you type in stand out from the card, light or dark.",
   },

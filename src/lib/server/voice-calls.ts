@@ -24,9 +24,13 @@ import { buildIcs, consultEvent, staffCallEvent } from "@/lib/domain/calendar";
 import { outOfCallCredit } from "@/lib/domain/call-credit";
 import { placeVapiCall } from "./vapi-call";
 import { normaliseMobile } from "@/lib/domain/contact";
+import { suburbOfAddress } from "@/lib/domain/design/deal-feed";
+import { localMobile } from "@/lib/domain/design/texts";
 import {
   MAX_LINES,
   NEVER_PLACED_MS,
+  isRealName,
+  liveCaller,
   livePhase,
   teamCommand,
   END_CALL_COMMAND,
@@ -1079,9 +1083,27 @@ export async function liveCallFor(businessId: string, jobId: string): Promise<Li
   const now = new Date(r.now).getTime();
   const started = r.live_started_at ? new Date(r.live_started_at).getTime() : null;
   const ended = r.live_ended_at ? new Date(r.live_ended_at).getTime() : null;
+  // Who is on the other end, in full: the route has checked this member may see the deal.
+  const people = await query<{ name: string; title: string; address: string }>(
+    `select cu.name, j.title, coalesce(nullif(j.address, ''), cu.address) as address
+       from design_jobs j join design_customers cu on cu.business_id = j.business_id and cu.id = j.customer_id
+      where j.business_id = $1 and j.id = $2`,
+    [businessId, jobId],
+  );
+  const who = liveCaller({
+    name: people[0]?.name,
+    // An unknown caller's record is "New lead (<number>)", whose first word is no name.
+    firstName: isRealName(people[0]?.name) || !people[0] ? r.first_name : null,
+    number: r.mobile ? localMobile(r.mobile) : "",
+    deal: people[0]?.title,
+    suburb: suburbOfAddress(people[0]?.address ?? ""),
+    inbound: r.lead?.inbound,
+  });
   return {
     phase: livePhase({ status: r.status, liveStatus: r.live_status }),
-    customer: r.first_name ?? "",
+    // Someone not in the contacts is called by their number wherever the window names them.
+    customer: who.known ? (r.first_name ?? "") : who.number,
+    who,
     outcome: r.outcome,
     booked: r.outcome === "booked" || r.outcome === "pencilled" ? r.call_label : null,
     role: keyOfCall(r),
