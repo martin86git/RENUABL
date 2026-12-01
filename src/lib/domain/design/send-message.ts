@@ -15,6 +15,7 @@
  * person's name: the customer sees every line as from "<Business> team".
  */
 import type { PublicLine } from "./chat";
+import { firstNameToSay } from "../real-name";
 
 export type SendTemplateId = "indicative" | "hello" | "short" | "after-visit" | "updated";
 
@@ -95,7 +96,7 @@ export const SEND_TEMPLATES: readonly SendTemplate[] = [
 /** A draft with its blanks filled in. A blank with nothing to fill it reads naturally ("Hi there", "us"). */
 export function fillTemplate(id: SendTemplateId, fill: SendFill): string {
   const template = SEND_TEMPLATES.find((t) => t.id === id) ?? SEND_TEMPLATES[0];
-  const first = fill.first.trim() || "there";
+  const first = firstNameToSay(fill.first) || "there";
   const business = fill.business.trim() || "us";
   return template.text
     .replaceAll("{first}", first)

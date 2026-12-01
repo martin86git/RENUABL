@@ -253,3 +253,31 @@ export interface LiveCallView {
   /** They rang the business's number and the assistant answered. */
   inbound?: boolean;
 }
+
+/** The screen width from which a call sits joined to its agent's chat (the chat window's own rule). */
+export const CHAT_BESIDE_FROM = 1024;
+
+/**
+ * Whether the agent's chat opens beside a call as it starts being watched (1 Dec 2026, Martin: "when a live call
+ * occurs i would prefer that there were a chat box to its left by default"): once for each call watched, on a screen
+ * wide enough for the two side by side, never for a practice call (it has its own window), and not for a call that
+ * was already over when it was opened (looking back at an old call shouldn't throw a chat up).
+ */
+export function chatOpensBeside(o: { practice: boolean; width: number; done: boolean; phase: LivePhase | null }): boolean {
+  if (o.practice || o.done || o.width < CHAT_BESIDE_FROM) return false;
+  return o.phase !== "ended";
+}
+
+/**
+ * Whether the chat beside a call turns to that call once it ends, so what is typed next is about it (the same as
+ * pressing Talk it over): only while the chat is open on that agent and isn't already about a call, once a call.
+ */
+export function chatTurnsToCall(o: {
+  ended: boolean;
+  transcriptId: string | null;
+  done: boolean;
+  chat: { role: string; aboutCall: boolean } | null;
+  role: string;
+}): boolean {
+  return o.ended && Boolean(o.transcriptId) && !o.done && o.chat !== null && o.chat.role === o.role && !o.chat.aboutCall;
+}

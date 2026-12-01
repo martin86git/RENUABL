@@ -16,6 +16,7 @@ import type { DetailKey } from "./crm";
 import { FOLLOW_UP_WORDS } from "./proposal-lists";
 import { nextWorkingDay } from "./today-pad";
 import { voiceBlock } from "./sol-induction";
+import { firstNameToSay } from "../real-name";
 
 /** A routine is an email from a routine the business built itself (custom-routines.ts). */
 export type PreparedKind = "follow-up" | "recap" | "hello" | "routine";
@@ -56,7 +57,8 @@ export const MAX_NEW_AT_ONCE = 3;
 /** Drafts still preparing after this long are written again in the plain words, so nothing waits for ever. */
 export const PREPARING_MINUTES = 3;
 
-export const firstNameOf = (name: string) => name.trim().split(/\s+/)[0] ?? "";
+/** The first name to greet them by, or "" when the record has no real one (real-name.ts: never "New lead"). */
+export const firstNameOf = (name: string) => firstNameToSay(name);
 
 // ---------------------------------------------------------------------------
 // A follow-up
@@ -115,7 +117,7 @@ export function composeFollowUp(body: string, business: string, url: string | nu
 
 /** The follow-up in plain words, when Claude isn't there: one for each step, opened or not. No figure or promise. */
 export function plainFollowUp(f: FollowUpFacts): { subject: string; body: string } {
-  const hi = f.customer ? `Hi ${firstNameOf(f.customer)},` : "Hi,";
+  const hi = firstNameOf(f.customer) ? `Hi ${firstNameOf(f.customer)},` : "Hi,";
   const what = f.indicative ? "the indicative proposal" : "your proposal";
   const lines =
     f.step === 1

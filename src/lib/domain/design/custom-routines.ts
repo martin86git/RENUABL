@@ -12,6 +12,7 @@
  */
 import { stageLabel, type JobStage, type StageNames } from "./crm";
 import type { Routine, RoutineNode, RoutineStep, StepLive } from "./routines";
+import { firstNameToSay } from "../real-name";
 
 export const TRIGGER_STAGES = ["designed", "proposal", "won", "scheduled", "installed"] as const satisfies readonly JobStage[];
 export type TriggerStage = (typeof TRIGGER_STAGES)[number];
@@ -319,7 +320,7 @@ export function routineWritePrompt(o: {
       ? "Under 110 words. One easy next step. No sign-off: one is added. Give a subject of under 60 characters."
       : "Under 300 characters, one or two sentences. No sign-off: one is added. Subject: leave it as a single dash.",
     o.voice?.length ? `How the business writes to customers:\n- ${o.voice.join("\n- ")}` : "",
-    `<deal>Customer's first name: ${o.customer.split(/\s+/)[0]}\nWhat they're looking at: ${o.title}\nWhere the deal is: ${stageLabel(o.stage, o.names)}</deal>`,
+    `<deal>Customer's first name: ${firstNameToSay(o.customer) || 'not on record (open with a plain "Hi,", never a label such as "New lead")'}\nWhat they're looking at: ${o.title}\nWhere the deal is: ${stageLabel(o.stage, o.names)}</deal>`,
     `<about>${o.about}</about>`,
   ]
     .filter(Boolean)

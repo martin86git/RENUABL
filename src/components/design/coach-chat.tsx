@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import {
-  ArrowLeft,
   ArrowUp,
   AudioLines,
   Camera,
@@ -38,6 +37,7 @@ import { LAUNCH_MARKET, todayInMarket } from "@/lib/domain/market";
 import {
   COACH_WINDOW_KEY,
   NO_SIZES,
+  PANE_ORDER,
   cleanCoachSizes,
   coachLayout,
   dragCoach,
@@ -311,8 +311,9 @@ function CoachWindowFor() {
   const [deals, setDeals] = useState(readDealsOpen);
   // The panel opened last: the one a phone shows in the window's place.
   const [front, setFront] = useState<CoachPane | null>(null);
-  /** The agent's call log in the chat's place (25 Nov 2026, Martin: "we need a call logs menu in the voice chat"). */
-  const [callLog, setCallLog] = useState(false);
+  /** The agent's call log (25 Nov 2026, Martin: "we need a call logs menu in the voice chat"), a panel of its own
+   * beside the chat since 1 Dec 2026 (Martin: "I dont want any menu to take away from Gary's chat"). */
+  const [calls, setCalls] = useState(false);
   const [picked, setPicked] = useState<AssistantDeal | null>(null);
   // The window's and its panes' sizes, dragged (14 Nov 2026, Martin), kept on the device.
   const [sizes, setSizes] = useState<CoachSizes>(readSizes);
@@ -390,9 +391,10 @@ function CoachWindowFor() {
       staying.current = false;
       return;
     }
-    setLanding(!state?.call);
-    setStartNew(!state?.call);
-    if (state && !state.call && window.innerWidth >= 1024) {
+    // Opened beside a call (1 Dec 2026, Martin): straight into the chat, the call at its side, no deals pane over it.
+    setLanding(!state?.call && !state?.beside);
+    setStartNew(!state?.call && !state?.beside);
+    if (state && !state.call && !state.beside && window.innerWidth >= 1024) {
       setDeals(true);
       setFront("deals");
     }
@@ -454,19 +456,24 @@ function CoachWindowFor() {
       // Private window: it opens as it would the first time.
     }
   };
-  // Slim panels to the chat's right, one or both (26 Nov 2026, Martin). On a phone the one opened last takes the
-  // window's place.
-  const toggleSettings = (open: boolean) => {
-    setSettings(open);
-    keep(SETTINGS_KEY, open);
-    setFront(open ? "settings" : deals ? "deals" : null);
+  // Panels to the chat's right, any of them together (26 Nov 2026, Martin). On a phone the one opened last takes the
+  // window's place. The header's icons only open one; each panel closes by its own X (1 Dec 2026, Martin).
+  const isOn: Record<CoachPane, boolean> = { calls, deals, settings };
+  const toggle = (p: CoachPane, on: boolean) => {
+    if (p === "calls") setCalls(on);
+    if (p === "deals") {
+      setDeals(on);
+      keep(DEALS_KEY, on);
+    }
+    if (p === "settings") {
+      setSettings(on);
+      keep(SETTINGS_KEY, on);
+    }
+    setFront(on ? p : ([...PANE_ORDER].reverse().find((o) => o !== p && isOn[o]) ?? null));
   };
-  const toggleDeals = (open: boolean) => {
-    setDeals(open);
-    keep(DEALS_KEY, open);
-    setFront(open ? "deals" : settings ? "settings" : null);
-  };
-  const open: CoachPane[] = [...(deals ? (["deals"] as const) : []), ...(settings ? (["settings"] as const) : [])];
+  const toggleSettings = (on: boolean) => toggle("settings", on);
+  const toggleDeals = (on: boolean) => toggle("deals", on);
+  const open: CoachPane[] = PANE_ORDER.filter((p) => isOn[p]);
   const onPhone = (p: CoachPane) => (front ?? open[open.length - 1]) === p;
   const layout = coachLayout(sizes, open, view);
   const resize = (next: CoachSizes) => {
@@ -683,7 +690,8 @@ function CoachWindowFor() {
             small
               ? undefined
               : ({
-                  width: `min(${layout.chat + layout.deals + layout.settings}px, calc(100vw - 2rem))`,
+                  width: `min(${layout.chat + layout.calls + layout.deals + layout.settings}px, calc(100vw - 2rem))`,
+                  "--coach-calls": `${layout.calls}px`,
                   "--coach-deals": `${layout.deals}px`,
                   "--coach-settings": `${layout.settings}px`,
                 } as React.CSSProperties)
@@ -729,23 +737,23 @@ function CoachWindowFor() {
                   {mayCoach && <RingMe caller={caller} />}
                   <button
                     type="button"
-                    onClick={() => setCallLog((v) => !v)}
-                    aria-pressed={callLog}
-                    aria-label={callLog ? `Close ${name}'s calls` : `${name}'s calls`}
-                    title={callLog ? "Back to the chat" : `${name}'s calls`}
+                    onClick={() => toggle("calls", true)}
+                    aria-pressed={calls}
+                    aria-label={`${name}'s calls`}
+                    title={`${name}'s calls`}
                     className={clsx(
                       "grid size-8 shrink-0 place-items-center rounded-full",
-                      callLog ? "bg-white text-ink" : "hover:bg-white/10",
+                      calls ? "bg-white text-ink" : "hover:bg-white/10",
                     )}
                   >
                     <History className="size-4" aria-hidden />
                   </button>
                   <button
                     type="button"
-                    onClick={() => toggleDeals(!deals)}
+                    onClick={() => toggleDeals(true)}
                     aria-pressed={deals}
-                    aria-label={deals ? `Close ${name}'s deals` : `${name}'s deals`}
-                    title={deals ? "Close deals" : `${name}'s deals`}
+                    aria-label={`${name}'s deals`}
+                    title={`${name}'s deals`}
                     className={clsx(
                       "grid size-8 shrink-0 place-items-center rounded-full",
                       deals ? "bg-white text-ink" : "hover:bg-white/10",
@@ -755,10 +763,10 @@ function CoachWindowFor() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => toggleSettings(!settings)}
+                    onClick={() => toggleSettings(true)}
                     aria-pressed={settings}
-                    aria-label={settings ? `Close ${name}'s settings` : `${name}'s settings: voice and script`}
-                    title={settings ? "Close settings" : "Voice and script"}
+                    aria-label={`${name}'s settings: voice and script`}
+                    title="Voice and script"
                     className={clsx(
                       "grid size-8 shrink-0 place-items-center rounded-full",
                       settings ? "bg-white text-ink" : "hover:bg-white/10",
@@ -795,131 +803,138 @@ function CoachWindowFor() {
 
           <div className={clsx("flex min-h-0 flex-1", small && "hidden")}>
             <div className={clsx("flex min-w-0 flex-1 flex-col bg-surface", open.length > 0 && "hidden sm:flex")}>
-              {callLog ? (
-                <div className="min-h-0 flex-1 overflow-y-auto bg-canvas">
-                  <div className="flex items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2.5">
-                    <p className="text-[13px] font-semibold text-ink">{name}&apos;s calls</p>
-                    <button type="button" onClick={() => setCallLog(false)} className="tap-area text-[13px] text-ink-2 hover:text-ink">
-                      Back to the chat
-                    </button>
+              <>
+                <ContactReach open={reaching} onOpen={setReaching} />
+                {!reaching && !settings && <TrainingStrip t={training} name={name} onReview={() => toggleSettings(true)} />}
+                {landing && !reaching && (
+                  <div className="min-h-40 flex-1 overflow-y-auto px-4 py-3">
+                    <CoachWelcome
+                      caller={caller}
+                      box={composer}
+                      current={currentChatLine(turns)}
+                      past={past}
+                      onOpenChat={(id) => void chats(openCoachChat(id), true)}
+                      onForgetChat={mayCoach ? (id) => void chats(forgetCoachChat(id), false) : undefined}
+                      onPick={(d) => {
+                        setPicked(d);
+                        toggleDeals(true);
+                      }}
+                      onDeals={() => toggleDeals(true)}
+                      onTalk={() => {
+                        setLanding(false);
+                        setStartNew(false);
+                      }}
+                    />
                   </div>
-                  <CallLogPage role={caller.role ?? "sales"} name={name} />
-                </div>
-              ) : (
-                <>
-                  <ContactReach open={reaching} onOpen={setReaching} />
-                  {!reaching && !settings && <TrainingStrip t={training} name={name} onReview={() => toggleSettings(true)} />}
-                  {landing && !reaching && (
-                    <div className="min-h-40 flex-1 overflow-y-auto px-4 py-3">
-                      <CoachWelcome
-                        caller={caller}
-                        box={composer}
-                        current={currentChatLine(turns)}
-                        past={past}
-                        onOpenChat={(id) => void chats(openCoachChat(id), true)}
-                        onForgetChat={mayCoach ? (id) => void chats(forgetCoachChat(id), false) : undefined}
-                        onPick={(d) => {
-                          setPicked(d);
-                          toggleDeals(true);
-                        }}
-                        onDeals={() => toggleDeals(true)}
-                        onTalk={() => {
-                          setLanding(false);
-                          setStartNew(false);
-                        }}
-                      />
-                    </div>
-                  )}
-                  {!landing && !reaching && !state.call && (
-                    <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-1.5 text-xs">
+                )}
+                {!landing && !reaching && !state.call && (
+                  <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-1.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLanding(true);
+                        setStartNew(true);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-1 font-medium text-ink-2 hover:bg-canvas hover:text-ink"
+                    >
+                      <ChevronLeft className="size-3.5" aria-hidden />
+                      {name}&apos;s day and chats
+                    </button>
+                    {mayCoach && turns.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => {
-                          setLanding(true);
-                          setStartNew(true);
-                        }}
+                        onClick={() => void chats(newCoachChat(), true)}
                         className="inline-flex items-center gap-1 rounded-full px-2 py-1 font-medium text-ink-2 hover:bg-canvas hover:text-ink"
                       >
-                        <ChevronLeft className="size-3.5" aria-hidden />
-                        {name}&apos;s day and chats
+                        <Plus className="size-3.5" aria-hidden />
+                        New chat
                       </button>
-                      {mayCoach && turns.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => void chats(newCoachChat(), true)}
-                          className="inline-flex items-center gap-1 rounded-full px-2 py-1 font-medium text-ink-2 hover:bg-canvas hover:text-ink"
-                        >
-                          <Plus className="size-3.5" aria-hidden />
-                          New chat
-                        </button>
-                      )}
-                    </div>
-                  )}
-                  <div
-                    ref={list}
-                    className={clsx("min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3", (reaching || landing) && "hidden")}
-                  >
-                    {loaded && turns.length === 0 && (
-                      <div className="flex items-start gap-2">
-                        <CallerAvatar caller={caller} size={28} />
-                        <p className="rounded-2xl bg-surface-2 px-3 py-2 text-sm leading-snug text-ink">{COACH_COPY.hello(name)}</p>
-                      </div>
-                    )}
-                    {turns.map((t, i) =>
-                      t.role === "you" ? (
-                        <div key={i} className="flex flex-col items-end">
-                          {t.about && (
-                            <span className="mb-0.5 inline-flex items-center gap-1 text-[11px] text-muted">
-                              {/deal$/.test(t.about) ? (
-                                <SquareKanban className="size-3" aria-hidden />
-                              ) : (
-                                <PhoneCall className="size-3" aria-hidden />
-                              )}
-                              {t.about}
-                            </span>
-                          )}
-                          <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-primary px-3 py-2 text-sm leading-snug text-white">
-                            {t.text}
-                          </p>
-                        </div>
-                      ) : (
-                        <div key={i} className="flex items-start gap-2">
-                          <CallerAvatar caller={caller} size={28} />
-                          <div className="min-w-0 max-w-[88%] flex-1">
-                            <Beanstalk
-                              packets={packetsOf(t.text)}
-                              shown={reveal?.turn === i ? reveal.shown : Infinity}
-                              label={`${name} says`}
-                            />
-                            {(reveal?.turn !== i || reveal.shown >= packetsOf(t.text).length) && <Changes changes={t.changes} />}
-                            {/* A call asked for in the chat, ready to send (22 Nov 2026): only under the latest answer. */}
-                            {t.ring && i === turns.length - 1 && (reveal?.turn !== i || reveal.shown >= packetsOf(t.text).length) && (
-                              <RingCard
-                                key={t.at}
-                                ring={t.ring}
-                                book={book}
-                                picked={tapped}
-                                agent={(caller.role ?? "sales") as CallerKey}
-                                agentName={name}
-                              />
-                            )}
-                          </div>
-                        </div>
-                      ),
-                    )}
-                    {sending && (
-                      <div className="flex items-center gap-2 text-xs text-muted">
-                        <CallerAvatar caller={caller} size={28} />
-                        <span className="animate-pulse">{name} is thinking about it…</span>
-                      </div>
                     )}
                   </div>
+                )}
+                <div ref={list} className={clsx("min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3", (reaching || landing) && "hidden")}>
+                  {loaded && turns.length === 0 && (
+                    <div className="flex items-start gap-2">
+                      <CallerAvatar caller={caller} size={28} />
+                      <p className="rounded-2xl bg-surface-2 px-3 py-2 text-sm leading-snug text-ink">{COACH_COPY.hello(name)}</p>
+                    </div>
+                  )}
+                  {turns.map((t, i) =>
+                    t.role === "you" ? (
+                      <div key={i} className="flex flex-col items-end">
+                        {t.about && (
+                          <span className="mb-0.5 inline-flex items-center gap-1 text-[11px] text-muted">
+                            {/deal$/.test(t.about) ? (
+                              <SquareKanban className="size-3" aria-hidden />
+                            ) : (
+                              <PhoneCall className="size-3" aria-hidden />
+                            )}
+                            {t.about}
+                          </span>
+                        )}
+                        <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-primary px-3 py-2 text-sm leading-snug text-white">
+                          {t.text}
+                        </p>
+                      </div>
+                    ) : (
+                      <div key={i} className="flex items-start gap-2">
+                        <CallerAvatar caller={caller} size={28} />
+                        <div className="min-w-0 max-w-[88%] flex-1">
+                          <Beanstalk
+                            packets={packetsOf(t.text)}
+                            shown={reveal?.turn === i ? reveal.shown : Infinity}
+                            label={`${name} says`}
+                          />
+                          {(reveal?.turn !== i || reveal.shown >= packetsOf(t.text).length) && <Changes changes={t.changes} />}
+                          {/* A call asked for in the chat, ready to send (22 Nov 2026): only under the latest answer. */}
+                          {t.ring && i === turns.length - 1 && (reveal?.turn !== i || reveal.shown >= packetsOf(t.text).length) && (
+                            <RingCard
+                              key={t.at}
+                              ring={t.ring}
+                              book={book}
+                              picked={tapped}
+                              agent={(caller.role ?? "sales") as CallerKey}
+                              agentName={name}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    ),
+                  )}
+                  {sending && (
+                    <div className="flex items-center gap-2 text-xs text-muted">
+                      <CallerAvatar caller={caller} size={28} />
+                      <span className="animate-pulse">{name} is thinking about it…</span>
+                    </div>
+                  )}
+                </div>
 
-                  {/* The box sits in the landing's middle while it shows (26 Nov 2026, Martin), else at the foot. */}
-                  {!reaching && !landing && <div className="border-t border-line p-3">{composer}</div>}
-                </>
-              )}
+                {/* The box sits in the landing's middle while it shows (26 Nov 2026, Martin), else at the foot. */}
+                {!reaching && !landing && <div className="border-t border-line p-3">{composer}</div>}
+              </>
             </div>
+            {calls && (
+              <>
+                <DragEdge
+                  label="Drag to resize the chat and the calls"
+                  orientation="vertical"
+                  className="hidden w-1.5 shrink-0 cursor-col-resize bg-line hover:bg-sun-line/60 active:bg-sun-line sm:block"
+                  {...edge("calls")}
+                />
+                <div className={clsx("min-w-0 sm:flex", onPhone("calls") ? "flex w-full sm:w-auto" : "hidden")}>
+                  <aside aria-label={`${name}'s calls`} className="flex w-full shrink-0 flex-col bg-canvas sm:w-[var(--coach-calls)]">
+                    <PaneHead
+                      icon={<History className="size-4 text-sun-line" aria-hidden />}
+                      title={`${name}'s calls`}
+                      onClose={() => toggle("calls", false)}
+                    />
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                      <CallLogPage role={caller.role ?? "sales"} name={name} />
+                    </div>
+                  </aside>
+                </div>
+              </>
+            )}
             {deals && (
               <>
                 <DragEdge
@@ -972,6 +987,28 @@ function CoachWindowFor() {
       </div>
     </div>,
     document.body,
+  );
+}
+
+/**
+ * A panel beside the chat closes by a small X of its own (1 Dec 2026, Martin: "i need each window (minus the chat) to
+ * have a small x on it, so i dont need to untoggle the menu option"); the icons in the header only open one.
+ */
+function PaneHead({ icon, title, onClose }: { icon: React.ReactNode; title: string; onClose: () => void }) {
+  return (
+    <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface py-2 pl-4 pr-2.5">
+      {icon}
+      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{title}</p>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label={`Close ${title}`}
+        title="Close"
+        className="tap-area grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-canvas hover:text-ink"
+      >
+        <X className="size-3.5" aria-hidden />
+      </button>
+    </div>
   );
 }
 
@@ -1037,13 +1074,7 @@ function CoachSettings(props: {
       aria-label={`${name}'s settings`}
       className="flex w-full shrink-0 flex-col overflow-y-auto bg-canvas sm:w-[var(--coach-settings)]"
     >
-      <button
-        type="button"
-        onClick={props.onBack}
-        className="flex items-center gap-1.5 border-b border-line bg-surface px-4 py-2.5 text-xs font-medium text-ink-2 hover:text-ink sm:hidden"
-      >
-        <ArrowLeft className="size-3.5" aria-hidden /> Back to the chat
-      </button>
+      <PaneHead icon={<Settings className="size-4 text-sun-line" aria-hidden />} title={`${name}'s settings`} onClose={props.onBack} />
       <div className="space-y-3 p-3">
         <TrainingReview t={props.training} caller={caller} onNotes={props.onTrainingNotes} />
 

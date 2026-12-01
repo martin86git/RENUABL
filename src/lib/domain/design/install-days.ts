@@ -6,6 +6,7 @@
  */
 import { addDaysISO } from "../scheduling";
 import { isWorkingDay, nextWorkingDay } from "./today-pad";
+import { firstNameToSay } from "../real-name";
 
 /** How many days Sol offers. */
 export const INSTALL_CHOICES = 4;
@@ -73,7 +74,7 @@ export function installDayEmail(input: { firstName: string; day: string; sender:
   body: string;
 } {
   const when = dayInFull(input.day);
-  const name = input.firstName.trim() || "there";
+  const name = firstNameToSay(input.firstName) || "there";
   const signOff = [input.sender.trim(), input.business.trim()].filter(Boolean).join("\n");
   return {
     subject: `Your installation day: ${when}`,

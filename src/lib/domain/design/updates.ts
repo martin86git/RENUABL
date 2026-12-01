@@ -19,6 +19,26 @@ export const UPDATES: readonly Update[] = [
     words: "A voice agent’s settings are now folder tabs across the top, and the boxes you type in stand out from the card, light or dark.",
   },
   {
+    day: "2026-12-01",
+    area: "Calls",
+    words: "A voice agent’s chat now opens beside its live call, and turns to that call when it ends.",
+  },
+  {
+    day: "2026-12-01",
+    area: "Voice agents",
+    words: "A voice agent’s chat always stays on show: its calls open beside it, and each panel closes with its own X.",
+  },
+  {
+    day: "2026-12-01",
+    area: "Calls",
+    words: "Voice agents never call anyone “New lead”: with no name on record they ask who they’re speaking with and keep it.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Admin",
+    words: "For staff, the analytics round in the menu is larger, ringed in orange, and opens inside RENUABL admin.",
+  },
+  {
     day: "2026-11-30",
     area: "Design tool",
     words: "Sol’s chat box now sits in the dock under him. The Ready to install checks close with a click outside.",
