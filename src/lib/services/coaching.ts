@@ -24,7 +24,8 @@ export interface CoachCall {
 }
 
 /** `role`: which of the business's two voice agents the window is talking to (left out: the sales one). */
-let open: { call: CoachCall | null; role?: CallerKey } | null = null;
+/** `beside`: opened by a call starting (1 Dec 2026, Martin), so it lands in the chat itself, not on the agent's day. */
+let open: { call: CoachCall | null; role?: CallerKey; beside?: boolean } | null = null;
 const listeners = new Set<() => void>();
 const set = (next: typeof open) => {
   open = next;
@@ -33,6 +34,14 @@ const set = (next: typeof open) => {
 
 export const openCoach = (call: CoachCall | null = null, role: CallerKey = "sales") => set({ call, role });
 export const closeCoach = () => set(null);
+/**
+ * The agent's chat opened beside a call of its own (1 Dec 2026, Martin: "when a live call occurs i would prefer that
+ * there were a chat box to its left by default"): unfolded, in the chat, keeping a call it was already about.
+ */
+export const openCoachBeside = (role: CallerKey = "sales") =>
+  set({ call: open && (open.role ?? "sales") === role ? open.call : null, role, beside: true });
+/** What the chat window is open on now, read outside a component. */
+export const coachOpenNow = () => open;
 // Only when a call is set: a new state object lands the window on the assistant's day again.
 export const clearCoachCall = () => open?.call && set({ call: null, role: open.role });
 
@@ -45,7 +54,7 @@ export function useCoachCaller(): CallerState {
   return callerFor(info, useCoachOpen()?.role);
 }
 
-export function useCoachOpen(): { call: CoachCall | null; role?: CallerKey } | null {
+export function useCoachOpen(): { call: CoachCall | null; role?: CallerKey; beside?: boolean } | null {
   return useSyncExternalStore(
     (l) => {
       listeners.add(l);

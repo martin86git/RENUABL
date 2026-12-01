@@ -382,9 +382,10 @@ function CoachWindowFor() {
       staying.current = false;
       return;
     }
-    setLanding(!state?.call);
-    setStartNew(!state?.call);
-    if (state && !state.call && window.innerWidth >= 1024) {
+    // Opened beside a call (1 Dec 2026, Martin): straight into the chat, the call at its side, no deals pane over it.
+    setLanding(!state?.call && !state?.beside);
+    setStartNew(!state?.call && !state?.beside);
+    if (state && !state.call && !state.beside && window.innerWidth >= 1024) {
       setDeals(true);
       setFront("deals");
     }
