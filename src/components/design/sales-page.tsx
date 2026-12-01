@@ -13,7 +13,7 @@ import { DemoRequestButton } from "./demo-request";
 import { VoiceSlide } from "./voice-slide";
 import { Wordmark } from "@/components/ui/primitives";
 import { ENTERPRISE_FROM, TOKEN_PACKS, packWords } from "@/lib/domain/design/plans";
-import { CLOSING, FAQ, LOGO_LINE, PRICING, SALES_HERO, STICKY } from "@/lib/domain/design/sales-page";
+import { CLOSING, FAQ, LOGO_LINE, PRICING, SALES_HERO, STICKY, WHAT_IS } from "@/lib/domain/design/sales-page";
 import { askSales } from "@/lib/services/billing";
 import { trackEvent } from "@/lib/services/site-analytics";
 import { Reveal } from "./front-hero";
@@ -34,6 +34,7 @@ export function SalesPage({ notice, signedIn = false }: { notice?: string | null
           pricing, questions and the close. The launch, the sales force, how it sells and Ask anything are off the page
           (their slides are kept). Don't add folds back without asking. */}
       <LivingHero />
+      <WhatIs />
       <DesignerSlide />
       <VoiceSlide signedIn={signedIn} />
       <InterfaceSlide />
@@ -59,11 +60,42 @@ export function SalesPage({ notice, signedIn = false }: { notice?: string | null
   );
 }
 
+/**
+ * What RENUABL is (1 Dec 2026, Martin, from HubSpot's "What is HubSpot?"): a heading, one plain paragraph, what it covers
+ * and a quiet Powered by AI chip. Copy in `WHAT_IS`.
+ */
+function WhatIs() {
+  return (
+    <section id="what" aria-labelledby="what-head" className="snap-start px-5 py-20 lg:px-8 lg:py-28">
+      <div className="mx-auto max-w-3xl">
+        <h2 id="what-head" className="text-[clamp(34px,4.4vw,60px)] font-semibold leading-[1.02] tracking-[-0.04em]">
+          {WHAT_IS.headline}
+        </h2>
+        <p className="mt-6 text-[clamp(17px,1.5vw,21px)] leading-relaxed text-ink-2">{WHAT_IS.body}</p>
+        <div className="mt-8 flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3.5 py-1.5 text-[13px] font-medium ring-1 ring-line">
+            <span aria-hidden className="text-sun-line">
+              ✦
+            </span>
+            {WHAT_IS.chip}
+          </span>
+          {WHAT_IS.points.map((p) => (
+            <span key={p} className="rounded-full px-3 py-1.5 text-[13px] text-muted ring-1 ring-line">
+              {p}
+            </span>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 const TEAM_ORDER = ["designer", "sol", "voice", "marketing", "payments"] as const;
 
 /** The page's sections, behind the top bar's menu (17 Nov 2026, Martin: the titles across the bar go into a menu). */
 const PAGE_LINKS = [
   { href: "#start", label: "Overview" },
+  { href: "#what", label: "What is RENUABL?" },
   { href: "#designer", label: "AI-assisted design" },
   { href: "#voice", label: "Voice assistant" },
   { href: "#interface", label: "The interface" },

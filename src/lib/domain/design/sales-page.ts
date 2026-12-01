@@ -110,6 +110,18 @@ export const VOICE_AGENTS = [
  * buttons. Where that page shows customers' logos we show what an agent does, since RENUABL names no customers. Every
  * line is something the agents do today; the price is read from the add-on.
  */
+/**
+ * What RENUABL is, in plain words, straight after the hero (1 Dec 2026, Martin, from HubSpot's home page: "They actually
+ * are explaining what HubSpot actually is. We should probably do the same"). No customer count or logos: RENUABL has
+ * none it can show yet.
+ */
+export const WHAT_IS = {
+  headline: "What is RENUABL?",
+  body: "RENUABL is software for solar retailers and installers. You design the system on today's roof photo with AI beside you, and the quote and proposal are built from that design as you go. Sol, the AI assistant, checks the strings and the rules and drafts the follow-ups, and a voice assistant takes the admin calls. Your deals, orders, installs and service sit in the same place, so the details carry through from the enquiry to the finished job.",
+  chip: "Powered by AI",
+  points: ["Design with AI", "Quote and propose", "Install and service"],
+} as const;
+
 /** The line under the logo in the page's top bar (27 Nov 2026, Martin's words). */
 export const LOGO_LINE = "AI-assisted solar design";
 
@@ -1194,6 +1206,10 @@ export function salesCopy(): string[] {
   return [
     ...Object.values(STICKY),
     ...Object.values(SALES_HERO).flat(),
+    WHAT_IS.headline,
+    WHAT_IS.body,
+    WHAT_IS.chip,
+    ...WHAT_IS.points,
     LOGO_LINE,
     VOICE_INTRO.pill,
     ...VOICE_INTRO.headline,
