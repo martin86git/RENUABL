@@ -1,7 +1,8 @@
 "use client";
 
 import { AGENT_WORDS, type AgentKind } from "@/lib/domain/design/agents";
-import { useCallerInfo } from "@/lib/services/caller";
+import { SITE_CALL_AGENT } from "@/lib/domain/design/site-call";
+import { saveCallerName, useCallerInfo } from "@/lib/services/caller";
 import { openCoach } from "@/lib/services/coaching";
 import { AgentsButton } from "./agents-window";
 import { RailCalls } from "./rail-calls";
@@ -22,14 +23,27 @@ const titleOf = (name: string, kind: AgentKind) => `${name}: ${AGENT_WORDS[kind]
  * Under the sales assistant, a round for each call it has under way. Then the plus, to add one.
  */
 export function RailAgents() {
-  const { caller, admin, more } = useCallerInfo();
+  const { caller, admin, more, site } = useCallerInfo();
+  // On RENUABL's own business the sales agent takes the website's test calls, so it is on the bar before it is named
+  // (as the calls name it: Charlie), and naming or voicing it in its chat changes the website's calls.
+  const sales = caller.named ? caller : site ? { ...caller, name: SITE_CALL_AGENT } : null;
+  // Its chat needs it set up: the first press keeps the name the website's calls already use, then opens it.
+  const openSales = async () => {
+    if (!caller.named && site) await saveCallerName(SITE_CALL_AGENT).catch(() => null);
+    openCoach(null);
+  };
 
   return (
     <span className="flex w-full flex-col items-center gap-2.5">
-      {caller.named && (
-        <button type="button" onClick={() => openCoach(null)} title={titleOf(caller.name, "sales")} className={SHELL}>
+      {sales && (
+        <button
+          type="button"
+          onClick={() => void openSales()}
+          title={site ? `${sales.name}: answers the test calls on renuabl.com.au, and sales calls` : titleOf(sales.name, "sales")}
+          className={SHELL}
+        >
           <span className={ROUND}>
-            <CallerAvatar caller={caller} size={40} />
+            <CallerAvatar caller={sales} size={40} />
           </span>
         </button>
       )}

@@ -53,6 +53,7 @@ export const loadCaller = () =>
     callsOn: boolean;
     textsOn?: boolean;
     mayChange: boolean;
+    site?: boolean;
     business: string;
   }>("/api/design/caller");
 
@@ -188,6 +189,8 @@ export interface CallerInfo {
   /** Whether a text can be sent to a customer from here. */
   textsOn: boolean;
   mayChange: boolean;
+  /** RENUABL's own business, whose sales agent takes the website's test calls. */
+  site: boolean;
   /** False until the server has answered. */
   ready: boolean;
 }
@@ -199,6 +202,7 @@ const START: CallerInfo = {
   callsOn: false,
   textsOn: false,
   mayChange: false,
+  site: false,
   ready: false,
 };
 
@@ -218,6 +222,7 @@ export function useCallerInfo(): CallerInfo {
             callsOn: r.callsOn,
             textsOn: r.textsOn === true,
             mayChange: r.mayChange,
+            site: r.site === true,
             ready: true,
           }
         : null,

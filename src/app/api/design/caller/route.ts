@@ -20,6 +20,7 @@ import { textsOnFor } from "@/lib/server/design-texts";
 import { after } from "next/server";
 import { speakingProviders, warmClips } from "@/lib/server/voice-samples";
 import { voiceOnFor } from "@/lib/server/voice-calls";
+import { isRenuablBusiness } from "@/lib/server/marketing-access";
 
 // Time for the voice samples to be made after the answer (warmClips).
 export const maxDuration = 60;
@@ -31,7 +32,7 @@ export async function GET() {
     if ("refuse" in who) return who.refuse;
     const id = who.member.businessId;
     const biz = await query<{ name: string }>(`select name from businesses where id = $1`, [id]);
-    const [caller, admin, more, callsOn, textsOn, brand, hiddenVoices, pronounce] = await Promise.all([
+    const [caller, admin, more, callsOn, textsOn, brand, hiddenVoices, pronounce, site] = await Promise.all([
       callerOf(id),
       // The admin assistant, which rings sold customers to book their installation (domain/install-call.ts).
       callerOf(id, "admin"),
@@ -44,6 +45,8 @@ export async function GET() {
       hiddenVoicesOf(id).catch(() => []),
       // How particular words are said on calls, for every agent (pronounce.ts).
       pronunciationsOf(id).catch(() => []),
+      // RENUABL's own business: its sales agent answers the website's test calls (site-call.ts), so it shows on the bar named or not.
+      isRenuablBusiness(id).catch(() => false),
     ]);
     // Setting it up is for an admin: whoever may change the business's settings.
     const mayChange = can(who.member.role, "prices", who.member.permissions);
@@ -57,6 +60,7 @@ export async function GET() {
       callsOn,
       textsOn,
       mayChange,
+      site,
       business: brand.name || biz[0]?.name || "",
       hiddenVoices,
       pronounce,
