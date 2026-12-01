@@ -66,13 +66,13 @@ export function SalesPage({ notice, signedIn = false }: { notice?: string | null
  */
 function WhatIs() {
   return (
-    <section id="what" aria-labelledby="what-head" className="snap-start px-5 py-20 lg:px-8 lg:py-28">
-      <div className="mx-auto max-w-3xl">
-        <h2 id="what-head" className="text-[clamp(34px,4.4vw,60px)] font-semibold leading-[1.02] tracking-[-0.04em]">
+    <section id="what" aria-labelledby="what-head" className="snap-start px-5 pb-14 pt-4 lg:px-8 lg:pb-20 lg:pt-6">
+      <div className="mx-auto max-w-2xl text-center">
+        <h2 id="what-head" className="text-[clamp(26px,2.6vw,36px)] font-semibold leading-tight tracking-[-0.03em]">
           {WHAT_IS.headline}
         </h2>
-        <p className="mt-6 text-[clamp(17px,1.5vw,21px)] leading-relaxed text-ink-2">{WHAT_IS.body}</p>
-        <div className="mt-8 flex flex-wrap items-center gap-2">
+        <p className="mx-auto mt-3 max-w-xl text-[clamp(16px,1.2vw,18px)] leading-relaxed text-ink-2">{WHAT_IS.body}</p>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3.5 py-1.5 text-[13px] font-medium ring-1 ring-line">
             <span aria-hidden className="text-sun-line">
               ✦

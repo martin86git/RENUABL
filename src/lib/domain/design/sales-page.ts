@@ -117,7 +117,7 @@ export const VOICE_AGENTS = [
  */
 export const WHAT_IS = {
   headline: "What is RENUABL?",
-  body: "RENUABL is software for solar retailers and installers. You design the system on today's roof photo with AI beside you, and the quote and proposal are built from that design as you go. Sol, the AI assistant, checks the strings and the rules and drafts the follow-ups, and a voice assistant takes the admin calls. Your deals, orders, installs and service sit in the same place, so the details carry through from the enquiry to the finished job.",
+  body: "Software for solar retailers and installers. Design on today's roof photo with AI beside you, and the quote and proposal build as you go. Deals, orders, installs and service sit in one place.",
   chip: "Powered by AI",
   points: ["Design with AI", "Quote and propose", "Install and service"],
 } as const;

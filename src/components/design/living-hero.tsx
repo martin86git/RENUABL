@@ -347,11 +347,13 @@ export function LivingHero() {
     <section
       ref={root}
       id="start"
-      className="relative isolate overflow-hidden px-5 pb-16 pt-14 snap-start lg:flex lg:min-h-[calc(100dvh-4rem)] lg:flex-col lg:justify-center lg:pt-10"
+      className="relative isolate overflow-hidden px-5 pb-8 pt-14 lg:pb-10 snap-start lg:flex lg:min-h-[calc(100dvh-4rem)] lg:flex-col lg:justify-center lg:pt-10"
       aria-labelledby="hero"
     >
       <LiveStyles />
       <Sunrise light />
+      {/* The glow fades into the page at the foot, so What is RENUABL? reads as part of the same flow (1 Dec 2026, Martin). */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-32 bg-gradient-to-b from-transparent to-canvas" />
       {/* On a wide screen it runs across the whole hero, centred on the page, a gentle curve Sol rises over. */}
       <Horizon className="top-[51%] hidden w-[700vw] lg:block" />
       {/* Four parts in a grid (18 Nov 2026, Martin: the phone was lack-lustre; the paragraph under the headline went, and
