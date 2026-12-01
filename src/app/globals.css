@@ -1142,6 +1142,24 @@ button.team-flash:not([aria-pressed="true"]) {
     animation: none;
   }
 }
+/* The outline of Sol's chat box in the designer's dock, drawn outward from his round (30 Nov 2026, Martin). */
+.sol-box-line {
+  stroke-dasharray: 1;
+  animation: sol-box-line 0.7s ease-out both;
+}
+@keyframes sol-box-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sol-box-line {
+    animation: none;
+  }
+}
 @keyframes sol-heartbeat {
   0%,
   40%,
@@ -2346,6 +2364,55 @@ html:has(.sales-snap) {
 }
 .phone-tabbar[data-dock="market"] .dock-lip {
   border-color: var(--dock-market);
+}
+/* The dock in RENUABL admin (30 Nov 2026, Martin: "the bottom bar needs work"; he chose graphite glass with an orange
+   stripe): on the dark admin pages the white glass stood out as another app's. Here it is the admin page's graphite as
+   glass, the signal orange along its top edge and round the lip (as the post-sale lime and the Marketplace blue, so the
+   stripe says admin), the page on show in orange. The post-sale and Marketplace docks keep their own stripes. */
+.studio-frame:has([data-admin-skin]) .phone-tabbar {
+  --dock-admin: #ff5a1f;
+  background: linear-gradient(to bottom, rgb(36 38 43 / 0.9), rgb(22 23 27 / 0.86));
+  border-top-color: var(--dock-admin);
+  box-shadow:
+    inset 0 2px 0 var(--dock-admin),
+    inset 0 3px 0 rgb(255 255 255 / 0.06),
+    0 -6px 24px -12px rgb(0 0 0 / 0.6);
+}
+.studio-frame:has([data-admin-skin]) .phone-tabbar[data-dock="post"] {
+  border-top-color: var(--dock-post);
+  box-shadow:
+    inset 0 2px 0 var(--dock-post),
+    0 -6px 24px -12px rgb(0 0 0 / 0.6);
+}
+.studio-frame:has([data-admin-skin]) .phone-tabbar[data-dock="market"] {
+  border-top-color: var(--dock-market);
+  box-shadow:
+    inset 0 2px 0 var(--dock-market),
+    0 -6px 24px -12px rgb(0 0 0 / 0.6);
+}
+.studio-frame:has([data-admin-skin]) .phone-tabbar a[aria-current="page"]:not(:has(.dock-tile, .dock-tile-market)) {
+  color: var(--dock-admin);
+}
+.studio-frame:has([data-admin-skin]) .phone-tabbar a[aria-current="page"] .bg-sun {
+  background: rgb(255 90 31 / 0.16);
+}
+.studio-frame:has([data-admin-skin]) .phone-tabbar .dock-lip {
+  background-color: #24262b;
+  border-color: var(--dock-admin);
+  border-width: 3px 3px 0;
+  height: 48px;
+  top: -45px;
+  z-index: 1;
+  box-shadow: none;
+}
+.studio-frame:has([data-admin-skin]) .phone-tabbar[data-dock="post"] .dock-lip {
+  border-color: var(--dock-post);
+}
+.studio-frame:has([data-admin-skin]) .phone-tabbar[data-dock="market"] .dock-lip {
+  border-color: var(--dock-market);
+}
+.studio-frame:has([data-admin-skin]) .phone-tabbar .dock-ball {
+  background: radial-gradient(circle at 35% 28%, #b5bac3, #5a5e66 52%, #2a2c31);
 }
 /* The ball: a graphite orb, lit from the upper left. */
 .dock-ball {

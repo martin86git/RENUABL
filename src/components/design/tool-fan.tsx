@@ -106,6 +106,20 @@ export function KnifeMenu({
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [pinned]);
+  // A box opened from a row closes on a press anywhere outside the card, and the card folds with it (30 Nov 2026,
+  // Martin: "allow clicking outside the box to close it").
+  const back = panel?.back;
+  useEffect(() => {
+    if (!back) return;
+    const away = (e: PointerEvent) => {
+      if (!box.current || box.current.contains(e.target as Node)) return;
+      back();
+      setPinned(false);
+      setHover(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [back]);
   let n = 0;
   return (
     <div
