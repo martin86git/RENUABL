@@ -20,6 +20,11 @@ export const UPDATES: readonly Update[] = [
   },
   {
     day: "2026-11-30",
+    area: "Admin",
+    words: "For staff, the analytics round in the menu is larger, ringed in orange, and opens inside RENUABL admin.",
+  },
+  {
+    day: "2026-11-30",
     area: "Design tool",
     words: "Sol’s chat box now sits in the dock under him. The Ready to install checks close with a click outside.",
   },
