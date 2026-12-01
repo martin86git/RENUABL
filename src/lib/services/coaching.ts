@@ -11,7 +11,7 @@ import type { CoachChatLine } from "@/lib/domain/design/coach-threads";
 import type { CoachNote, CoachTurn } from "@/lib/domain/design/coaching";
 import type { Delivery } from "@/lib/domain/design/delivery";
 import type { CallSetup } from "@/lib/domain/design/call-setup";
-import type { ScriptLine } from "@/lib/domain/design/call-scripts";
+import type { CallKind, ScriptLine } from "@/lib/domain/design/call-scripts";
 import type { TrainingView } from "@/lib/domain/design/training-call";
 import type { CallerKey } from "@/lib/domain/install-call";
 import { callerFor, useCallerInfo, type CallerState } from "./caller";
@@ -128,8 +128,9 @@ export const saveDelivery = (delivery: Delivery | null) => ask<{ delivery: Deliv
 /** The agent's scripts (call-scripts.ts): start one, use one, rename one (id null: the one in use) or remove one. */
 export const changeScript = (
   script:
-    | { do: "new"; name: string; copy: boolean; audience?: "enquired" | "cold" }
+    | { do: "new"; name: string; copy: boolean; audience?: "enquired" | "cold"; description?: string; uses?: CallKind[] }
     | { do: "use" | "forget"; id: string }
+    | { do: "describe"; id: string | null; description?: string; uses?: CallKind[] }
     | { do: "rename"; id: string | null; name: string },
 ) => ask<{ notes: CoachNote[]; setup: CallSetup; scripts: ScriptLine[] }>(at(), json("PUT", { script }));
 /** The agent's name as said, who it rings and why (call-setup.ts). */

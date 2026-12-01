@@ -28,6 +28,7 @@ import {
   ShieldCheck,
   SquareKanban,
   Trash2,
+  Users,
   X,
 } from "lucide-react";
 import { setCallDocked, useWatchedCall } from "@/lib/services/assistant-call";
@@ -54,7 +55,8 @@ import { CallSetupSettings } from "./coach-call-setup";
 import { PronounceSettings, pronounceSummary } from "./coach-pronounce";
 import type { Pronunciation } from "@/lib/domain/design/pronounce";
 import type { ScriptLine } from "@/lib/domain/design/call-scripts";
-import { ScriptPicker } from "./coach-scripts";
+import { CoachRoles } from "./coach-roles";
+import { PaneHead } from "./coach-pane-head";
 import { ScriptFields } from "./coach-script-fields";
 import { roleOfKey } from "@/lib/domain/install-call";
 import { BrainSettings, DeliverySettings, RingMe, TrainingReview, TrainingStrip, useTraining, type Training } from "./coach-training";
@@ -314,6 +316,9 @@ function CoachWindowFor() {
   /** The agent's call log (25 Nov 2026, Martin: "we need a call logs menu in the voice chat"), a panel of its own
    * beside the chat since 1 Dec 2026 (Martin: "I dont want any menu to take away from Gary's chat"). */
   const [calls, setCalls] = useState(false);
+  /** Its roles beside the chat (1 Dec 2026, Martin: "it shouldn't open up to chat and deals… chat, and possibly a
+   * Roles screen"): what the window opens on. */
+  const [roles, setRoles] = useState(false);
   const [picked, setPicked] = useState<AssistantDeal | null>(null);
   // The window's and its panes' sizes, dragged (14 Nov 2026, Martin), kept on the device.
   const [sizes, setSizes] = useState<CoachSizes>(readSizes);
@@ -395,8 +400,12 @@ function CoachWindowFor() {
     setLanding(!state?.call && !state?.beside);
     setStartNew(!state?.call && !state?.beside);
     if (state && !state.call && !state.beside && window.innerWidth >= 1024) {
-      setDeals(true);
-      setFront("deals");
+      // The chat and the agent's roles; its calls, deals and settings are a press away.
+      setRoles(true);
+      setCalls(false);
+      setDeals(false);
+      setSettings(false);
+      setFront("roles");
     }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [state]);
@@ -458,8 +467,9 @@ function CoachWindowFor() {
   };
   // Panels to the chat's right, any of them together (26 Nov 2026, Martin). On a phone the one opened last takes the
   // window's place. The header's icons only open one; each panel closes by its own X (1 Dec 2026, Martin).
-  const isOn: Record<CoachPane, boolean> = { calls, deals, settings };
+  const isOn: Record<CoachPane, boolean> = { roles, calls, deals, settings };
   const toggle = (p: CoachPane, on: boolean) => {
+    if (p === "roles") setRoles(on);
     if (p === "calls") setCalls(on);
     if (p === "deals") {
       setDeals(on);
@@ -556,8 +566,21 @@ function CoachWindowFor() {
   // The box, with what it is about: at the foot of a chat, or floating in the middle of the landing (26 Nov 2026,
   // Martin: "a large voice agent icon in the middle. with also the chat box floating underneath - similar to the today
   // screen").
+  // The role open beside the chat, said over the box once the agent has more than one: notes go into that role.
+  const openRole = scripts.length > 1 && !state.call ? (scripts[0]?.name ?? null) : null;
   const composer = (
     <>
+      {openRole && (
+        <button
+          type="button"
+          onClick={() => toggle("roles", true)}
+          title="The role your chat coaches. Open another in its roles."
+          className="mb-2 inline-flex max-w-full items-center gap-1.5 rounded-full bg-sun px-2.5 py-1 text-[11.5px] font-medium text-sun-ink"
+        >
+          <Users className="size-3 shrink-0" aria-hidden />
+          <span className="truncate">Coaching: {openRole}</span>
+        </button>
+      )}
       {state.call && (
         <p className="mb-2 flex items-center gap-1.5 text-xs text-ink-2">
           <PhoneCall className="size-3.5 text-sun-line" aria-hidden />
@@ -690,7 +713,8 @@ function CoachWindowFor() {
             small
               ? undefined
               : ({
-                  width: `min(${layout.chat + layout.calls + layout.deals + layout.settings}px, calc(100vw - 2rem))`,
+                  width: `min(${layout.chat + layout.roles + layout.calls + layout.deals + layout.settings}px, calc(100vw - 2rem))`,
+                  "--coach-roles": `${layout.roles}px`,
                   "--coach-calls": `${layout.calls}px`,
                   "--coach-deals": `${layout.deals}px`,
                   "--coach-settings": `${layout.settings}px`,
@@ -735,6 +759,19 @@ function CoachWindowFor() {
                 close, so they aren't taken for window controls). */}
                 <div className="ml-1 flex shrink-0 items-center gap-0.5 rounded-full bg-white/10 p-0.5">
                   {mayCoach && <RingMe caller={caller} />}
+                  <button
+                    type="button"
+                    onClick={() => toggle("roles", true)}
+                    aria-pressed={roles}
+                    aria-label={`${name}'s roles`}
+                    title={`${name}'s roles`}
+                    className={clsx(
+                      "grid size-8 shrink-0 place-items-center rounded-full",
+                      roles ? "bg-white text-ink" : "hover:bg-white/10",
+                    )}
+                  >
+                    <Users className="size-4" aria-hidden />
+                  </button>
                   <button
                     type="button"
                     onClick={() => toggle("calls", true)}
@@ -913,10 +950,40 @@ function CoachWindowFor() {
                 {!reaching && !landing && <div className="border-t border-line p-3">{composer}</div>}
               </>
             </div>
+            {roles && (
+              <>
+                <DragEdge
+                  label="Drag to resize the chat and the roles"
+                  orientation="vertical"
+                  className="hidden w-1.5 shrink-0 cursor-col-resize bg-line hover:bg-sun-line/60 active:bg-sun-line sm:block"
+                  {...edge("roles")}
+                />
+                <div className={clsx("min-w-0 sm:flex", onPhone("roles") ? "flex w-full sm:w-auto" : "hidden")}>
+                  <CoachRoles
+                    name={name}
+                    sales={roleOfKey(caller.role ?? "sales") === "sales"}
+                    // The open role's line follows its notes as the chat changes them.
+                    roles={scripts.map((s) =>
+                      s.id === null
+                        ? { ...s, lines: notes.length, locked: notes.filter((n) => n.locked).length, audience: setup.audience }
+                        : s,
+                    )}
+                    editable={mayCoach}
+                    onChanged={(r) => {
+                      setNotes(r.notes);
+                      setSetup(r.setup);
+                      setScripts(r.scripts);
+                    }}
+                    onSettings={() => toggle("settings", true)}
+                    onClose={() => toggle("roles", false)}
+                  />
+                </div>
+              </>
+            )}
             {calls && (
               <>
                 <DragEdge
-                  label="Drag to resize the chat and the calls"
+                  label="Drag to resize the calls"
                   orientation="vertical"
                   className="hidden w-1.5 shrink-0 cursor-col-resize bg-line hover:bg-sun-line/60 active:bg-sun-line sm:block"
                   {...edge("calls")}
@@ -991,28 +1058,6 @@ function CoachWindowFor() {
 }
 
 /**
- * A panel beside the chat closes by a small X of its own (1 Dec 2026, Martin: "i need each window (minus the chat) to
- * have a small x on it, so i dont need to untoggle the menu option"); the icons in the header only open one.
- */
-function PaneHead({ icon, title, onClose }: { icon: React.ReactNode; title: string; onClose: () => void }) {
-  return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface py-2 pl-4 pr-2.5">
-      {icon}
-      <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{title}</p>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label={`Close ${title}`}
-        title="Close"
-        className="tap-area grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-canvas hover:text-ink"
-      >
-        <X className="size-3.5" aria-hidden />
-      </button>
-    </div>
-  );
-}
-
-/**
  * The assistant's settings beside its chat (13 Nov 2026, Martin: a cog slides out settings, side by side, so nothing
  * means going into Settings). Laid out as cards on the canvas (17 Nov 2026, Martin: it looked messy and overwhelming;
  * use colour for clarity): a training call to review first, in the sun; then **Voice** and **How it speaks**, folded
@@ -1074,7 +1119,11 @@ function CoachSettings(props: {
       aria-label={`${name}'s settings`}
       className="flex w-full shrink-0 flex-col overflow-y-auto bg-canvas sm:w-[var(--coach-settings)]"
     >
-      <PaneHead icon={<Settings className="size-4 text-sun-line" aria-hidden />} title={`${name}'s settings`} onClose={props.onBack} />
+      <PaneHead
+        icon={<Settings className="size-4 text-sun-line" aria-hidden />}
+        title={props.scripts.length > 1 ? `${props.scripts[0].name} · settings` : `${name}'s settings`}
+        onClose={props.onBack}
+      />
       <div className="space-y-3 p-3">
         <TrainingReview t={props.training} caller={caller} onNotes={props.onTrainingNotes} />
 
@@ -1169,28 +1218,6 @@ function CoachSettings(props: {
           <section id="agent-tab-panel" role="tabpanel" aria-labelledby="agent-tab-script" className={card}>
             {head("Script", COACH_COPY.script(name))}
             <div className="space-y-3 px-4 pb-4 pt-3.5">
-              {props.loaded && props.scripts.length > 0 && (
-                <ScriptPicker
-                  name={name}
-                  sales={roleOfKey(caller.role ?? "sales") === "sales"}
-                  scripts={props.scripts.map((s) =>
-                    s.id === null
-                      ? {
-                          ...s,
-                          lines: props.notes.length,
-                          locked: props.notes.filter((n) => n.locked).length,
-                          audience: props.setup.audience,
-                        }
-                      : s,
-                  )}
-                  editable={props.mayCoach}
-                  onChanged={(r) => {
-                    props.onNotes(r.notes);
-                    props.onSetup(r.setup);
-                    props.onScripts(r.scripts);
-                  }}
-                />
-              )}
               {props.loaded && roleOfKey(caller.role ?? "sales") === "sales" && (
                 <ScriptFields
                   key={`${props.scripts[0]?.name ?? ""}|${JSON.stringify(props.setup.brief ?? null)}`}

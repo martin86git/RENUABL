@@ -6,7 +6,7 @@ const wide = { width: 1600, height: 1000 };
 describe("the phone assistant's window, sized", () => {
   it("starts tall with the chat roomy and the panels slim, closed panels taking nothing", () => {
     const l = coachLayout(NO_SIZES, ["deals"], wide);
-    expect(l).toEqual({ chat: 460, calls: 0, deals: 340, settings: 0, height: 860 });
+    expect(l).toEqual({ chat: 460, roles: 0, calls: 0, deals: 340, settings: 0, height: 860 });
     expect(l.deals).toBeLessThan(l.chat);
     expect(coachLayout(NO_SIZES, [], wide)).toMatchObject({ deals: 0, settings: 0 });
   });
@@ -25,6 +25,14 @@ describe("the phone assistant's window, sized", () => {
     expect(dragCoach(NO_SIZES, ["calls", "deals"], from, "deals", 40, 0)).toMatchObject({ calls: 440, deals: 300 });
   });
 
+  it("opens the roles first beside the chat", () => {
+    const l = coachLayout(NO_SIZES, ["settings", "roles"], wide);
+    expect(l).toMatchObject({ chat: 460, roles: 340, calls: 0, deals: 0, settings: 340 });
+    const from = coachLayout(NO_SIZES, ["roles", "settings"], wide);
+    // The settings' divider moves room between the settings and the roles to their left.
+    expect(dragCoach(NO_SIZES, ["roles", "settings"], from, "settings", -40, 0)).toMatchObject({ roles: 300, settings: 380 });
+  });
+
   it("stays inside a small screen, the furthest panel giving way first", () => {
     const view = { width: 1100, height: 700 };
     const l = coachLayout({ ...NO_SIZES, chat: 500 }, ["deals", "settings"], view);
@@ -37,6 +45,7 @@ describe("the phone assistant's window, sized", () => {
 
   it("reads back only sensible sizes", () => {
     expect(cleanCoachSizes({ deals: 5, chat: "400", height: 99999, settings: 400.4 })).toEqual({
+      roles: null,
       calls: null,
       deals: COACH_WINDOW.pane.min,
       settings: 400,
