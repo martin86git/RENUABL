@@ -7,13 +7,9 @@ import { ArrowRight, Check, Menu, X } from "lucide-react";
 import { BrandEyebrow, Sunrise } from "./business-brand";
 import { LivingHero } from "./living-hero";
 import { LiveSun } from "./live-sun";
-import { SalesLoop } from "./sales-loop";
 import { DesignerSlide } from "./designer-slide";
 import { InterfaceSlide } from "./interface-slide";
 import { DemoRequestButton } from "./demo-request";
-import { LaunchSlide } from "./launch-slide";
-import { KnowledgeOrbit } from "./business-slides";
-import { RaysSlide } from "./rays-slide";
 import { VoiceSlide } from "./voice-slide";
 import { Wordmark } from "@/components/ui/primitives";
 import { ENTERPRISE_FROM, TOKEN_PACKS, packWords } from "@/lib/domain/design/plans";
@@ -33,16 +29,14 @@ export function SalesPage({ notice, signedIn = false }: { notice?: string | null
     <div className="sales-snap theme-studio min-h-dvh bg-canvas text-ink">
       <Header signedIn={signedIn} />
       {notice && <p className="mx-auto max-w-3xl px-5 pt-4 text-center text-sm text-danger">{notice}</p>}
-      {/* Six slides at most (17 Nov 2026, Martin: "there is just too much and the power of the features is being lost"):
-          your sales team, how it sells, the film, the old way and the new, pricing with the questions, the close. */}
+      {/* Stripped down (1 Dec 2026, Martin, after customer feedback: AI selling read as daunting and the page was a lot):
+          the hero, AI-assisted design, the voice assistant as admin help, the rest of the business in one fold, then
+          pricing, questions and the close. The launch, the sales force, how it sells and Ask anything are off the page
+          (their slides are kept). Don't add folds back without asking. */}
       <LivingHero />
-      <LaunchSlide signedIn={signedIn} />
-      <VoiceSlide signedIn={signedIn} />
-      <RaysSlide />
-      <SalesLoop />
       <DesignerSlide />
+      <VoiceSlide signedIn={signedIn} />
       <InterfaceSlide />
-      <KnowledgeOrbit />
       <Pricing />
       <Faq />
       <Closing />
@@ -65,15 +59,14 @@ export function SalesPage({ notice, signedIn = false }: { notice?: string | null
   );
 }
 
+const TEAM_ORDER = ["designer", "sol", "voice", "marketing", "payments"] as const;
+
 /** The page's sections, behind the top bar's menu (17 Nov 2026, Martin: the titles across the bar go into a menu). */
 const PAGE_LINKS = [
-  { href: "#start", label: "Meet Sol" },
-  { href: "#launch", label: "The launch" },
-  { href: "#voice", label: "Voice agents" },
-  { href: "#sales", label: "How it sells" },
-  { href: "#designer", label: "The assisted designer" },
+  { href: "#start", label: "Overview" },
+  { href: "#designer", label: "AI-assisted design" },
+  { href: "#voice", label: "Voice assistant" },
   { href: "#interface", label: "The interface" },
-  { href: "#brain", label: "Ask anything" },
   { href: "#pricing", label: "Pricing" },
 ] as const;
 
@@ -386,9 +379,12 @@ function Pricing() {
           <p className="mx-auto mt-3 max-w-2xl text-[15px] text-ink-2">{PRICING.addOnsSub}</p>
         </div>
         <div className="mt-8 grid gap-4 lg:grid-cols-6">
-          {PRICING.team.map((t, i) => (
-            <TeamCard key={t.key} card={t} wide={i < 2} dark={t.key === "voice"} />
-          ))}
+          {/* The designer and Sol lead (1 Dec 2026, Martin: the page leads on AI-assisted design); the voice assistant after. */}
+          {TEAM_ORDER.map((key) => PRICING.team.find((t) => t.key === key))
+            .filter((t): t is (typeof PRICING.team)[number] => Boolean(t))
+            .map((t, i) => (
+              <TeamCard key={t.key} card={t} wide={i < 2} dark={t.key === "designer"} />
+            ))}
         </div>
         <p className="mt-5 flex flex-wrap justify-center gap-2 text-[12px] text-ink-2">
           <span className="py-1">Designer credit packs:</span>
