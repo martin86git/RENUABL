@@ -5,7 +5,8 @@
  */
 import type { DealViewer } from "@/lib/domain/design/account";
 import { CALL_LOG_DAYS, CALL_LOG_MAX, loggedWords, type CallComing, type CallLogEntry } from "@/lib/domain/design/call-log";
-import { LIVE_NOW_MAX, liveNowOrder, livePhase, underWay, type LiveCallNow } from "@/lib/domain/live-call";
+import { LIVE_NOW_MAX, callerName, liveNowOrder, livePhase, underWay, type LiveCallNow } from "@/lib/domain/live-call";
+import { localMobile } from "@/lib/domain/design/texts";
 import {
   ASSISTANT_DEAL_DAYS,
   ASSISTANT_DEALS_MAX,
@@ -40,6 +41,7 @@ export async function liveCallsNow(businessId: string, viewer: DealViewer): Prom
   const rows = await query<{
     job_id: string;
     customer: string;
+    mobile: string | null;
     deal: string;
     status: string;
     live_status: string | null;
@@ -50,7 +52,7 @@ export async function liveCallsNow(businessId: string, viewer: DealViewer): Prom
     inbound: boolean;
     now: Date;
   }>(
-    `select j.id as job_id, cu.name as customer, j.title as deal, c.status, c.live_status, c.live_started_at,
+    `select j.id as job_id, cu.name as customer, c.mobile, j.title as deal, c.status, c.live_status, c.live_started_at,
             c.lead->>'assistant' as by, l.role as last_role, l.text as last_text, now() as now,
             -- They rang in, and this is that call (26 Nov 2026, Martin): the assistant is answering, not calling out.
             (coalesce(c.lead->>'inbound', '') = 'true' and c.live_vapi_id is not distinct from c.vapi_call_id) as inbound
@@ -76,7 +78,8 @@ export async function liveCallsNow(businessId: string, viewer: DealViewer): Prom
     const started = r.live_started_at ? new Date(r.live_started_at).getTime() : null;
     calls.push({
       jobId: r.job_id,
-      customer: r.customer,
+      // Someone not in the contacts shows by the number they are on.
+      customer: callerName(r.customer, r.mobile ? localMobile(r.mobile) : "") || r.customer,
       deal: r.deal,
       phase,
       startedAgo: phase === "on-call" && started !== null ? new Date(r.now).getTime() - started : null,

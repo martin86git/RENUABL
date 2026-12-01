@@ -4,9 +4,22 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
 import Link from "next/link";
-import { ArrowUp, ArrowUpRight, ChevronDown, ChevronUp, MessageSquare, PhoneOff, PhoneOutgoing, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, ChevronDown, ChevronUp, MessageSquare, Phone, PhoneOff, PhoneOutgoing, X } from "lucide-react";
 import { TEXT_MAX } from "@/lib/domain/design/contact-reach";
-import { callNowWords, clockWords, joinRuns, phaseWords, TEAM_NOTE_MAX, teamLineWords, type LiveLine } from "@/lib/domain/live-call";
+import {
+  callerDetail,
+  callerLabel,
+  callNowWords,
+  clockWords,
+  joinRuns,
+  phaseWords,
+  TEAM_NOTE_MAX,
+  teamLineWords,
+  type LiveCaller,
+  type LiveLine,
+  type LivePhase,
+} from "@/lib/domain/live-call";
+import { callInitials } from "@/lib/domain/design/rail-calls";
 import { LAUNCH_MARKET } from "@/lib/domain/market";
 import { CALL_HEADLINES, TEAM_ASK_MAX } from "@/lib/domain/voice-agent";
 import {
@@ -160,6 +173,7 @@ export function CallPanel({ docked = false }: { docked?: boolean }) {
 
       {open && (
         <>
+          {!practice && <TalkingTo who={call?.who} name={customer} phase={phase} jobId={watched.jobId} />}
           {!practice && <OtherCallsStrip jobId={watched.jobId} />}
           {outcome && <p className="border-b border-line bg-surface-2 px-4 py-2 text-sm font-semibold text-ink">{outcome}</p>}
           <div
@@ -287,6 +301,7 @@ export function CallInPane({
         </p>
         {onCall && <span className="shrink-0 text-sm font-semibold tabular-nums">{clockWords(elapsed)}</span>}
       </header>
+      <TalkingTo who={call?.who} name={customer} phase={phase} jobId={jobId} />
       <div ref={list} aria-live="polite" className="max-h-64 min-h-16 space-y-2 overflow-y-auto px-3 py-2.5">
         {said === 0 ? (
           <p className="py-3 text-center text-sm text-muted">
@@ -313,6 +328,51 @@ export function CallInPane({
       {call?.canCallNow && <CallNow jobId={jobId} customer={customer} outOfHours={Boolean(call.outOfHours)} />}
       {call?.canEnd && <HangUp jobId={jobId} assistant={caller.name} customer={customer} />}
     </section>
+  );
+}
+
+/**
+ * Who the assistant is talking to (1 Dec 2026, Martin: "show who the caller is, so i can see who its talking to"): the
+ * person's initials, whole name, the number the call is on, and their deal and suburb, under the call's header. The
+ * name opens their deal. Until the server has said who, the name the call was handed over with stands in.
+ */
+function TalkingTo({ who, name, phase, jobId }: { who?: LiveCaller; name: string; phase: LivePhase; jobId: string }) {
+  // Someone not in the contacts has no name: the number they are on is the headline, and isn't said twice under it.
+  const unknown = who ? !who.known : false;
+  const full = unknown ? who?.number || "Unknown number" : who?.name || name;
+  const number = unknown ? "" : (who?.number ?? "");
+  const detail = who ? callerDetail(who) : "";
+  const live = phase === "ringing" || phase === "on-call";
+  return (
+    <div className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2.5" data-talking-to>
+      <span
+        className={clsx(
+          "grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold",
+          live ? "bg-call text-white" : "bg-surface-2 text-ink ring-1 ring-line",
+        )}
+        aria-hidden
+      >
+        {unknown ? <Phone className="size-4" /> : callInitials(full)}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+          {callerLabel(phase, Boolean(who?.inbound), !unknown)}
+        </p>
+        <Link
+          href={`/design/deals/${jobId}`}
+          className={clsx("block truncate text-[15px] font-semibold leading-tight text-ink hover:underline", unknown && "tabular-nums")}
+        >
+          {full}
+        </Link>
+        {(number || detail) && (
+          <p className="truncate text-xs text-muted">
+            {number && <span className="tabular-nums text-ink">{number}</span>}
+            {number && detail ? " · " : ""}
+            {detail}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 

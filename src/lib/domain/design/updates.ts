@@ -14,6 +14,11 @@ export interface Update {
 
 export const UPDATES: readonly Update[] = [
   {
+    day: "2026-12-01",
+    area: "Calls",
+    words: "A voice agent's live call shows who it's talking to: their name, number and deal. An unknown caller shows by their number.",
+  },
+  {
     day: "2026-11-27",
     area: "Deals",
     words: "A won or signed deal leaves the Sales pipeline for Post sale by itself. Switch it off in Settings, Pipeline automations.",
