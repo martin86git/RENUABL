@@ -159,6 +159,15 @@ function Beanstalk({ packets, shown, label }: { packets: string[]; shown: number
 
 /** Whether the settings beside the chat were left open, kept on the device. */
 const SETTINGS_KEY = "renuabl.design.coach-settings";
+const SETTINGS_TAB_KEY = "renuabl.design.coach-settings-tab";
+type SettingsTab = "call" | "script" | "voice" | "speak" | "words";
+const SETTINGS_TABS: { id: SettingsTab; label: string; icon: typeof Phone }[] = [
+  { id: "call", label: "Name & reason", icon: Phone },
+  { id: "script", label: "Script", icon: ScrollText },
+  { id: "voice", label: "Voice", icon: AudioLines },
+  { id: "speak", label: "Speaking", icon: MessageCircle },
+  { id: "words", label: "Words", icon: SpellCheck },
+];
 /** The deals pane beside the chat: open to start on a wide screen, then as the person left it on this device. */
 const DEALS_KEY = "renuabl.design.coach-deals";
 function readDealsOpen(): boolean {
@@ -994,34 +1003,32 @@ function CoachSettings(props: {
 }) {
   const { callsOn } = useCallerInfo();
   const caller = useCoachCaller();
-  // Open to start: its name and why it rings are the first things a business sets (18 Nov 2026, Martin).
-  const [whoOpen, setWhoOpen] = useState(true);
-  const [voiceOpen, setVoiceOpen] = useState(false);
-  const [speakOpen, setSpeakOpen] = useState(false);
-  const [wordsOpen, setWordsOpen] = useState(false);
+  // One part at a time, picked from tabs across the top (1 Dec 2026, Martin: every accordion open made one long list
+  // to scroll). It opens on the name and reason, the first things a business sets, then where it was left.
+  const [tab, setTab] = useState<SettingsTab>(() => {
+    const kept = typeof window === "undefined" ? null : window.localStorage.getItem(SETTINGS_TAB_KEY);
+    return SETTINGS_TABS.some((t) => t.id === kept) ? (kept as SettingsTab) : "call";
+  });
+  const pick = (t: SettingsTab) => {
+    setTab(t);
+    try {
+      window.localStorage.setItem(SETTINGS_TAB_KEY, t);
+    } catch {
+      // Private browsing: the tab still changes, it just isn't kept.
+    }
+  };
   const [words, setWords] = useState<Pronunciation[] | null>(null);
   const [fixedOpen, setFixedOpen] = useState(false);
   const locked = props.notes.filter((n) => n.locked);
   const loose = props.notes.filter((n) => !n.locked);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const name = caller.name;
-  const card = "overflow-hidden rounded-2xl bg-surface ring-1 ring-line";
-  const head = (icon: React.ReactNode, tile: string, label: string, sub: string, open: boolean, toggle: () => void) => (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-expanded={open}
-      className="flex w-full items-center gap-3 px-3.5 py-3 text-left hover:bg-canvas/60"
-    >
-      <span className={clsx("grid size-8 shrink-0 place-items-center rounded-xl", tile)} aria-hidden>
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-ink">{label}</span>
-        <span className="block truncate text-xs text-muted">{sub}</span>
-      </span>
-      <ChevronDown className={clsx("size-4 shrink-0 text-muted transition-transform", open && "rotate-180")} aria-hidden />
-    </button>
+  const card = "agent-card overflow-hidden rounded-2xl bg-surface";
+  const head = (label: string, sub: string) => (
+    <div className="border-b border-line px-4 py-3">
+      <p className="text-[15px] font-semibold text-ink">{label}</p>
+      <p className="mt-0.5 text-xs leading-snug text-ink-2">{sub}</p>
+    </div>
   );
   return (
     <aside
@@ -1038,35 +1045,53 @@ function CoachSettings(props: {
       <div className="space-y-3 p-3">
         <TrainingReview t={props.training} caller={caller} onNotes={props.onTrainingNotes} />
 
-        <section className={card}>
-          {head(
-            <Phone className="size-4" />,
-            "bg-sun text-sun-line",
-            CALL_SETUP_COPY.title,
-            CALL_SETUP_COPY.summary(name, props.setup),
-            whoOpen,
-            () => setWhoOpen((o) => !o),
-          )}
-          {whoOpen && props.loaded && (
-            <div className="border-t border-line px-3.5 py-3">
-              <CallSetupSettings
-                key={`${caller.role ?? "sales"}|${caller.name}|${props.scripts[0]?.name ?? ""}|${props.setup.audience}|${props.setup.reason}`}
-                caller={caller}
-                business={props.business}
-                setup={props.setup}
-                editable={props.mayCoach}
-                onSaved={props.onSetup}
-              />
-            </div>
-          )}
-        </section>
+        <div
+          role="tablist"
+          aria-label={`${name}'s settings`}
+          className="sticky top-0 z-10 -mx-3 flex flex-wrap gap-1.5 bg-canvas px-3 py-2"
+        >
+          {SETTINGS_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`agent-tab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls="agent-tab-panel"
+              onClick={() => pick(t.id)}
+              className={clsx(
+                "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold",
+                tab === t.id ? "agent-tab-on shadow-sm" : "agent-tab text-ink-2 hover:text-ink",
+              )}
+            >
+              <t.icon className={clsx("size-3.5", tab === t.id && "text-sun-line")} aria-hidden />
+              {t.label}
+            </button>
+          ))}
+        </div>
 
-        <section className={card}>
-          {head(<AudioLines className="size-4" />, "bg-surface-2 text-ink", "Voice", voiceLabel(caller.voice), voiceOpen, () =>
-            setVoiceOpen((o) => !o),
-          )}
-          {voiceOpen && (
-            <div className="border-t border-line px-3.5 py-3">
+        {tab === "call" && (
+          <section id="agent-tab-panel" role="tabpanel" aria-labelledby="agent-tab-call" className={card}>
+            {head(CALL_SETUP_COPY.title, CALL_SETUP_COPY.summary(name, props.setup))}
+            {props.loaded && (
+              <div className="px-4 py-3.5">
+                <CallSetupSettings
+                  key={`${caller.role ?? "sales"}|${caller.name}|${props.scripts[0]?.name ?? ""}|${props.setup.audience}|${props.setup.reason}`}
+                  caller={caller}
+                  business={props.business}
+                  setup={props.setup}
+                  editable={props.mayCoach}
+                  onSaved={props.onSetup}
+                />
+              </div>
+            )}
+          </section>
+        )}
+
+        {tab === "voice" && (
+          <section id="agent-tab-panel" role="tabpanel" aria-labelledby="agent-tab-voice" className={card}>
+            {head("Voice", voiceLabel(caller.voice))}
+            <div className="px-4 py-3.5">
               {props.mayCoach ? (
                 <VoicePicker
                   compact
@@ -1081,147 +1106,132 @@ function CoachSettings(props: {
               )}
               {status && <p className={clsx("mt-2 text-xs", status.ok ? "text-ink-2" : "text-danger")}>{status.text}</p>}
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
         {/* How particular words are said, for every agent (pronounce.ts, 26 Nov 2026, Martin). */}
-        <section className={card}>
-          {head(<SpellCheck className="size-4" />, "bg-surface-2 text-ink", "How words are said", pronounceSummary(words), wordsOpen, () =>
-            setWordsOpen((o) => !o),
-          )}
-          {wordsOpen && (
-            <div className="border-t border-line px-3.5 py-3">
+        {tab === "words" && (
+          <section id="agent-tab-panel" role="tabpanel" aria-labelledby="agent-tab-words" className={card}>
+            {head("How words are said", pronounceSummary(words))}
+            <div className="px-4 py-3.5">
               <PronounceSettings editable={props.mayCoach} onList={setWords} />
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
-        <section className={card}>
-          {head(
-            <MessageCircle className="size-4" />,
-            "bg-surface-2 text-ink",
-            DELIVERY_COPY.title,
-            DELIVERY_COPY.summary(props.delivery),
-            speakOpen,
-            () => setSpeakOpen((o) => !o),
-          )}
-          {speakOpen && (
-            <div className="border-t border-line px-3.5 py-3">
+        {tab === "speak" && (
+          <section id="agent-tab-panel" role="tabpanel" aria-labelledby="agent-tab-speak" className={card}>
+            {head(DELIVERY_COPY.title, DELIVERY_COPY.summary(props.delivery))}
+            <div className="px-4 py-3.5">
               <DeliverySettings delivery={props.delivery} editable={props.mayCoach} onSaved={props.onDelivery} />
               <div className="mt-3">
                 <BrainSettings caller={caller} editable={props.mayCoach} />
               </div>
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
-        <section className={card}>
-          <div className="flex items-center gap-3 px-3.5 pt-3">
-            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-sun text-sun-line" aria-hidden>
-              <ScrollText className="size-4" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-ink">Script</span>
-              <span className="block text-xs text-muted">{COACH_COPY.script(name)}</span>
-            </span>
-          </div>
-          <div className="space-y-3 px-3.5 pb-3.5 pt-3">
-            {props.loaded && props.scripts.length > 0 && (
-              <ScriptPicker
-                name={name}
-                sales={roleOfKey(caller.role ?? "sales") === "sales"}
-                scripts={props.scripts.map((s) =>
-                  s.id === null
-                    ? {
-                        ...s,
-                        lines: props.notes.length,
-                        locked: props.notes.filter((n) => n.locked).length,
-                        audience: props.setup.audience,
-                      }
-                    : s,
-                )}
-                editable={props.mayCoach}
-                onChanged={(r) => {
-                  props.onNotes(r.notes);
-                  props.onSetup(r.setup);
-                  props.onScripts(r.scripts);
-                }}
-              />
-            )}
-            {props.loaded && roleOfKey(caller.role ?? "sales") === "sales" && (
-              <ScriptFields
-                key={`${props.scripts[0]?.name ?? ""}|${JSON.stringify(props.setup.brief ?? null)}`}
-                setup={props.setup}
-                editable={props.mayCoach}
-                onSaved={props.onSetup}
-              />
-            )}
-            {(props.notes.length > 0 || props.mayCoach) && (
-              <p className="border-t border-line pt-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">More lines</p>
-            )}
-            {props.notes.length === 0 && <p className="rounded-xl bg-canvas px-3 py-2.5 text-xs text-muted">{COACH_COPY.empty(name)}</p>}
-            {locked.length > 0 && (
-              <div>
-                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-sun-ink">
-                  <Lock className="size-3" aria-hidden />
-                  {COACH_COPY.lockedTitle} · {locked.length}
-                </p>
-                <p className="mt-0.5 text-xs text-muted">{COACH_COPY.lockedNote(name)}</p>
-                <div className="mt-1.5 space-y-1 border-l-2 border-sun-line pl-2">
-                  {locked.map((n, i) => (
-                    <NoteRow
-                      key={n.id}
-                      n={i + 1}
-                      note={n}
-                      editable={props.mayCoach}
-                      fresh={props.fresh.has(n.id)}
-                      onNotes={props.onNotes}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-            {loose.length > 0 && (
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-                  {COACH_COPY.notesTitle} · {loose.length}
-                </p>
-                <ol className="mt-1.5 space-y-0.5">
-                  {loose.map((n, i) => (
-                    <li key={n.id}>
-                      <NoteRow n={i + 1} note={n} editable={props.mayCoach} fresh={props.fresh.has(n.id)} onNotes={props.onNotes} />
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            )}
-            {props.mayCoach && <AddScriptLine onNotes={props.onNotes} />}
-          </div>
-          {props.fixed.length > 0 && (
-            <div className="border-t border-line bg-canvas/60">
-              <button
-                type="button"
-                onClick={() => setFixedOpen((o) => !o)}
-                aria-expanded={fixedOpen}
-                className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-ink-2 hover:text-ink"
-              >
-                <ShieldCheck className="size-3.5 shrink-0 text-muted" aria-hidden />
-                <span className="flex-1">{COACH_COPY.fixedTitle}</span>
-                <ChevronDown className={clsx("size-3.5 shrink-0 transition-transform", fixedOpen && "rotate-180")} aria-hidden />
-              </button>
-              {fixedOpen && (
-                <ul className="space-y-1 px-3.5 pb-3 text-xs leading-snug text-ink-2">
-                  {props.fixed.map((f) => (
-                    <li key={f} className="flex gap-2">
-                      <span className="mt-1.5 size-1 shrink-0 rounded-full bg-muted" aria-hidden />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
+        {tab === "script" && (
+          <section id="agent-tab-panel" role="tabpanel" aria-labelledby="agent-tab-script" className={card}>
+            {head("Script", COACH_COPY.script(name))}
+            <div className="space-y-3 px-4 pb-4 pt-3.5">
+              {props.loaded && props.scripts.length > 0 && (
+                <ScriptPicker
+                  name={name}
+                  sales={roleOfKey(caller.role ?? "sales") === "sales"}
+                  scripts={props.scripts.map((s) =>
+                    s.id === null
+                      ? {
+                          ...s,
+                          lines: props.notes.length,
+                          locked: props.notes.filter((n) => n.locked).length,
+                          audience: props.setup.audience,
+                        }
+                      : s,
+                  )}
+                  editable={props.mayCoach}
+                  onChanged={(r) => {
+                    props.onNotes(r.notes);
+                    props.onSetup(r.setup);
+                    props.onScripts(r.scripts);
+                  }}
+                />
               )}
+              {props.loaded && roleOfKey(caller.role ?? "sales") === "sales" && (
+                <ScriptFields
+                  key={`${props.scripts[0]?.name ?? ""}|${JSON.stringify(props.setup.brief ?? null)}`}
+                  setup={props.setup}
+                  editable={props.mayCoach}
+                  onSaved={props.onSetup}
+                />
+              )}
+              {(props.notes.length > 0 || props.mayCoach) && (
+                <p className="border-t border-line pt-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">More lines</p>
+              )}
+              {props.notes.length === 0 && <p className="rounded-xl bg-canvas px-3 py-2.5 text-xs text-muted">{COACH_COPY.empty(name)}</p>}
+              {locked.length > 0 && (
+                <div>
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-sun-ink">
+                    <Lock className="size-3" aria-hidden />
+                    {COACH_COPY.lockedTitle} · {locked.length}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">{COACH_COPY.lockedNote(name)}</p>
+                  <div className="mt-1.5 space-y-1 border-l-2 border-sun-line pl-2">
+                    {locked.map((n, i) => (
+                      <NoteRow
+                        key={n.id}
+                        n={i + 1}
+                        note={n}
+                        editable={props.mayCoach}
+                        fresh={props.fresh.has(n.id)}
+                        onNotes={props.onNotes}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+              {loose.length > 0 && (
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                    {COACH_COPY.notesTitle} · {loose.length}
+                  </p>
+                  <ol className="mt-1.5 space-y-0.5">
+                    {loose.map((n, i) => (
+                      <li key={n.id}>
+                        <NoteRow n={i + 1} note={n} editable={props.mayCoach} fresh={props.fresh.has(n.id)} onNotes={props.onNotes} />
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+              {props.mayCoach && <AddScriptLine onNotes={props.onNotes} />}
             </div>
-          )}
-        </section>
+            {props.fixed.length > 0 && (
+              <div className="border-t border-line bg-canvas/60">
+                <button
+                  type="button"
+                  onClick={() => setFixedOpen((o) => !o)}
+                  aria-expanded={fixedOpen}
+                  className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-ink-2 hover:text-ink"
+                >
+                  <ShieldCheck className="size-3.5 shrink-0 text-muted" aria-hidden />
+                  <span className="flex-1">{COACH_COPY.fixedTitle}</span>
+                  <ChevronDown className={clsx("size-3.5 shrink-0 transition-transform", fixedOpen && "rotate-180")} aria-hidden />
+                </button>
+                {fixedOpen && (
+                  <ul className="space-y-1 px-3.5 pb-3 text-xs leading-snug text-ink-2">
+                    {props.fixed.map((f) => (
+                      <li key={f} className="flex gap-2">
+                        <span className="mt-1.5 size-1 shrink-0 rounded-full bg-muted" aria-hidden />
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </aside>
   );
@@ -1416,7 +1426,7 @@ function AddScriptLine({ onNotes }: { onNotes: (n: CoachNote[]) => void }) {
   };
   return (
     <div>
-      <div className="rounded-lg bg-canvas px-2.5 py-2 ring-1 ring-line focus-within:ring-sun-line">
+      <div className="agent-field rounded-lg px-2.5 py-2">
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}

@@ -20,7 +20,7 @@ import {
 import { saveCallSetup } from "@/lib/services/coaching";
 
 const box =
-  "mt-1 block w-full resize-none rounded-lg bg-surface px-2.5 py-1.5 text-[13px] leading-snug text-ink ring-1 ring-line placeholder:text-muted focus:outline-none focus:ring-sun-line disabled:bg-canvas disabled:text-muted";
+  "mt-1 block w-full resize-none agent-field rounded-lg px-3 py-2 text-[13px] leading-snug text-ink placeholder:text-muted focus:outline-none";
 
 type Draft = { goal: string; intro: string; dos: string; donts: string; close: string };
 const toDraft = (b: ScriptBrief): Draft => ({ ...b, dos: b.dos.join("\n"), donts: b.donts.join("\n") });
@@ -90,8 +90,8 @@ export function ScriptFields(props: { setup: CallSetup; editable: boolean; onSav
       {FIELDS.map((f) => (
         <label key={f.key} className="block">
           <span className="flex items-baseline justify-between gap-2">
-            <span className="text-[12px] font-semibold text-ink">{f.label}</span>
-            <span className="text-[11px] text-muted">{f.hint}</span>
+            <span className="text-[13px] font-semibold text-ink">{f.label}</span>
+            <span className="text-right text-[11px] text-ink-2">{f.hint}</span>
           </span>
           <textarea
             value={draft[f.key]}

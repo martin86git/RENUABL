@@ -2565,3 +2565,48 @@ html.sol-phone-open .dock-lip {
     background-color: rgb(11 11 12 / 0.35);
   }
 }
+
+/*
+ * A voice agent's settings beside its chat (1 Dec 2026, Martin: "we need contrast here", light and dark alike). A box
+ * to type in was the card's own colour with a hairline, so it couldn't be told from the card. Each is mixed from the
+ * theme's own ink and surface, so it holds in the light look, dark mode and the admin skin without a colour of its own:
+ * a field is a tinted well with a firm edge that turns to the signal orange when typed in; a card has a firmer edge
+ * than a hairline; a tab not picked is outlined.
+ */
+.agent-field {
+  background: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent);
+  transition:
+    box-shadow 0.12s,
+    background-color 0.12s;
+}
+.agent-field:hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 48%, transparent);
+}
+.agent-field:focus,
+.agent-field:focus-within {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--sun-line);
+}
+.agent-field:disabled {
+  background: color-mix(in srgb, var(--ink) 9%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
+  color: var(--muted);
+}
+.agent-card {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent),
+    0 1px 2px rgb(0 0 0 / 0.06);
+}
+.agent-tab {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.agent-tab:hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 45%, transparent);
+}
+/* The tab picked is filled with the theme's ink, so it stands out on the light look and the dark alike. */
+.agent-tab-on {
+  background: var(--ink);
+  color: var(--canvas);
+}

@@ -17,8 +17,7 @@ import { changeScript } from "@/lib/services/coaching";
 
 type Changed = { notes: CoachNote[]; setup: CallSetup; scripts: ScriptLine[] };
 const KEY_OF = (s: ScriptLine) => s.id ?? "live";
-const input =
-  "min-w-0 flex-1 rounded-lg bg-surface px-2.5 py-1.5 text-[13px] text-ink ring-1 ring-line placeholder:text-muted focus:outline-none focus:ring-sun-line";
+const input = "min-w-0 agent-field flex-1 rounded-lg px-2.5 py-1.5 text-[13px] text-ink placeholder:text-muted focus:outline-none";
 const round = "grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink disabled:opacity-100";
 
 export function ScriptPicker(props: {
