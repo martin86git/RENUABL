@@ -1826,6 +1826,8 @@ alter table design_caller add column if not exists brain text;
 -- Its scripts (domain/design/call-scripts.ts): the name of the one in use (coach_notes and call_setup hold it), and the others filed away.
 alter table design_caller add column if not exists script_name text;
 alter table design_caller add column if not exists scripts jsonb;
+-- Roles (1 Dec 2026): the open script's description and the kinds of call it is used for; the others keep theirs in scripts.
+alter table design_caller add column if not exists script_meta jsonb;
 -- A business has two phone assistants (domain/install-call.ts CALLER_ROLES): 'sales' (every row made before) and
 -- 'admin', which rings sold customers to book their installation. One row a business a role.
 alter table design_caller add column if not exists role text not null default 'sales';

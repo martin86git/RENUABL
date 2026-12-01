@@ -3,7 +3,8 @@
  * panes"; 26 Nov 2026, Martin: "the chat should be on the left hand side, with a slim right hand panel emerging
  * depending on whats selected, and the ability of opening another panel to its right also… make the window taller").
  * The chat is on the left and always on show (1 Dec 2026, Martin: "I dont want any menu to take away from Gary's
- * chat"); its calls, its deals and its settings open as panels to its right, any of them together, in that order.
+ * chat"); its roles, its calls, its deals and its settings open as panels to its right, any of them together, in that
+ * order.
  * The window's left edge widens the chat, the divider at a panel's left edge moves room between it and what is left of
  * it, and the top edge changes the height; what was chosen is kept on the device. Pure, tested.
  */
@@ -13,7 +14,7 @@ export const COACH_WINDOW = {
   chat: { min: 340, max: 900 },
   height: { min: 420, max: 1400 },
   /** What each starts at, in pixels: slim panels, a roomy chat, a tall window. */
-  start: { calls: 400, deals: 340, settings: 340, chat: 460, height: 860 },
+  start: { roles: 340, calls: 400, deals: 340, settings: 340, chat: 460, height: 860 },
   /** Kept clear either side of the window, and above and below it. */
   gutterX: 32,
   gutterY: 96,
@@ -39,13 +40,14 @@ export function coachPlace(view: { width: number }, o: { besideCall: boolean; do
 /** A new key: sizes kept for the old layout (a wide pane left of the chat) aren't carried into this one. */
 export const COACH_WINDOW_KEY = "renuabl.design.coach-window-2";
 
-export type CoachPane = "calls" | "deals" | "settings";
+export type CoachPane = "roles" | "calls" | "deals" | "settings";
 
 /** The panels' order to the chat's right. */
-export const PANE_ORDER: readonly CoachPane[] = ["calls", "deals", "settings"];
+export const PANE_ORDER: readonly CoachPane[] = ["roles", "calls", "deals", "settings"];
 
 /** What the person chose, in pixels; null for a part never dragged. */
 export interface CoachSizes {
+  roles: number | null;
   calls: number | null;
   deals: number | null;
   settings: number | null;
@@ -53,7 +55,7 @@ export interface CoachSizes {
   height: number | null;
 }
 
-export const NO_SIZES: CoachSizes = { calls: null, deals: null, settings: null, chat: null, height: null };
+export const NO_SIZES: CoachSizes = { roles: null, calls: null, deals: null, settings: null, chat: null, height: null };
 
 const px = (raw: unknown, lo: number, hi: number): number | null =>
   typeof raw === "number" && Number.isFinite(raw) ? Math.round(Math.min(hi, Math.max(lo, raw))) : null;
@@ -63,6 +65,7 @@ export function cleanCoachSizes(raw: unknown): CoachSizes {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const { pane, chat, height } = COACH_WINDOW;
   return {
+    roles: px(r.roles, pane.min, pane.max),
     calls: px(r.calls, pane.min, pane.max),
     deals: px(r.deals, pane.min, pane.max),
     settings: px(r.settings, pane.min, pane.max),
@@ -74,6 +77,7 @@ export function cleanCoachSizes(raw: unknown): CoachSizes {
 export interface CoachLayout {
   chat: number;
   /** Each panel's width; 0 while it is closed. */
+  roles: number;
   calls: number;
   deals: number;
   settings: number;
@@ -100,7 +104,7 @@ export function coachLayout(
   const panes = openPanes(open);
   const room = Math.max(COACH_WINDOW.chat.min, view.width - gutterX - Math.max(0, taken));
   let chat = Math.min(sizes.chat ?? start.chat, room);
-  const widths: Record<CoachPane, number> = { calls: 0, deals: 0, settings: 0 };
+  const widths: Record<CoachPane, number> = { roles: 0, calls: 0, deals: 0, settings: 0 };
   for (const p of panes) widths[p] = sizes[p] ?? start[p];
   let over = chat + panes.reduce((n, p) => n + widths[p], 0) - room;
   for (const p of [...panes].reverse()) {
@@ -125,6 +129,7 @@ export function coachLayout(
   const height = Math.max(COACH_WINDOW.height.min, Math.min(sizes.height ?? start.height, view.height - gutterY));
   return {
     chat: Math.round(chat),
+    roles: Math.round(widths.roles),
     calls: Math.round(widths.calls),
     deals: Math.round(widths.deals),
     settings: Math.round(widths.settings),

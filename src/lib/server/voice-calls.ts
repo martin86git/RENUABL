@@ -85,7 +85,8 @@ import { loadBrand, publicProposal, tokenForJob } from "./design-proposal-repo";
 import { emailProvider, sendEmail } from "./email";
 import { alertNewLead, textStaff } from "./lead-alert";
 import { BRAIN_MODELS, modelOfBrain, testCallWords } from "@/lib/domain/design/caller";
-import { callSetupOf, callerOf, scriptFor } from "./design-caller-repo";
+import { callerOf, scriptFor } from "./design-caller-repo";
+import { cleanScriptPick, kindOfCall } from "@/lib/domain/design/call-scripts";
 import { pencilledLine, PENCILLED_WORDS, readInstallDay, cleanCallerKey, roleOfMode, type CallerKey } from "@/lib/domain/install-call";
 import { installDaysFor, pencilInstall } from "./design-install-call";
 import { voiceStanding, type VoiceStanding } from "@/lib/domain/design/add-ons";
@@ -182,6 +183,8 @@ export interface VoiceRow {
     teamAsk?: string;
     teamAbout?: string;
     agent?: string;
+    /** The role a person picked for the call (call-scripts.ts): a role's id, or "open". */
+    script?: string;
   };
   status: "waiting" | "calling" | "booked" | "done" | "stopped";
   attempts: number;
@@ -217,6 +220,8 @@ export async function queueCall(o: {
   teamAbout?: { text: string; by: string };
   /** Which sales agent it was handed to (its key), when not the first. */
   agent?: CallerKey;
+  /** The role picked for the call as it was handed over (`cleanScriptPick`); else its kind of call picks. */
+  script?: string | null;
   /** A time the customer picked (`askedWindow`): the call is held for it, else it rings at the next calling hour. */
   at?: { from: Date; until: Date };
 }): Promise<QueueResult> {
@@ -259,6 +264,7 @@ export async function queueCall(o: {
             ...(o.teamAsk ? { teamAsk: o.teamAsk.text } : {}),
             ...(o.teamAbout && !o.teamAsk ? { teamAbout: o.teamAbout.text } : {}),
             ...(o.agent && o.agent !== "sales" && o.mode !== "install" ? { agent: o.agent } : {}),
+            ...(cleanScriptPick(o.script) && o.mode !== "install" ? { script: cleanScriptPick(o.script) } : {}),
           }),
         ],
       );
@@ -315,6 +321,23 @@ export async function takeHomeLead(lead: HomeLead, call: boolean): Promise<void>
 const keyOfCall = (row: Pick<VoiceRow, "mode" | "lead">): CallerKey =>
   roleOfMode(row.mode) === "admin" ? "admin" : cleanCallerKey(row.lead?.agent);
 
+/**
+ * Which of the agent's roles a call takes (call-scripts.ts): the one a person picked as they handed it over, else the
+ * one its kind of call belongs to. A booking call is the post-sale agent's own, so it takes the one open.
+ */
+const roleOfCall = (row: Pick<VoiceRow, "mode" | "asked" | "lead">) =>
+  row.mode === "install"
+    ? null
+    : {
+        id: cleanScriptPick(row.lead?.script),
+        kind: kindOfCall({
+          inbound: Boolean(row.lead?.inbound),
+          asked: row.asked,
+          // Handed over by a person, a routine or the team's call back; a new lead rung by itself is none of these.
+          handed: Boolean(row.lead?.teamAsk || row.lead?.teamAbout || row.lead?.agent || /^(Asked for by the team|Routine:)/.test(row.lead?.source ?? "")),
+        }),
+      };
+
 /** For the customer's proposal page: whether "Call me" is offered, and who would call. Null when it isn't. */
 export async function callMeFor(businessId: string): Promise<{ assistant: string } | null> {
   if (!(await voiceOnFor(businessId).catch(() => false))) return null;
@@ -337,7 +360,7 @@ async function briefFor(row: VoiceRow): Promise<{
   const caller = await callerOf(row.business_id, role);
   // How the business has coached its assistant, read fresh for every call.
   // (the notes, the rules locked in and how it speaks: design-caller-repo.ts `scriptFor`)
-  const script = await scriptFor(row.business_id, role);
+  const script = await scriptFor(row.business_id, role, roleOfCall(row));
   if (row.mode === "install")
     return {
       token: null,
@@ -599,7 +622,7 @@ export async function handleToolCall(
         .map((s) => `${s.label} (date ${s.date}, time ${s.time})`)
         .join("; ")}.`;
     // A demo of RENUABL when the agent's objective says so (30 Nov 2026, Martin): the demo's email, invite and pipeline.
-    const demo = (await callSetupOf(row.business_id, keyOfCall(row)).catch(() => null))?.objective === "demo";
+    const demo = (await scriptFor(row.business_id, keyOfCall(row), roleOfCall(row)).catch(() => null))?.objective === "demo";
     if (demo) return bookDemoOnCall(row, slot, assistant, later);
     await said(row, "booked", { status: "booked", call_label: slot.label });
     await event(row, "booked", { outcome: "booked", summary: slot.label });

@@ -69,6 +69,7 @@ import { SetupWizard } from "./setup-wizard";
 import { openSetup } from "@/lib/services/setup";
 import { TeamChatButton, useTeamUnread } from "./team-chat";
 import { DayWeather, ProfileMenu, StaffSwitch, TopIcon } from "./shell-menus";
+import { setDarkMode, useApplyDarkMode, useDarkMode } from "@/lib/services/dark-mode";
 import { MoreProfile, MoreUsage } from "./more-sheet";
 import { RenuablMark } from "./business-loading";
 import { QuickCalc } from "./quick-calc";
@@ -499,6 +500,9 @@ function Shell({
   useEffect(() => {
     if (away) router.replace("/design");
   }, [away, router]);
+  // Dark mode, each person's own choice on the device (dark-mode.ts).
+  useApplyDarkMode();
+  const dark = useDarkMode();
   const [searching, setSearching] = useState(false);
   // Once the pad's top has scrolled under the top bar, the gap behind the lowered menu is filled with the pad's own
   // ground, so the page never shows through around it (14 Nov 2026, Martin).
@@ -1221,6 +1225,16 @@ function Shell({
             })}
             <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.16em] text-muted">RENUABL</p>
             {renuablLinks.map(linkRow)}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={dark}
+              onClick={() => setDarkMode(!dark)}
+              className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-base font-medium text-ink"
+            >
+              <span className="flex-1">Dark mode</span>
+              <span className="text-sm font-normal text-muted">{dark ? "On" : "Off"}</span>
+            </button>
             <div className="mt-4 flex items-center gap-3 border-t border-line px-3 pt-4 text-base">
               <SignOut className="font-medium text-ink-2" />
             </div>

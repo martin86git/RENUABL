@@ -6,7 +6,7 @@ const wide = { width: 1600, height: 1000 };
 describe("the phone assistant's window, sized", () => {
   it("starts tall with the chat roomy and the panels slim, closed panels taking nothing", () => {
     const l = coachLayout(NO_SIZES, ["deals"], wide);
-    expect(l).toEqual({ chat: 460, calls: 0, deals: 340, settings: 0, height: 860 });
+    expect(l).toEqual({ chat: 460, roles: 0, calls: 0, deals: 340, settings: 0, height: 860 });
     expect(l.deals).toBeLessThan(l.chat);
     expect(coachLayout(NO_SIZES, [], wide)).toMatchObject({ deals: 0, settings: 0 });
   });
@@ -23,6 +23,14 @@ describe("the phone assistant's window, sized", () => {
     const from = coachLayout(NO_SIZES, ["calls", "deals"], wide);
     // The deals' divider moves room between the deals and the calls to their left.
     expect(dragCoach(NO_SIZES, ["calls", "deals"], from, "deals", 40, 0)).toMatchObject({ calls: 440, deals: 300 });
+  });
+
+  it("opens the roles first beside the chat", () => {
+    const l = coachLayout(NO_SIZES, ["settings", "roles"], wide);
+    expect(l).toMatchObject({ chat: 460, roles: 340, calls: 0, deals: 0, settings: 340 });
+    const from = coachLayout(NO_SIZES, ["roles", "settings"], wide);
+    // The settings' divider moves room between the settings and the roles to their left.
+    expect(dragCoach(NO_SIZES, ["roles", "settings"], from, "settings", -40, 0)).toMatchObject({ roles: 300, settings: 380 });
   });
 
   it("stays inside a small screen, the furthest panel giving way first", () => {
@@ -45,10 +53,10 @@ describe("the phone assistant's window, sized", () => {
         { besideCall: false, dockedCall: true },
       ]) {
         const place = coachPlace(view, o);
-        const l = coachLayout(NO_SIZES, ["calls", "deals", "settings"], view, place.taken);
+        const l = coachLayout(NO_SIZES, ["roles", "calls", "deals", "settings"], view, place.taken);
         const docked = o.dockedCall ? COACH_WINDOW.dockedCall : 0;
         // Its left edge: the screen, less where its right edge stands, less everything in it.
-        const left = width - place.right - docked - (l.chat + l.calls + l.deals + l.settings);
+        const left = width - place.right - docked - (l.chat + l.roles + l.calls + l.deals + l.settings);
         expect(left).toBeGreaterThanOrEqual(14);
       }
     }
@@ -64,6 +72,7 @@ describe("the phone assistant's window, sized", () => {
 
   it("reads back only sensible sizes", () => {
     expect(cleanCoachSizes({ deals: 5, chat: "400", height: 99999, settings: 400.4 })).toEqual({
+      roles: null,
       calls: null,
       deals: COACH_WINDOW.pane.min,
       settings: 400,

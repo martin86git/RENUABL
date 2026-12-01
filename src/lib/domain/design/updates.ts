@@ -15,6 +15,16 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-01",
+    area: "Everywhere",
+    words: "Dark mode, under the cog: switch it on and RENUABL turns dark on this device.",
+  },
+  {
+    day: "2026-12-01",
+    area: "Voice agents",
+    words: "A voice agent now has roles, all live at once: each kind of call goes to its own role, with its own script and reason.",
+  },
+  {
+    day: "2026-12-01",
     area: "Calls",
     words: "A voice agent's window stays on screen with its calls, deals and settings open: the panels narrow to fit.",
   },

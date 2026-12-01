@@ -27,7 +27,16 @@ import {
   type CallObjective,
   type ScriptBrief,
 } from "@/lib/domain/design/call-setup";
-import { cleanScripts, liveName, type LiveScript, type SavedScript } from "@/lib/domain/design/call-scripts";
+import {
+  cleanScriptMeta,
+  cleanScripts,
+  liveName,
+  scriptForCall,
+  settleUses,
+  type CallKind,
+  type LiveScript,
+  type SavedScript,
+} from "@/lib/domain/design/call-scripts";
 import { dbConfigured, query } from "./db";
 
 export interface Caller {
@@ -238,20 +247,22 @@ export async function saveCallSetup(businessId: string, setup: CallSetup, by: st
 /** The agent's scripts (domain/design/call-scripts.ts): the one in use, and the others filed away. */
 export async function scriptBookOf(businessId: string, role: CallerKey = "sales"): Promise<{ live: LiveScript; saved: SavedScript[] }> {
   const rows = dbConfigured()
-    ? await query<{ coach_notes: unknown; call_setup: unknown; script_name: unknown; scripts: unknown }>(
-        `select coach_notes, call_setup, script_name, scripts from design_caller where business_id = $1 and role = $2`,
+    ? await query<{ coach_notes: unknown; call_setup: unknown; script_name: unknown; scripts: unknown; script_meta: unknown }>(
+        `select coach_notes, call_setup, script_name, scripts, script_meta from design_caller where business_id = $1 and role = $2`,
         [businessId, role],
       )
     : [];
   const r = rows[0];
-  return {
-    live: {
+  // Each kind of call settled on one role (call-scripts.ts), so what is shown is what calls do.
+  return settleUses(
+    {
       name: liveName(r?.script_name),
+      ...cleanScriptMeta(r?.script_meta),
       notes: cleanNotes(r?.coach_notes),
       setup: r?.call_setup ? cleanCallSetup(r.call_setup) : DEFAULT_CALL_SETUP,
     },
-    saved: cleanScripts(r?.scripts),
-  };
+    cleanScripts(r?.scripts),
+  );
 }
 
 /** The scripts after a change (one started, chosen, renamed or removed), kept together. The chat stays. */
@@ -262,10 +273,11 @@ export async function saveScriptBook(
   role: CallerKey = "sales",
 ): Promise<void> {
   await query(
-    `insert into design_caller (business_id, name, coach_notes, call_setup, script_name, scripts, updated_by, role)
-     values ($1, $2, $3, $4, $5, $6, $7, $8)
+    `insert into design_caller (business_id, name, coach_notes, call_setup, script_name, scripts, updated_by, role, script_meta)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      on conflict (business_id, role) do update set coach_notes = excluded.coach_notes, call_setup = excluded.call_setup,
-       script_name = excluded.script_name, scripts = excluded.scripts, updated_by = excluded.updated_by, updated_at = now()`,
+       script_name = excluded.script_name, scripts = excluded.scripts, script_meta = excluded.script_meta,
+       updated_by = excluded.updated_by, updated_at = now()`,
     [
       businessId,
       DEFAULT_CALLER,
@@ -275,6 +287,7 @@ export async function saveScriptBook(
       JSON.stringify(cleanScripts(book.saved)),
       by,
       role,
+      JSON.stringify(cleanScriptMeta(book.live)),
     ],
   );
 }
@@ -282,10 +295,14 @@ export async function saveScriptBook(
 /**
  * The agent's script as every call is given it, read fresh: the notes that guide how it talks, the rules locked in,
  * and how it speaks. Never throws: a call goes ahead with what could be read.
+ *
+ * `pick` says which of the agent's roles the call takes (call-scripts.ts `scriptForCall`): the one a person picked,
+ * else the one its kind of call belongs to. Without it (a test or training call) it is the one open beside the chat.
  */
 export async function scriptFor(
   businessId: string,
   role: CallerKey = "sales",
+  pick?: { kind?: CallKind; id?: string | null } | null,
 ): Promise<{
   coaching: string[];
   locked: string[];
@@ -298,18 +315,19 @@ export async function scriptFor(
   houseStyle: string[];
   pronounce: Pronunciation[];
 }> {
-  const [c, delivery, setup, prefs, pronounce] = await Promise.all([
-    coachingOf(businessId, role).catch(() => null),
+  const [book, delivery, prefs, pronounce] = await Promise.all([
+    scriptBookOf(businessId, role).catch(() => null),
     // If it can't be read, the call goes as calls always did.
     deliveryOf(businessId, role).catch(() => null),
-    callSetupOf(businessId, role).catch(() => DEFAULT_CALL_SETUP),
     // The owner's preferences from Sol's induction (sol-induction.ts): every voice agent follows them too.
     agentPrefs(businessId).catch(() => ({ business: [], owner: [] })),
     // How particular words are said, for every agent (pronounce.ts).
     pronunciationsOf(businessId).catch(() => []),
   ]);
+  const taken = book ? scriptForCall(book.live, book.saved, pick) : { notes: [], setup: DEFAULT_CALL_SETUP };
+  const setup = taken.setup;
   return {
-    ...scriptLines(c?.notes ?? []),
+    ...scriptLines(taken.notes),
     delivery,
     // Its name as the voice says it, who it rings and why (call-setup.ts).
     assistantSaid: setup.saidAs || null,

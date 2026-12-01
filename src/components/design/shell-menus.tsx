@@ -40,6 +40,7 @@ import type { ChatThread } from "@/lib/domain/design/chat";
 import { loadNotifications, loadWeather, markNotificationsRead, shortDate } from "@/lib/services/crm";
 import { lineTime, loadMessages } from "@/lib/services/chat";
 import { SignOut } from "./design-account";
+import { setDarkMode, useDarkMode } from "@/lib/services/dark-mode";
 import { staffView } from "./staff-view-as";
 import { MyCalendar } from "./my-calendar";
 import { ResizeGrip, useCalendarSize } from "./calendar-resize";
@@ -443,6 +444,7 @@ export function ProfileMenu(props: {
 }) {
   const [open, setOpen, box] = useWindow();
   const [meters, setMeters] = useState<MeterNow[] | null>(null);
+  const dark = useDarkMode();
   const usageHref = props.usage;
   useEffect(() => {
     if (!open || !usageHref) return;
@@ -541,6 +543,22 @@ export function ProfileMenu(props: {
               <ListChecks className="size-4" aria-hidden /> <span className="flex-1">Set up with Sol</span>
             </button>
           )}
+          {/* Dark mode, this person's own choice on this device (dark-mode.ts). */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={dark}
+            onClick={() => setDarkMode(!dark)}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-ink hover:bg-canvas"
+          >
+            <Moon className="size-4" aria-hidden /> <span className="flex-1">Dark mode</span>
+            <span
+              aria-hidden
+              className={clsx("flex h-5 w-9 items-center rounded-full p-0.5 transition-colors", dark ? "bg-sun-line" : "bg-line-strong")}
+            >
+              <span className={clsx("size-4 rounded-full bg-[#fff] shadow-sm transition-transform", dark && "translate-x-4")} />
+            </span>
+          </button>
           <div className="my-1 border-t border-line" />
           {row("Industry news", "/design/news", Newspaper)}
           {row("Updates", props.updates, Sparkles, props.unseen)}
