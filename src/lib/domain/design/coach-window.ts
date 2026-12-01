@@ -18,7 +18,24 @@ export const COACH_WINDOW = {
   /** Kept clear either side of the window, and above and below it. */
   gutterX: 32,
   gutterY: 96,
+  /** How far the window stands from the screen's right edge, in pixels: beside the floating bar on a wide screen, or
+   *  beside a call's own window; a small gap otherwise. */
+  right: { narrow: 16, bar: 80, call: 408 },
+  /** From this width the window stands beside the floating bar. */
+  wideFrom: 1024,
+  /** A call docked in the window, at its left. */
+  dockedCall: 352,
 } as const;
+
+/**
+ * Where the window's right edge stands, and how much width is spoken for before its parts are laid out: what its place
+ * takes past the usual gap, and a docked call.
+ */
+export function coachPlace(view: { width: number }, o: { besideCall: boolean; dockedCall: boolean }): { right: number; taken: number } {
+  const { right, wideFrom, gutterX, dockedCall } = COACH_WINDOW;
+  const at = view.width < wideFrom ? right.narrow : o.besideCall ? right.call : right.bar;
+  return { right: at, taken: at - gutterX / 2 + (o.dockedCall ? dockedCall : 0) };
+}
 
 /** A new key: sizes kept for the old layout (a wide pane left of the chat) aren't carried into this one. */
 export const COACH_WINDOW_KEY = "renuabl.design.coach-window-2";
@@ -73,11 +90,19 @@ export const openPanes = (open: readonly CoachPane[]): CoachPane[] => PANE_ORDER
 /**
  * The window as it is drawn in a browser window of this size: each part inside its limits, and the whole inside the
  * screen. When they don't fit side by side the panels give way first (the furthest right first), then the chat.
+ * `taken` is the width the window can't have (1 Dec 2026, Martin: "the menu is off screen on the left"): it stands
+ * clear of the floating bar on its right, and a call docked in it takes its own width, so with three parts open the
+ * chat's left side was pushed past the screen's edge.
  */
-export function coachLayout(sizes: CoachSizes, open: readonly CoachPane[], view: { width: number; height: number }): CoachLayout {
+export function coachLayout(
+  sizes: CoachSizes,
+  open: readonly CoachPane[],
+  view: { width: number; height: number },
+  taken = 0,
+): CoachLayout {
   const { start, gutterX, gutterY } = COACH_WINDOW;
   const panes = openPanes(open);
-  const room = Math.max(COACH_WINDOW.chat.min, view.width - gutterX);
+  const room = Math.max(COACH_WINDOW.chat.min, view.width - gutterX - Math.max(0, taken));
   let chat = Math.min(sizes.chat ?? start.chat, room);
   const widths: Record<CoachPane, number> = { roles: 0, calls: 0, deals: 0, settings: 0 };
   for (const p of panes) widths[p] = sizes[p] ?? start[p];
@@ -88,7 +113,19 @@ export function coachLayout(sizes: CoachSizes, open: readonly CoachPane[], view:
     widths[p] -= give;
     over -= give;
   }
-  if (over > 0) chat = Math.max(COACH_WINDOW.chat.min, chat - over);
+  if (over > 0) {
+    const give = Math.min(over, chat - COACH_WINDOW.chat.min);
+    chat -= give;
+    over -= give;
+  }
+  // Still too wide with every part at its least (a small screen with several panels open): each gives way in
+  // proportion, so the window ends at the screen's edge and nothing is cut off.
+  if (over > 0 && panes.length > 0) {
+    const total = chat + panes.reduce((n, p) => n + widths[p], 0);
+    const by = room / total;
+    chat *= by;
+    for (const p of panes) widths[p] *= by;
+  }
   const height = Math.max(COACH_WINDOW.height.min, Math.min(sizes.height ?? start.height, view.height - gutterY));
   return {
     chat: Math.round(chat),

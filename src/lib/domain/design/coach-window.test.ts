@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COACH_WINDOW, NO_SIZES, cleanCoachSizes, coachLayout, dragCoach } from "./coach-window";
+import { COACH_WINDOW, NO_SIZES, cleanCoachSizes, coachLayout, coachPlace, dragCoach } from "./coach-window";
 
 const wide = { width: 1600, height: 1000 };
 
@@ -41,6 +41,33 @@ describe("the phone assistant's window, sized", () => {
     expect(l.settings).toBe(COACH_WINDOW.pane.min);
     expect(l.deals).toBe(308);
     expect(l.height).toBe(700 - COACH_WINDOW.gutterY);
+  });
+
+  it("never runs off the left of the screen with its panels open, beside the floating bar", () => {
+    // Martin's screen: the chat, the calls and the settings open on a laptop.
+    for (const width of [1100, 1280, 1366, 1440]) {
+      const view = { width, height: 800 };
+      for (const o of [
+        { besideCall: false, dockedCall: false },
+        { besideCall: true, dockedCall: false },
+        { besideCall: false, dockedCall: true },
+      ]) {
+        const place = coachPlace(view, o);
+        const l = coachLayout(NO_SIZES, ["roles", "calls", "deals", "settings"], view, place.taken);
+        const docked = o.dockedCall ? COACH_WINDOW.dockedCall : 0;
+        // Its left edge: the screen, less where its right edge stands, less everything in it.
+        const left = width - place.right - docked - (l.chat + l.roles + l.calls + l.deals + l.settings);
+        expect(left).toBeGreaterThanOrEqual(14);
+      }
+    }
+    const place = coachPlace({ width: 1366 }, { besideCall: false, dockedCall: false });
+    expect(place).toEqual({ right: 80, taken: 64 });
+    const l = coachLayout(NO_SIZES, ["calls", "settings"], { width: 1366, height: 800 }, place.taken);
+    // Room for all three at their usual sizes: nothing gives way.
+    expect(l).toMatchObject({ chat: 460, calls: 400, settings: 340 });
+    const tight = coachLayout(NO_SIZES, ["calls", "settings"], { width: 1280, height: 800 }, place.taken);
+    expect(tight).toMatchObject({ chat: 460, calls: 400, settings: 324 });
+    expect(coachPlace({ width: 900 }, { besideCall: true, dockedCall: false }).right).toBe(16);
   });
 
   it("reads back only sensible sizes", () => {
