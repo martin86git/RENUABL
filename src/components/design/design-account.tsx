@@ -47,7 +47,7 @@ const input =
 const primary =
   "inline-flex h-11 items-center justify-center rounded-md bg-primary px-6 text-sm font-medium text-primary-ink hover:bg-forest disabled:bg-surface-2 disabled:text-muted";
 const textLink = "tap-area shrink-0 text-[13px] font-medium text-ink-2 underline underline-offset-4 hover:text-ink";
-const card = "rounded-lg bg-surface p-5 shadow-[var(--shadow-soft)] ring-1 ring-line sm:p-6";
+const card = "rounded-lg bg-surface p-4 shadow-[var(--shadow-soft)] ring-1 ring-line sm:p-6";
 const eyebrow = "text-[12px] font-medium uppercase tracking-[0.16em] text-forest";
 
 /** Who is using the designer, once the server has said. Null while it is being asked. */
@@ -691,22 +691,14 @@ export function DesignAccountPage() {
   };
 
   return (
-    <div className="theme-studio min-h-dvh pb-24">
-      <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line px-5 py-3 lg:px-10">
-        <Link href="/design" aria-label="Roof designer">
-          <Wordmark className="text-[17px]" />
-        </Link>
-        <span className="text-sm text-ink-2">Your account</span>
-        <Link href="/design/roof" className={`${primary} ml-auto h-10 px-5`}>
-          Back to the designer
-        </Link>
-      </header>
-      <main className="mx-auto w-full max-w-2xl space-y-6 px-5 pt-8">
+    // Inside the settings frame, which has the product's own header: no wordmark, eyebrow or way back of its own
+    // (1 Dec 2026, Martin: on a phone it read as a second page inside the pad).
+    <div className="pb-24">
+      <main className="w-full max-w-2xl space-y-5 sm:space-y-6">
         <div>
-          <p className={eyebrow}>Roof designer</p>
-          <h1 className="mt-2 text-[30px] leading-tight tracking-tight text-ink">{business.name}</h1>
-          <p className="mt-2 text-[14px] text-ink-2">
-            Signed in as {account.email}
+          <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-ink">{business.name}</h1>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-ink-2 sm:text-[14px]">
+            Signed in as <span className="break-all">{account.email}</span>
             {owner ? " (owner)" : ""}. Roofs, price lists and settings are shared with everyone in the business.
           </p>
         </div>
