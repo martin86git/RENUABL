@@ -1004,7 +1004,8 @@ function CoachSettings(props: {
   const { callsOn } = useCallerInfo();
   const caller = useCoachCaller();
   // One part at a time, picked from tabs across the top (1 Dec 2026, Martin: every accordion open made one long list
-  // to scroll). It opens on the name and reason, the first things a business sets, then where it was left.
+  // to scroll). Folder tabs, as a browser's (Martin: "i dont want them to be pills… like folder tabs - like google
+  // chrome"): the one picked is the page's own colour and joins it; the rest sit behind and narrow to make room. It opens on the name and reason, the first things a business sets, then where it was left.
   const [tab, setTab] = useState<SettingsTab>(() => {
     const kept = typeof window === "undefined" ? null : window.localStorage.getItem(SETTINGS_TAB_KEY);
     return SETTINGS_TABS.some((t) => t.id === kept) ? (kept as SettingsTab) : "call";
@@ -1023,7 +1024,8 @@ function CoachSettings(props: {
   const loose = props.notes.filter((n) => !n.locked);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const name = caller.name;
-  const card = "agent-card overflow-hidden rounded-2xl bg-surface";
+  // The page under the folder tabs: square at the top, where the tab picked joins it.
+  const card = "agent-page overflow-hidden rounded-b-2xl bg-surface";
   const head = (label: string, sub: string) => (
     <div className="border-b border-line px-4 py-3">
       <p className="text-[15px] font-semibold text-ink">{label}</p>
@@ -1048,7 +1050,7 @@ function CoachSettings(props: {
         <div
           role="tablist"
           aria-label={`${name}'s settings`}
-          className="sticky top-0 z-10 -mx-3 flex flex-wrap gap-1.5 bg-canvas px-3 py-2"
+          className="agent-folders sticky top-0 z-10 -mx-3 mb-0! flex items-end gap-0.5 bg-canvas px-3 pt-2"
         >
           {SETTINGS_TABS.map((t) => (
             <button
@@ -1059,13 +1061,14 @@ function CoachSettings(props: {
               aria-selected={tab === t.id}
               aria-controls="agent-tab-panel"
               onClick={() => pick(t.id)}
+              title={t.label}
               className={clsx(
-                "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold",
-                tab === t.id ? "agent-tab-on shadow-sm" : "agent-tab text-ink-2 hover:text-ink",
+                "agent-folder inline-flex items-center gap-1.5 text-[13px] font-semibold",
+                tab === t.id ? "agent-folder-on shrink-0" : "min-w-9 shrink",
               )}
             >
-              <t.icon className={clsx("size-3.5", tab === t.id && "text-sun-line")} aria-hidden />
-              {t.label}
+              <t.icon className={clsx("size-3.5 shrink-0", tab === t.id && "text-sun-line")} aria-hidden />
+              <span className="truncate">{t.label}</span>
             </button>
           ))}
         </div>

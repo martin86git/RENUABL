@@ -2571,7 +2571,7 @@ html.sol-phone-open .dock-lip {
  * to type in was the card's own colour with a hairline, so it couldn't be told from the card. Each is mixed from the
  * theme's own ink and surface, so it holds in the light look, dark mode and the admin skin without a colour of its own:
  * a field is a tinted well with a firm edge that turns to the signal orange when typed in; a card has a firmer edge
- * than a hairline; a tab not picked is outlined.
+ * than a hairline. The folder tabs over the page are below.
  */
 .agent-field {
   background: color-mix(in srgb, var(--ink) 5%, var(--surface));
@@ -2593,20 +2593,75 @@ html.sol-phone-open .dock-lip {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
   color: var(--muted);
 }
-.agent-card {
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent),
-    0 1px 2px rgb(0 0 0 / 0.06);
+/*
+ * Folder tabs over the page they open, as a browser draws them. A tab not picked sits behind: a shade darker than the
+ * ground, no edge. The one picked is the page itself: its colour, its edge on three sides, and a pixel lower so it
+ * covers the page top edge and the two read as one sheet. The curves at its feet flare out into the row.
+ */
+.agent-folders::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.75rem 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
 }
-.agent-tab {
+.agent-folder {
+  position: relative;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 0.7rem 0.7rem 0 0;
+  background: color-mix(in srgb, var(--ink) 9%, var(--canvas));
+  color: var(--ink-2);
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+.agent-folder:hover {
+  background: color-mix(in srgb, var(--ink) 15%, var(--canvas));
+  color: var(--ink);
+}
+.agent-folder-on,
+.agent-folder-on:hover {
+  z-index: 1;
+  height: 2.5rem;
+  margin: 0 0.3rem -1px;
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 16%, transparent);
+  color: var(--ink);
 }
-.agent-tab:hover {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 45%, transparent);
+.agent-folder-on:first-child {
+  margin-left: 0;
 }
-/* The tab picked is filled with the theme's ink, so it stands out on the light look and the dark alike. */
-.agent-tab-on {
-  background: var(--ink);
-  color: var(--canvas);
+.agent-folder-on::before,
+.agent-folder-on::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 0.6rem;
+  height: 0.6rem;
+  pointer-events: none;
+}
+.agent-folder-on::before {
+  right: 100%;
+  border-bottom-right-radius: 0.6rem;
+  border-right: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  box-shadow: 0.25rem 0.25rem 0 0.1rem var(--surface);
+}
+.agent-folder-on::after {
+  left: 100%;
+  border-bottom-left-radius: 0.6rem;
+  border-left: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  box-shadow: -0.25rem 0.25rem 0 0.1rem var(--surface);
+}
+.agent-folder-on:first-child::before {
+  display: none;
+}
+.agent-page {
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-top: 0;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
 }

@@ -16,7 +16,7 @@ export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-01",
     area: "Voice agents",
-    words: "A voice agent’s settings are now tabs across the top, and the boxes you type in stand out from the card, light or dark.",
+    words: "A voice agent’s settings are now folder tabs across the top, and the boxes you type in stand out from the card, light or dark.",
   },
   {
     day: "2026-11-30",
