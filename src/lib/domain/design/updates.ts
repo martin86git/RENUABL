@@ -15,6 +15,11 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-01",
+    area: "Voice agents",
+    words: "A voice agent’s chat always stays on show: its calls open beside it, and each panel closes with its own X.",
+  },
+  {
+    day: "2026-12-01",
     area: "Calls",
     words: "Voice agents never call anyone “New lead”: with no name on record they ask who they’re speaking with and keep it.",
   },

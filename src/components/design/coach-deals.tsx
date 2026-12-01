@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import clsx from "clsx";
-import { ArrowLeft, ChevronDown, Search, SquareKanban } from "lucide-react";
+import { ChevronDown, Search, SquareKanban, X } from "lucide-react";
 import {
   STANDING_WORDS,
   dealGroups,
@@ -116,18 +116,21 @@ export function CoachDeals(props: { picked: AssistantDeal | null; onPick: (d: As
 
   return (
     <aside aria-label={`${name}'s deals`} className="flex w-full shrink-0 flex-col bg-canvas sm:w-[var(--coach-deals)]">
-      <button
-        type="button"
-        onClick={props.onBack}
-        className="flex items-center gap-1.5 border-b border-line px-4 py-2.5 text-xs font-medium text-ink-2 hover:text-ink sm:hidden"
-      >
-        <ArrowLeft className="size-3.5" aria-hidden /> Back to the chat
-      </button>
-      <div className="border-b border-line bg-surface px-4 py-3">
+      <div className="border-b border-line bg-surface py-3 pl-4 pr-2.5">
         <p className="flex items-center gap-2 text-sm font-semibold text-ink">
           <SquareKanban className="size-4 text-sun-line" aria-hidden />
           {name}&apos;s deals
           <span className="ml-auto text-xs font-normal text-muted">{deals ? dealsSummary(deals) : "Loading…"}</span>
+          {/* Closed by its own X, not by its icon in the header (1 Dec 2026, Martin). */}
+          <button
+            type="button"
+            onClick={props.onBack}
+            aria-label={`Close ${name}'s deals`}
+            title="Close"
+            className="tap-area grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-canvas hover:text-ink"
+          >
+            <X className="size-3.5" aria-hidden />
+          </button>
         </p>
         {/* One search in the window while the list is short (14 Nov 2026, Martin's tidy-up: this box beside the contact
             search read as the same thing twice); a long list gets its own. */}
