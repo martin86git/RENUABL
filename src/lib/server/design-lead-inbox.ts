@@ -9,7 +9,9 @@ import { randomBytes } from "node:crypto";
 import { cleanCustomerInput } from "@/lib/domain/design/crm";
 import { normaliseMobile } from "@/lib/domain/contact";
 import {
+  LEAD_INBOX_OFF,
   LEAD_SCHEMA,
+  NOTED_ON_DEAL,
   PER_RUN,
   RECENT_SHOWN,
   SKIP_WORDS,
@@ -22,9 +24,12 @@ import {
   leadPrompt,
   leadTitle,
   readLeadEmail,
+  replyNote,
+  cleanKnown,
   skipByRule,
   type LeadEmail,
   type LeadInboxEntry,
+  type LeadInboxInput,
   type LeadInboxRun,
   type LeadInboxSettings,
   type LeadReading,
@@ -33,7 +38,7 @@ import {
 import { parseApiKey, redactSecrets } from "./bill-reader";
 import { readWithClaude } from "./claude-reader";
 import { query, transaction } from "./db";
-import { createCustomer, createJob, record } from "./design-crm-repo";
+import { createCustomer, createJob, record, setJobOwner } from "./design-crm-repo";
 import { findCustomerByMobile } from "./renuabl-crm";
 import { GmailOff, searchMessages, type GmailMessage } from "./gmail";
 import { autocomplete, placeAddress } from "./google-places";
@@ -60,15 +65,18 @@ export async function leadInboxOf(businessId: string): Promise<LeadInboxState> {
     onAt: string | null;
     lastRunAt: string | null;
     lastRun: LeadInboxRun | null;
+    giveTo: string | null;
+    known: string;
   }>(
-    `select owner_email as owner, address, label, is_on as on, ${moment("on_at")} as "onAt", ${moment("last_run_at")} as "lastRunAt", last_run as "lastRun"
+    `select owner_email as owner, address, label, is_on as on, ${moment("on_at")} as "onAt", ${moment("last_run_at")} as "lastRunAt", last_run as "lastRun",
+            give_to as "giveTo", when_known as known
        from design_lead_inbox where business_id = $1`,
     [businessId],
   );
   const r = rows[0];
-  if (!r) return { settings: { on: false, owner: null, address: null, label: null, onAt: null }, lastRunAt: null, lastRun: null };
+  if (!r) return { settings: LEAD_INBOX_OFF, lastRunAt: null, lastRun: null };
   return {
-    settings: { on: r.on, owner: r.owner, address: r.address, label: r.label, onAt: r.onAt },
+    settings: { on: r.on, owner: r.owner, address: r.address, label: r.label, onAt: r.onAt, giveTo: r.giveTo, known: cleanKnown(r.known) },
     lastRunAt: r.lastRunAt,
     lastRun: r.lastRun,
   };
@@ -84,13 +92,27 @@ export async function businessMailboxes(businessId: string): Promise<{ owner: st
   );
 }
 
+/** The business's people a new deal can be given to: email and name, the owner first. */
+export async function leadInboxPeople(businessId: string): Promise<{ email: string; name: string }[]> {
+  const rows = await query<{ email: string; first: string | null; last: string | null }>(
+    `select lower(email) as email, first_name as first, last_name as last from business_members
+      where business_id = $1 order by (role = 'owner') desc, created_at`,
+    [businessId],
+  );
+  return rows.map((r) => ({ email: r.email, name: [r.first, r.last].filter(Boolean).join(" ").trim() || r.email.split("@")[0] }));
+}
+
+const isMember = async (businessId: string, email: string) =>
+  (await query(`select 1 from business_members where business_id = $1 and lower(email) = $2`, [businessId, email.toLowerCase()])).length >
+  0;
+
 /**
  * Keeps the setting. The mailbox must be one a member of this business has connected; switching it on (or choosing
  * another mailbox or label) starts it from now, so nothing that came in before is taken. Answers a refusal in words.
  */
 export async function saveLeadInbox(
   businessId: string,
-  input: { on: boolean; owner: string | null; address: string | null; label: string | null },
+  input: LeadInboxInput,
   by: string,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   if (input.owner && input.address) {
@@ -99,16 +121,18 @@ export async function saveLeadInbox(
       return { ok: false, message: "That mailbox isn't connected in your business. Connect it in Email first." };
   }
   if (input.on && !input.address) return { ok: false, message: "Choose the mailbox your leads arrive in first." };
+  if (input.giveTo && !(await isMember(businessId, input.giveTo)))
+    return { ok: false, message: "New deals can only be given to someone in your business." };
   await query(
-    `insert into design_lead_inbox (business_id, owner_email, address, label, is_on, on_at, by_email, updated_at)
-       values ($1,$2,$3,$4,$5, case when $5 then now() end, $6, now())
+    `insert into design_lead_inbox (business_id, owner_email, address, label, is_on, on_at, by_email, updated_at, give_to, when_known)
+       values ($1,$2,$3,$4,$5, case when $5 then now() end, $6, now(), $7, $8)
      on conflict (business_id) do update set
        on_at = case when excluded.is_on and (not design_lead_inbox.is_on or design_lead_inbox.address is distinct from excluded.address
                   or design_lead_inbox.label is distinct from excluded.label) then now()
                   when excluded.is_on then design_lead_inbox.on_at else null end,
        owner_email = excluded.owner_email, address = excluded.address, label = excluded.label, is_on = excluded.is_on,
-       by_email = excluded.by_email, updated_at = now()`,
-    [businessId, input.owner, input.address, input.label, input.on, by.toLowerCase()],
+       by_email = excluded.by_email, updated_at = now(), give_to = excluded.give_to, when_known = excluded.when_known`,
+    [businessId, input.owner, input.address, input.label, input.on, by.toLowerCase(), input.giveTo?.toLowerCase() ?? null, input.known],
   );
   return { ok: true };
 }
@@ -228,6 +252,7 @@ async function takeLead(
   mailbox: string,
   existing: string | null,
   place: LeadInboxDeps["place"],
+  giveTo: string | null = null,
 ): Promise<{ customerId: string; jobId: string } | "full"> {
   const email = leadEmailOf(e, r) || null;
   const mobile = r.mobile ? normaliseMobile(r.mobile) : null;
@@ -270,7 +295,35 @@ async function takeLead(
   await transaction((q) =>
     record(q, businessId, { customerId: cid, jobId, kind: "note", text: leadNote(e, r, mailbox), by: LEAD_INBOX_BY }),
   );
+  // Given to whoever the business chose, while they are still one of its people.
+  if (giveTo && (await isMember(businessId, giveTo))) await setJobOwner(businessId, jobId, giveTo.toLowerCase(), LEAD_INBOX_BY);
   return { customerId: cid, jobId };
+}
+
+/** The newest deal that isn't lost of the customer with this email (else this customer id). */
+async function openDealOf(
+  businessId: string,
+  who: { email?: string | null; customerId?: string },
+): Promise<{ customerId: string; jobId: string } | null> {
+  const rows = await query<{ customerId: string; jobId: string }>(
+    `select j.customer_id as "customerId", j.id as "jobId" from design_jobs j
+       join design_customers c on c.business_id = j.business_id and c.id = j.customer_id
+      where j.business_id = $1 and j.stage <> 'lost' and (c.id = $2 or ($3 <> '' and lower(c.email) = $3))
+      order by j.created_at desc limit 1`,
+    [businessId, who.customerId ?? "", (who.email ?? "").toLowerCase()],
+  );
+  return rows[0] ?? null;
+}
+
+/** Puts a known customer's email on their open deal as a note; false when the deal can't be found. */
+async function noteOnDeal(businessId: string, e: LeadEmail, mailbox: string, who: { email?: string | null; customerId?: string }) {
+  const deal = await openDealOf(businessId, who);
+  if (!deal) return false;
+  await transaction((q) =>
+    record(q, businessId, { customerId: deal.customerId, jobId: deal.jobId, kind: "note", text: replyNote(e, mailbox), by: LEAD_INBOX_BY }),
+  );
+  await finish(businessId, e.id, "skipped", NOTED_ON_DEAL, deal.customerId, deal.jobId);
+  return true;
 }
 
 /**
@@ -340,6 +393,14 @@ export async function syncLeadInbox(businessId: string, deps: LeadInboxDeps = {}
     try {
       const rule = skipByRule(e, { ownAddresses, openDealFor: (a) => openFor.get(a) === true, labelled: Boolean(settings.label) });
       if (rule) {
+        if (
+          rule === "customer" &&
+          settings.known === "note" &&
+          (await noteOnDeal(businessId, e, settings.address, { email: contactOf(e)?.email }))
+        ) {
+          run.skipped++;
+          continue;
+        }
         await skip(rule);
         continue;
       }
@@ -362,10 +423,14 @@ export async function syncLeadInbox(businessId: string, deps: LeadInboxDeps = {}
       }
       const known = await knownCustomer(businessId, email, mobile);
       if (known?.open) {
+        if (settings.known === "note" && (await noteOnDeal(businessId, e, settings.address, { customerId: known.id }))) {
+          run.skipped++;
+          continue;
+        }
         await skip("customer");
         continue;
       }
-      const made = await takeLead(businessId, e, reading, settings.address, known?.id ?? null, deps.place);
+      const made = await takeLead(businessId, e, reading, settings.address, known?.id ?? null, deps.place, settings.giveTo);
       if (made === "full") {
         await skip("full");
         continue;

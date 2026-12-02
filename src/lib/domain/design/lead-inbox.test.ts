@@ -148,7 +148,11 @@ describe("settings and the search", () => {
       owner: "sam@x.example",
       address: "sales@x.example",
       label: "Leads",
+      giveTo: null,
+      known: "skip",
     });
+    expect(cleanLeadInboxInput({ giveTo: " Jo@X.example ", known: "note" })).toMatchObject({ giveTo: "jo@x.example", known: "note" });
+    expect(cleanLeadInboxInput({ giveTo: "not an email", known: "anything" })).toMatchObject({ giveTo: null, known: "skip" });
     expect(cleanLeadInboxInput({ on: true, owner: "sam@x.example" }).on).toBe(false);
   });
 
