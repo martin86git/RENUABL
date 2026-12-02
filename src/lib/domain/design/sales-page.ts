@@ -43,7 +43,9 @@ export const SALES_HERO = {
    * 'Your solar business just got a Brain and a voice'. Then underneath intelligent solar software for retailers and
    * installers." The second line is drawn orange; joined, the two read as one sentence (site-call reads them so).
    */
-  headline: ["Your solar business just got a brain", "and a voice."],
+  headline: ["Your solar business just got a brain", "…and a voice."],
+  /** The words of the first line drawn orange, as the second line is ("Just got a brain should be in the orange highlight"). */
+  headlineLit: "just got a brain",
   /**
    * 1 Dec 2026, Martin, after customer feedback: AI selling to customers read as forward and daunting, and the page felt
    * like a lot. The lead is now AI-assisted solar design; the voice is a helper that takes admin calls off the team, not
@@ -1199,7 +1201,7 @@ export const CLOSING = {
 /** Every line of copy on the page, for the test that checks it. */
 /** The bar that follows you down the page once the hero has gone (18 Nov 2026, Martin: it was "lack luster"). */
 export const STICKY = {
-  line: "Your solar business just got a brain and a voice.",
+  line: "Your solar business just got a brain …and a voice.",
   offer: `${PLAN_WORDS.firstMonth}. Cancel any time.`,
   close: "Put the sign-up bar away",
 } as const;
