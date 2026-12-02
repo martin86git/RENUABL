@@ -39,15 +39,17 @@ export const SALES_HERO = {
   /**
    * 2 Dec 2026, Martin: "update the headline to something that allows us to appeal to both installers and retailers";
    * of four options he chose this one. "Solar just got a brain. …and a voice." is off the hero (keep it for ads).
-   * The same day: "Perhaps add something about intelligence?", then "Yes but keep powered by AI also".
+   * The same day: "Perhaps add something about intelligence?", then "Yes but keep powered by AI also"; then "What about
+   * 'Your solar business just got a Brain and a voice'. Then underneath intelligent solar software for retailers and
+   * installers." The second line is drawn orange; joined, the two read as one sentence (site-call reads them so).
    */
-  headline: ["The intelligent solar platform for retailers and installers,", "powered by AI."],
+  headline: ["Your solar business just got a brain", "and a voice."],
   /**
    * 1 Dec 2026, Martin, after customer feedback: AI selling to customers read as forward and daunting, and the page felt
    * like a lot. The lead is now AI-assisted solar design; the voice is a helper that takes admin calls off the team, not
    * a sales force. Don't call it a sales force or say it sells, without asking.
    */
-  sub: "Solar design, with AI beside you.",
+  sub: "Intelligent solar software for retailers and installers.",
   /** Sol and the voice agents both named (17 Nov 2026, Martin: the home page shouldn't only be about Sol). */
   line: "Lay the system on today's roof photo and it's priced as you draw. Sol checks the strings and the rules, and a voice assistant takes the admin calls off your plate, so you spend your time with customers.",
   cta: "Get started",
@@ -1197,7 +1199,7 @@ export const CLOSING = {
 /** Every line of copy on the page, for the test that checks it. */
 /** The bar that follows you down the page once the hero has gone (18 Nov 2026, Martin: it was "lack luster"). */
 export const STICKY = {
-  line: "The intelligent solar platform, powered by AI.",
+  line: "Your solar business just got a brain and a voice.",
   offer: `${PLAN_WORDS.firstMonth}. Cancel any time.`,
   close: "Put the sign-up bar away",
 } as const;

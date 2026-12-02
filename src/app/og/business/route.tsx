@@ -115,19 +115,15 @@ export function GET() {
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- drawn by ImageResponse, not the browser */}
         <img src={LOGO_PNG} width={265} height={60} alt="" />
-        <div
-          style={{ display: "flex", flexWrap: "wrap", marginTop: 40, fontSize: 48, lineHeight: 1.05, letterSpacing: -2, fontWeight: 600 }}
-        >
-          {SALES_HERO.headline[0].split(" ").map((word, i) => (
-            <span key={i} style={{ marginRight: 10, color: word === "intelligent" ? ORANGE : undefined }}>
-              {word}
-            </span>
-          ))}
+        <div style={{ display: "flex", marginTop: 40, fontSize: 52, lineHeight: 1.05, letterSpacing: -2, fontWeight: 600 }}>
+          {SALES_HERO.headline[0]}
         </div>
-        <div style={{ display: "flex", marginTop: 6, fontSize: 48, lineHeight: 1.05, letterSpacing: -2, fontWeight: 600, color: ORANGE }}>
+        <div style={{ display: "flex", marginTop: 6, fontSize: 52, lineHeight: 1.05, letterSpacing: -2, fontWeight: 600, color: ORANGE }}>
           {SALES_HERO.headline[1]}
         </div>
-        <div style={{ display: "flex", marginTop: 14, fontSize: 24, color: "rgba(255,255,255,0.6)" }}>{SALES_HERO.sub}</div>
+        <div style={{ display: "flex", marginTop: 14, maxWidth: 420, fontSize: 22, lineHeight: 1.3, color: "rgba(255,255,255,0.6)" }}>
+          {SALES_HERO.sub}
+        </div>
       </div>
     </div>,
     SIZE,
