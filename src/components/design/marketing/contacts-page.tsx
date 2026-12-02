@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, FileSpreadsheet, Loader2, Pencil, Search, Upload, X } from "lucide-react";
+import { Check, FileSpreadsheet, Folder, Loader2, Pencil, Search, Trash2, Upload, UserPlus, Users, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, cn } from "@/components/ui/primitives";
 import {
@@ -24,6 +24,7 @@ import {
 } from "@/lib/services/marketing";
 import { AddEmails } from "./add-emails";
 import { CrmImport } from "./crm-import";
+import { ListsDrawer } from "./lists-drawer";
 
 const box = "rounded-2xl bg-surface p-5 shadow-[var(--shadow-soft)]";
 const field = "h-10 w-full rounded-lg border border-line bg-surface px-3 text-[14px] outline-none focus:border-ink/40";
@@ -56,15 +57,21 @@ export function MarketingContactsPage() {
 
   const c = view?.counts;
   const openFile = view?.imports.find((f) => f.id === file);
+  const openList = view?.lists.find((l) => l.id === list);
+  const show = (next: { list?: string; file?: string }) => (
+    setList(next.list ?? null),
+    setFile(next.file ?? null),
+    setOffset(0),
+    setPicked(new Set())
+  );
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <div>
-          <h1 className="text-[20px] font-semibold tracking-tight">Marketing contacts</h1>
-          <p className="text-[12px] text-muted">
-            Only contacts with express or inferred consent, not unsubscribed or bounced, can be emailed. Nothing is sent from this page.
-          </p>
-        </div>
+      <h1 className="text-[20px] font-semibold tracking-tight">Marketing contacts</h1>
+      <p className="text-[12px] text-muted">
+        Only contacts with express or inferred consent, not unsubscribed or bounced, can be emailed. Nothing is sent from this page.
+      </p>
+
+      <div className={cn(box, "relative mt-4 flex flex-wrap items-center gap-2 px-4 py-2.5")}>
         {c && (
           <dl className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-muted">
             {(
@@ -83,147 +90,147 @@ export function MarketingContactsPage() {
             ))}
           </dl>
         )}
-      </div>
-
-      <div className={cn(box, "relative mt-4 flex flex-wrap items-center gap-2 px-3 py-2.5")}>
-        <ListsBar
-          view={view}
-          list={list}
-          onPick={(id) => (setList(id), setFile(null), setOffset(0), setPicked(new Set()))}
-          onChange={refresh}
-        />
         <div className="flex-1" />
-        <ImportedFiles
-          files={view?.imports ?? []}
-          open={file}
-          onOpen={(id) => (setFile(id), setList(null), setOffset(0), setPicked(new Set()))}
-          onChange={refresh}
-        />
         <CrmImport onDone={refresh} />
         <ImportCard onDone={refresh} />
       </div>
 
-      <div className={cn(box, "mt-3 p-0")}>
-        <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2.5">
-          <label className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
-            <input
-              value={q}
-              onChange={(e) => (setQ(e.target.value), setOffset(0))}
-              placeholder="Search email, name, company, mobile, state or source"
-              className={cn(field, "h-9 pl-9")}
-            />
-          </label>
-          {openFile && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-canvas px-3 py-1 text-[12px]">
-              <FileSpreadsheet className="size-3.5 text-muted" />
-              {openFile.fileName}
-              <button aria-label="Show everyone" onClick={() => (setFile(null), setOffset(0))} className="text-muted hover:text-ink">
-                <X className="size-3.5" />
-              </button>
-            </span>
+      <div className="mt-3 grid items-start gap-3 lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <ListsDrawer
+          view={view}
+          list={list}
+          file={file}
+          onEveryone={() => show({})}
+          onList={(id) => show({ list: id })}
+          onFile={(id) => show({ file: id })}
+          onChange={refresh}
+        />
+        <div className={cn(box, "min-w-0 p-0")}>
+          <Opened key={list ?? file ?? "everyone"} view={view} list={openList} file={openFile} onGone={() => show({})} onChange={refresh} />
+          <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2.5">
+            <label className="relative flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
+              <input
+                value={q}
+                onChange={(e) => (setQ(e.target.value), setOffset(0))}
+                placeholder="Search email, name, company, mobile, state or source"
+                className={cn(field, "h-9 pl-9")}
+              />
+            </label>
+            <span className="text-[13px] text-muted">{view ? `${n(view.total)} shown` : ""}</span>
+          </div>
+          {picked.size > 0 && view && (
+            <BulkBar ids={[...picked]} view={view} list={list} onDone={() => (setPicked(new Set()), refresh())} />
           )}
-          <span className="text-[13px] text-muted">{view ? `${n(view.total)} shown` : ""}</span>
-        </div>
-        {picked.size > 0 && view && <BulkBar ids={[...picked]} view={view} list={list} onDone={() => (setPicked(new Set()), refresh())} />}
-        {problem && <p className="px-5 py-3 text-[13px] text-danger">{problem}</p>}
-        {!view ? (
-          <p className="flex items-center gap-2 px-5 py-6 text-[13px] text-muted">
-            <Loader2 className="size-4 animate-spin" /> Loading
-          </p>
-        ) : view.contacts.length === 0 ? (
-          <p className="px-5 py-8 text-center text-[13px] text-muted">No contacts{q || list ? " match" : " yet. Import a sheet above"}.</p>
-        ) : (
-          <div className="max-h-[calc(100dvh-24rem)] min-h-[18rem] overflow-auto overscroll-contain">
-            <table className="w-full text-left text-[13px]">
-              <thead className="sticky top-0 z-10 bg-surface text-[12px] text-muted shadow-[inset_0_-1px_0_var(--line)]">
-                <tr>
-                  <th className="w-10 px-5 py-2">
-                    <input
-                      type="checkbox"
-                      aria-label="Pick every contact shown"
-                      checked={view.contacts.every((x) => picked.has(x.id))}
-                      onChange={(e) => setPicked(e.target.checked ? new Set([...picked, ...view.contacts.map((x) => x.id)]) : new Set())}
-                    />
-                  </th>
-                  <th className="py-2 pr-4 font-normal">Contact</th>
-                  <th className="py-2 pr-4 font-normal">Company</th>
-                  <th className="py-2 pr-4 font-normal">Mobile</th>
-                  <th className="py-2 pr-4 font-normal">State</th>
-                  <th className="py-2 pr-4 font-normal">Consent</th>
-                  <th className="py-2 pr-4 font-normal">Source</th>
-                  <th className="py-2 pr-5 font-normal">Lists</th>
-                </tr>
-              </thead>
-              <tbody>
-                {view.contacts.map((x) => {
-                  const why = notEmailedBecause(x);
-                  return (
-                    <tr key={x.id} className="border-b border-line last:border-0 hover:bg-canvas/60">
-                      <td className="px-5 py-2.5">
-                        <input
-                          type="checkbox"
-                          aria-label={`Pick ${x.email}`}
-                          checked={picked.has(x.id)}
-                          onChange={(e) => {
-                            const next = new Set(picked);
-                            if (e.target.checked) next.add(x.id);
-                            else next.delete(x.id);
-                            setPicked(next);
-                          }}
-                        />
-                      </td>
-                      <td className="py-2.5 pr-4">
-                        <p className="font-medium">{contactName(x)}</p>
-                        <p className="text-muted">{x.email}</p>
-                      </td>
-                      <td className="py-2.5 pr-4">{x.company ?? "--"}</td>
-                      <td className="py-2.5 pr-4 whitespace-nowrap">
-                        {x.mobile ? (
-                          <a href={`tel:${x.mobile}`} className="font-mono text-[12px] hover:underline">
-                            {mobileWords(x.mobile)}
-                          </a>
-                        ) : x.phone ? (
-                          <span className="font-mono text-[12px] text-muted" title="Other phone">
-                            {x.phone}
+          {problem && <p className="px-5 py-3 text-[13px] text-danger">{problem}</p>}
+          {!view ? (
+            <p className="flex items-center gap-2 px-5 py-6 text-[13px] text-muted">
+              <Loader2 className="size-4 animate-spin" /> Loading
+            </p>
+          ) : view.contacts.length === 0 ? (
+            <p className="px-5 py-8 text-center text-[13px] text-muted">
+              No contacts
+              {q
+                ? " match"
+                : list
+                  ? " on this list yet. Add emails above, or pick contacts under Everyone and add them"
+                  : file
+                    ? " left from this sheet"
+                    : " yet. Import a sheet above"}
+              .
+            </p>
+          ) : (
+            <div className="max-h-[calc(100dvh-24rem)] min-h-[18rem] overflow-auto overscroll-contain">
+              <table className="w-full text-left text-[13px]">
+                <thead className="sticky top-0 z-10 bg-surface text-[12px] text-muted shadow-[inset_0_-1px_0_var(--line)]">
+                  <tr>
+                    <th className="w-10 px-5 py-2">
+                      <input
+                        type="checkbox"
+                        aria-label="Pick every contact shown"
+                        checked={view.contacts.every((x) => picked.has(x.id))}
+                        onChange={(e) => setPicked(e.target.checked ? new Set([...picked, ...view.contacts.map((x) => x.id)]) : new Set())}
+                      />
+                    </th>
+                    <th className="py-2 pr-4 font-normal">Contact</th>
+                    <th className="py-2 pr-4 font-normal">Company</th>
+                    <th className="py-2 pr-4 font-normal">Mobile</th>
+                    <th className="py-2 pr-4 font-normal">State</th>
+                    <th className="py-2 pr-4 font-normal">Consent</th>
+                    <th className="py-2 pr-4 font-normal">Source</th>
+                    <th className="py-2 pr-5 font-normal">Lists</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {view.contacts.map((x) => {
+                    const why = notEmailedBecause(x);
+                    return (
+                      <tr key={x.id} className="border-b border-line last:border-0 hover:bg-canvas/60">
+                        <td className="px-5 py-2.5">
+                          <input
+                            type="checkbox"
+                            aria-label={`Pick ${x.email}`}
+                            checked={picked.has(x.id)}
+                            onChange={(e) => {
+                              const next = new Set(picked);
+                              if (e.target.checked) next.add(x.id);
+                              else next.delete(x.id);
+                              setPicked(next);
+                            }}
+                          />
+                        </td>
+                        <td className="py-2.5 pr-4">
+                          <p className="font-medium">{contactName(x)}</p>
+                          <p className="text-muted">{x.email}</p>
+                        </td>
+                        <td className="py-2.5 pr-4">{x.company ?? "--"}</td>
+                        <td className="py-2.5 pr-4 whitespace-nowrap">
+                          {x.mobile ? (
+                            <a href={`tel:${x.mobile}`} className="font-mono text-[12px] hover:underline">
+                              {mobileWords(x.mobile)}
+                            </a>
+                          ) : x.phone ? (
+                            <span className="font-mono text-[12px] text-muted" title="Other phone">
+                              {x.phone}
+                            </span>
+                          ) : (
+                            "--"
+                          )}
+                        </td>
+                        <td className="py-2.5 pr-4">{x.state ?? "--"}</td>
+                        <td className="py-2.5 pr-4">
+                          <span className={cn(why ? "text-muted" : "text-positive")} title={x.consentNote ?? undefined}>
+                            {why ?? CONSENT_WORDS[x.consent].label}
                           </span>
-                        ) : (
-                          "--"
-                        )}
-                      </td>
-                      <td className="py-2.5 pr-4">{x.state ?? "--"}</td>
-                      <td className="py-2.5 pr-4">
-                        <span className={cn(why ? "text-muted" : "text-positive")} title={x.consentNote ?? undefined}>
-                          {why ?? CONSENT_WORDS[x.consent].label}
-                        </span>
-                      </td>
-                      <td className="max-w-[14rem] truncate py-2.5 pr-4 text-muted">{x.source}</td>
-                      <td className="py-2.5 pr-5 text-muted">
-                        {x.lists
-                          .map((id) => view.lists.find((l) => l.id === id)?.name)
-                          .filter(Boolean)
-                          .join(", ") || "--"}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {view && view.total > 50 && (
-          <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3 text-[13px]">
-            <span className="text-muted">
-              {n(offset + 1)}–{n(Math.min(offset + 50, view.total))} of {n(view.total)}
-            </span>
-            <Button size="sm" variant="secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 50))}>
-              Back
-            </Button>
-            <Button size="sm" variant="secondary" disabled={offset + 50 >= view.total} onClick={() => setOffset(offset + 50)}>
-              Next
-            </Button>
-          </div>
-        )}
+                        </td>
+                        <td className="max-w-[14rem] truncate py-2.5 pr-4 text-muted">{x.source}</td>
+                        <td className="py-2.5 pr-5 text-muted">
+                          {x.lists
+                            .map((id) => view.lists.find((l) => l.id === id)?.name)
+                            .filter(Boolean)
+                            .join(", ") || "--"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {view && view.total > 50 && (
+            <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3 text-[13px]">
+              <span className="text-muted">
+                {n(offset + 1)}–{n(Math.min(offset + 50, view.total))} of {n(view.total)}
+              </span>
+              <Button size="sm" variant="secondary" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 50))}>
+                Back
+              </Button>
+              <Button size="sm" variant="secondary" disabled={offset + 50 >= view.total} onClick={() => setOffset(offset + 50)}>
+                Next
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -235,208 +242,120 @@ const mobileWords = (m: string) => (/^\+614\d{8}$/.test(m) ? `0${m.slice(3, 6)} 
 const dayWords = (iso: string) =>
   new Date(iso).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Melbourne" });
 
-/** The sheets the business imported: open one to see its contacts, or rename it. */
-function ImportedFiles({
-  files,
-  open,
-  onOpen,
-  onChange,
-}: {
-  files: ImportedFile[];
-  open: string | null;
-  onOpen: (id: string | null) => void;
-  onChange: () => void;
-}) {
-  const [editing, setEditing] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [msg, setMsg] = useState<string | null>(null);
-  const [shown, setShown] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!shown) return;
-    const away = (e: PointerEvent) => !wrap.current?.contains(e.target as Node) && setShown(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && !editing && setShown(false);
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", esc);
-    return () => (document.removeEventListener("pointerdown", away), document.removeEventListener("keydown", esc));
-  }, [shown, editing]);
-  if (!files.length) return null;
-  async function save(id: string) {
-    const r = await changeContacts({ do: "rename-import", import: id, name });
-    if (!r.ok) return setMsg(r.message);
-    setMsg(null);
-    setEditing(null);
-    onChange();
-  }
-  return (
-    <div ref={wrap} className="relative">
-      <button aria-expanded={shown} onClick={() => setShown(!shown)} className={cn(barButton, shown && "border-ink/40")}>
-        <FileSpreadsheet className="size-4 text-muted" />
-        Imported lists <span className="font-mono text-[12px] text-muted">{files.length}</span>
-        <ChevronDown className={cn("size-3.5 text-muted transition-transform", shown && "rotate-180")} />
-      </button>
-      {shown && (
-        <div className={cn(box, "absolute top-full right-0 z-30 mt-2 w-[min(36rem,calc(100vw-2rem))] p-0")}>
-          <p className="border-b border-line px-4 py-2.5 text-[12px] text-muted">Open one to see its contacts; the pencil renames it.</p>
-          <ul className="max-h-[22rem] overflow-auto">
-            {files.map((f) => (
-              <li
-                key={f.id}
-                className={cn(
-                  "flex flex-wrap items-center gap-3 border-b border-line px-4 py-2.5 last:border-0",
-                  open === f.id && "bg-canvas",
-                )}
-              >
-                <FileSpreadsheet className="size-4 shrink-0 text-muted" />
-                {editing === f.id ? (
-                  <form
-                    className="flex flex-1 items-center gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void save(f.id);
-                    }}
-                  >
-                    <input
-                      autoFocus
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      onKeyDown={(e) => e.key === "Escape" && setEditing(null)}
-                      aria-label="File name"
-                      className={cn(field, "h-9 max-w-md")}
-                    />
-                    <Button size="sm" type="submit" disabled={!name.trim()}>
-                      Save
-                    </Button>
-                    <button type="button" aria-label="Cancel" onClick={() => setEditing(null)} className="text-muted hover:text-ink">
-                      <X className="size-4" />
-                    </button>
-                  </form>
-                ) : (
-                  <>
-                    <button className="min-w-0 flex-1 text-left" onClick={() => (onOpen(open === f.id ? null : f.id), setShown(false))}>
-                      <p className="truncate text-[14px] font-medium hover:underline">{f.fileName}</p>
-                      <p className="text-[12px] text-muted">
-                        {dayWords(f.at)} · {f.by} · {CONSENT_WORDS[f.consent].label}
-                      </p>
-                    </button>
-                    <span className="text-[12px] text-muted">
-                      <span className="font-mono text-ink">{n(f.contacts || f.added + f.updated)}</span> contacts
-                      {f.contacts > 0 && (
-                        <>
-                          {" "}
-                          · <span className="font-mono text-ink">{n(f.withMobile)}</span> with a mobile
-                        </>
-                      )}
-                    </span>
-                    <button
-                      aria-label={`Rename ${f.fileName}`}
-                      title="Rename"
-                      onClick={() => (setEditing(f.id), setName(f.fileName))}
-                      className="tap-area grid size-8 place-items-center rounded-full text-muted hover:bg-canvas hover:text-ink"
-                    >
-                      <Pencil className="size-3.5" />
-                    </button>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-          {msg && <p className="px-4 pb-3 text-[13px] text-danger">{msg}</p>}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ListsBar({
+/**
+ * What is open, over its contacts: Everyone, a list or an imported sheet, with how many it holds and what can be
+ * done to it (a list: add emails, rename, remove; a sheet: rename).
+ */
+function Opened({
   view,
   list,
-  onPick,
+  file,
+  onGone,
   onChange,
 }: {
   view: ContactsView | null;
-  list: string | null;
-  onPick: (id: string | null) => void;
+  list: ContactsView["lists"][number] | undefined;
+  file: ImportedFile | undefined;
+  onGone: () => void;
   onChange: () => void;
 }) {
-  const [naming, setNaming] = useState<string | null>(null);
-  const [adding, setAdding] = useState<string | null>(null);
-  const chip = (on: boolean) =>
-    cn("h-8 rounded-full border px-3.5 text-[13px]", on ? "border-ink bg-ink text-canvas" : "border-line bg-surface hover:border-ink/40");
-  const current = view?.lists.find((l) => l.id === list);
+  const [name, setName] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const title = list?.name ?? file?.fileName ?? "Everyone";
+  const round = "tap-area grid size-8 place-items-center rounded-full text-muted hover:bg-canvas hover:text-ink";
+
+  async function rename() {
+    const r = await changeContacts(list ? { do: "rename-list", list: list.id, name } : { do: "rename-import", import: file?.id, name });
+    if (!r.ok) return setMsg(list ? "That name didn't save. Another list may already have it." : r.message);
+    setMsg(null);
+    setName(null);
+    onChange();
+  }
+  async function remove() {
+    if (!list || !confirm(`Remove the list "${list.name}"? Its contacts stay.`)) return;
+    await changeContacts({ do: "delete-list", list: list.id });
+    onGone();
+    onChange();
+  }
+
   return (
-    <>
-      <button className={chip(!list)} onClick={() => onPick(null)}>
-        Everyone
-      </button>
-      {view?.lists.map((l) => (
-        <button key={l.id} className={chip(list === l.id)} onClick={() => onPick(l.id)}>
-          {l.name} <span className="ml-1 font-mono text-[12px] opacity-70">{n(l.members)}</span>
-        </button>
-      ))}
-      {naming === null ? (
-        <button
-          className="h-8 rounded-full border border-dashed border-line-strong px-3.5 text-[13px] text-muted hover:text-ink"
-          onClick={() => setNaming("")}
-        >
-          New list
-        </button>
-      ) : (
-        <form
-          className="flex items-center gap-2"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const r = await changeContacts({ do: "new-list", name: naming });
-            if (r.ok) {
-              setNaming(null);
-              onChange();
-            }
-          }}
-        >
-          <input
-            autoFocus
-            value={naming}
-            onChange={(e) => setNaming(e.target.value)}
-            placeholder="List name"
-            className={cn(field, "h-8 w-44")}
-          />
-          <Button size="sm" type="submit" disabled={!naming.trim()}>
-            Add
-          </Button>
-          <button type="button" aria-label="Cancel" onClick={() => setNaming(null)} className="text-muted hover:text-ink">
-            <X className="size-4" />
-          </button>
-        </form>
-      )}
-      {current && (
-        <p className="order-last basis-full px-1 text-[12px] text-muted">
-          {n(current.members)} in {current.name}, {n(current.emailable)} of them can be emailed.{" "}
-          <button
-            className="underline underline-offset-4 hover:text-ink"
-            onClick={async () => {
-              if (!confirm(`Remove the list "${current.name}"? Its contacts stay.`)) return;
-              await changeContacts({ do: "delete-list", list: current.id });
-              onPick(null);
-              onChange();
+    <div className="border-b border-line px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-canvas text-muted">
+          {list ? <Folder className="size-4" /> : file ? <FileSpreadsheet className="size-4" /> : <Users className="size-4" />}
+        </span>
+        {name !== null ? (
+          <form
+            className="flex min-w-0 flex-1 items-center gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (name.trim()) void rename();
             }}
           >
-            Remove list
-          </button>
-          {" · "}
-          <button
-            className="font-medium text-ink underline underline-offset-4"
-            onClick={() => setAdding(adding === current.id ? null : current.id)}
-          >
+            <input
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setName(null)}
+              aria-label="Name"
+              className={cn(field, "h-9 max-w-md")}
+            />
+            <Button size="sm" type="submit" disabled={!name.trim()}>
+              Save
+            </Button>
+            <button type="button" aria-label="Cancel" onClick={() => setName(null)} className="text-muted hover:text-ink">
+              <X className="size-4" />
+            </button>
+          </form>
+        ) : (
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-[15px] font-semibold tracking-tight">{title}</h2>
+            <p className="text-[12px] text-muted">
+              {list ? (
+                <>
+                  {n(list.members)} contact{list.members === 1 ? "" : "s"} · {n(list.emailable)} can be emailed
+                </>
+              ) : file ? (
+                <>
+                  Imported {dayWords(file.at)} by {file.by} · {CONSENT_WORDS[file.consent].label} ·{" "}
+                  {n(file.contacts || file.added + file.updated)} contacts
+                  {file.contacts > 0 && <> · {n(file.withMobile)} with a mobile</>}
+                </>
+              ) : view ? (
+                <>
+                  Every contact you hold · {n(view.counts.emailable)} of {n(view.counts.total)} can be emailed
+                </>
+              ) : (
+                "Every contact you hold"
+              )}
+            </p>
+          </div>
+        )}
+        {name === null && list && (
+          <button onClick={() => setAdding(!adding)} aria-expanded={adding} className={cn(barButton, adding && "border-ink/40")}>
+            <UserPlus className="size-4" />
             Add emails
           </button>
-        </p>
-      )}
-      {current && adding === current.id && (
-        <div className="order-last basis-full">
-          <AddEmails listId={current.id} listName={current.name} onDone={onChange} onClose={() => setAdding(null)} />
+        )}
+        {name === null && (list || file) && (
+          <button aria-label={`Rename ${title}`} title="Rename" onClick={() => setName(title)} className={round}>
+            <Pencil className="size-3.5" />
+          </button>
+        )}
+        {name === null && list && (
+          <button aria-label={`Remove the list ${title}`} title="Remove list (its contacts stay)" onClick={remove} className={round}>
+            <Trash2 className="size-3.5" />
+          </button>
+        )}
+      </div>
+      {msg && <p className="mt-2 text-[12px] text-danger">{msg}</p>}
+      {list && adding && (
+        <div className="mt-3">
+          <AddEmails listId={list.id} listName={list.name} onDone={onChange} onClose={() => setAdding(false)} />
         </div>
       )}
-    </>
+    </div>
   );
 }
 

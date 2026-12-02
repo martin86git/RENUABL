@@ -15,6 +15,11 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-02",
+    area: "Marketing",
+    words: "Marketing lists are now filed in a column beside your contacts, with imported sheets under them, and a list can be renamed.",
+  },
+  {
+    day: "2026-12-02",
     area: "Deals",
     words: "A won deal shows in the Post sale pipeline only, not in Sales as well.",
   },
