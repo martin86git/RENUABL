@@ -10,7 +10,7 @@ import { SALES_HERO } from "@/lib/domain/design/sales-page";
  *
  * Sol is the focus (Martin: "a Sol where I can see more of the brain lines"): his whole sun-brain, large, on the right,
  * with two voice agents as glowing orbs on an orbit round him, purple and blue. On the left the real white wordmark
- * with its line, "Solar just got a brain.", "…and a voice." and the line under it. Every picture is read from the site's own files when it is made, so
+ * with its line, the headline (its last words in orange) and the line under it. Every picture is read from the site's own files when it is made, so
  * nothing is fetched over the network (the screenshot fetched before could fail and leave an empty frame).
  */
 export const dynamic = "force-static";
@@ -115,14 +115,11 @@ export function GET() {
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- drawn by ImageResponse, not the browser */}
         <img src={LOGO_PNG} width={265} height={60} alt="" />
-        <div style={{ display: "flex", marginTop: 40, fontSize: 88, lineHeight: 1, letterSpacing: -3.5, fontWeight: 600 }}>
+        <div style={{ display: "flex", marginTop: 40, fontSize: 54, lineHeight: 1.05, letterSpacing: -2, fontWeight: 600 }}>
           {SALES_HERO.headline[0]}
         </div>
-        <div style={{ display: "flex", fontSize: 88, lineHeight: 1.06, letterSpacing: -3.5, fontWeight: 600, color: ORANGE }}>
+        <div style={{ display: "flex", marginTop: 6, fontSize: 54, lineHeight: 1.05, letterSpacing: -2, fontWeight: 600, color: ORANGE }}>
           {SALES_HERO.headline[1]}
-        </div>
-        <div style={{ display: "flex", marginTop: 18, fontSize: 36, fontWeight: 600, letterSpacing: -1, color: "rgba(255,255,255,0.85)" }}>
-          {SALES_HERO.andVoice}
         </div>
         <div style={{ display: "flex", marginTop: 14, fontSize: 24, color: "rgba(255,255,255,0.6)" }}>{SALES_HERO.sub}</div>
       </div>

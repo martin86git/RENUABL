@@ -16,22 +16,22 @@ export const metadata: Metadata = {
     type: "website",
     siteName: "RENUABL",
     locale: "en_AU",
-    title: "Solar just got a brain.",
-    description: "RENUABL: the AI sales force for solar businesses.",
+    title: "Solar software for retailers and installers, powered by AI.",
+    description: "Solar design, with AI beside you. Design, quote, propose and install in one place.",
     url: "/",
     images: [
       {
         url: "/og/business",
         width: 1200,
         height: 630,
-        alt: "RENUABL: Solar just got a brain, and a voice. Sol, RENUABL's AI, with two voice agents orbiting him.",
+        alt: "RENUABL: solar software for retailers and installers, powered by AI. Sol, RENUABL's AI, with two voice agents orbiting him.",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Solar just got a brain.",
-    description: "RENUABL: the AI sales force for solar businesses.",
+    title: "Solar software for retailers and installers, powered by AI.",
+    description: "Solar design, with AI beside you. Design, quote, propose and install in one place.",
     images: ["/og/business"],
   },
 };

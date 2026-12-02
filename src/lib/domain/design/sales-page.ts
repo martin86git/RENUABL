@@ -36,9 +36,11 @@ export const SALES_HERO = {
    * Kept (30 Nov 2026, Martin: "Build a winning solar operation" was tried and put back: "i want to keep to solar just
    * got a brain. its catchier").
    */
-  headline: ["Solar just", "got a brain."],
-  /** Under the headline, smaller (18 Nov 2026, Martin): Sol is the brain, the voice agents the voice. */
-  andVoice: "…and a voice.",
+  /**
+   * 2 Dec 2026, Martin: "update the headline to something that allows us to appeal to both installers and retailers";
+   * of four options he chose this one. "Solar just got a brain. …and a voice." is off the hero (keep it for ads).
+   */
+  headline: ["Solar software for retailers and installers,", "powered by AI."],
   /**
    * 1 Dec 2026, Martin, after customer feedback: AI selling to customers read as forward and daunting, and the page felt
    * like a lot. The lead is now AI-assisted solar design; the voice is a helper that takes admin calls off the team, not
@@ -1187,14 +1189,14 @@ export const FILM = {
 } as const;
 
 export const CLOSING = {
-  headline: "Solar just got a brain. Your move.",
+  headline: "Built for retailers and installers. Your move.",
   sub: "Up and running today. Bring the whole team. Cancel any time.",
 } as const;
 
 /** Every line of copy on the page, for the test that checks it. */
 /** The bar that follows you down the page once the hero has gone (18 Nov 2026, Martin: it was "lack luster"). */
 export const STICKY = {
-  line: "Solar just got a brain.",
+  line: "Solar software, powered by AI.",
   offer: `${PLAN_WORDS.firstMonth}. Cancel any time.`,
   close: "Put the sign-up bar away",
 } as const;

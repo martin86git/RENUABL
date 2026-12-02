@@ -361,15 +361,10 @@ export function LivingHero() {
           voice agents. On a wide screen: the words and buttons on the left, Sol and his agents on the right. */}
       <div className="mx-auto grid max-w-[90rem] gap-x-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <div className="relative z-[2] order-1 text-center lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-end lg:text-left">
-          <h1 id="hero" className="text-[clamp(48px,6.4vw,116px)] font-semibold leading-[0.88] tracking-[-0.055em]">
+          <h1 id="hero" className="text-balance text-[clamp(38px,4.6vw,80px)] font-semibold leading-[0.98] tracking-[-0.045em]">
             <span className="block">{SALES_HERO.headline[0]}</span>
             <span className="block text-sun-line">{SALES_HERO.headline[1]}</span>
           </h1>
-          {/* …and a voice: the voice agents, the sales agent's wave speaking beside it. */}
-          <p className="mt-4 inline-flex items-center gap-3 text-[clamp(24px,2.8vw,44px)] font-semibold leading-none tracking-[-0.04em] text-ink-2">
-            {SALES_HERO.andVoice}
-            <Ray i={0} size={40} live={live} />
-          </p>
           <p className="mt-8 text-[clamp(20px,2.3vw,36px)] lg:mt-16 font-medium leading-tight tracking-[-0.025em] text-ink">
             {SALES_HERO.sub}
           </p>
