@@ -9,6 +9,7 @@ import type {
   HsPipeline,
   HsProperty,
   HubSpotMap,
+  OldDeals,
 } from "@/lib/domain/design/hubspot-import";
 import { ask } from "./crm";
 
@@ -33,3 +34,11 @@ export const bringFromHubSpot = (key: string, ids: string[], map: HubSpotMap) =>
 /** What bringing a few HubSpot deals in would do, with nothing written. */
 export const checkHubSpot = (key: string, ids: string[], map: HubSpotMap) =>
   ask<{ checks: HsCheck[] }>("/api/design/hubspot", { method: "POST", body: { do: "check", key, ids, map } });
+
+/** Open deals already brought in from HubSpot that are older than `months` with nothing on them since. */
+export const oldHubSpotDeals = (months: number) =>
+  ask<OldDeals & { months: number }>("/api/design/hubspot", { method: "POST", body: { do: "old", months } });
+
+/** Moves those deals to Lost. */
+export const loseOldHubSpot = (months: number) =>
+  ask<{ moved: number; months: number }>("/api/design/hubspot", { method: "POST", body: { do: "old-lost", months } });

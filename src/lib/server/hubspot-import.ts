@@ -49,6 +49,7 @@ import { typedFields } from "@/lib/domain/design/deal-sections";
 import { newId, query, transaction } from "./db";
 import { loadPrefs } from "./design-after-sale-repo";
 import { createCustomer, createJob, record } from "./design-crm-repo";
+import { OLD_MONTHS_DEFAULT, OLD_SAMPLE, cleanOldMonths, oldLostNote, type OldDeals } from "@/lib/domain/design/hubspot-import";
 
 /** Why HubSpot couldn't be read, in words for the business. */
 export class HubSpotProblem extends Error {}
@@ -199,7 +200,7 @@ export async function lookAtHubSpot(businessId: string, token: string): Promise<
     pipelines,
     properties,
     targets,
-    guess: { stages, fields: guessFields(targets, properties) },
+    guess: { stages, fields: guessFields(targets, properties), oldMonths: OLD_MONTHS_DEFAULT },
     deals: deals.slice(0, HUBSPOT_MAX_DEALS),
     already: deals.filter((d) => have.has(d.id)).map((d) => d.id),
     more,
@@ -591,4 +592,52 @@ export async function checkHubSpotDeals(businessId: string, token: string, ids: 
     }
   }
   return results;
+}
+
+/**
+ * Deals brought in from HubSpot that are still being sold (Lead, Designed, Proposal sent), were made over `months`
+ * ago, and have had nothing on their record in that time but the import's own note. A deal anyone has touched since
+ * (a call, an email, a note, a proposal) is left out.
+ */
+const OLD_OPEN = `
+  from design_jobs j
+  join design_customers c on c.business_id = j.business_id and c.id = j.customer_id
+ where j.business_id = $1 and j.stage in ('lead', 'designed', 'proposal')
+   and exists (select 1 from design_imports i where i.business_id = j.business_id and i.source = 'hubspot' and i.job_id = j.id)
+   and j.created_at < now() - make_interval(months => $2::int)
+   and not exists (
+     select 1 from design_activity a
+      where a.business_id = j.business_id and a.job_id = j.id and a.at >= now() - make_interval(months => $2::int)
+        and a.text not like 'Brought in from HubSpot%' and a.text not like 'Joined with this deal from HubSpot%')`;
+
+/** How many old open HubSpot deals are here, with the oldest few. Nothing is changed. */
+export async function oldOpenHubSpotDeals(businessId: string, months: number): Promise<OldDeals> {
+  await ensureTable();
+  const m = cleanOldMonths(months);
+  if (!m) return { count: 0, sample: [] };
+  const n = await query<{ n: number }>(`select count(*)::int as n ${OLD_OPEN}`, [businessId, m]);
+  const sample = await query<OldDeals["sample"][number]>(
+    `select c.name as customer, j.title, j.stage, to_char((j.created_at at time zone 'Australia/Melbourne')::date, 'YYYY-MM-DD') as "madeOn"
+       ${OLD_OPEN} order by j.created_at limit ${OLD_SAMPLE}`,
+    [businessId, m],
+  );
+  return { count: n[0]?.n ?? 0, sample };
+}
+
+/** Moves them to Lost, each with a line on its record saying why. Answers how many moved. */
+export async function loseOldHubSpotDeals(businessId: string, months: number, by: string): Promise<number> {
+  await ensureTable();
+  const m = cleanOldMonths(months);
+  if (!m) return 0;
+  return transaction(async (q) => {
+    const moved = await q<{ id: string; customerId: string }>(
+      `update design_jobs set stage = 'lost', sub_stage = null, updated_at = now()
+        where business_id = $1 and id in (select j.id ${OLD_OPEN})
+        returning id, customer_id as "customerId"`,
+      [businessId, m],
+    );
+    for (const d of moved)
+      await record(q, businessId, { customerId: d.customerId, jobId: d.id, kind: "stage", text: oldLostNote(m), by: by.toLowerCase() });
+    return moved.length;
+  });
 }

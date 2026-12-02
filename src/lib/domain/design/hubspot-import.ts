@@ -195,6 +195,29 @@ export interface HubSpotMap {
   stages: Record<string, StageChoice>;
   /** Our field key → the HubSpot property that fills it. */
   fields: Record<string, string>;
+  /**
+   * A deal still being sold in HubSpot (matched to Lead, Designed or Proposal sent) that was made more than this many
+   * months ago comes in as Lost (2 Dec 2026, Martin: leads five and six years old sat in the sales pipeline). 0 or
+   * absent: every deal keeps its matched stage.
+   */
+  oldMonths?: number;
+}
+
+/** How old an open deal may be before it comes in (or is moved) as Lost, in months; 0 is never. */
+export const OLD_MONTHS_CHOICES = [0, 3, 6, 12, 24, 36] as const;
+export const OLD_MONTHS_DEFAULT = 12;
+export const cleanOldMonths = (raw: unknown): number => ((OLD_MONTHS_CHOICES as readonly number[]).includes(Number(raw)) ? Number(raw) : 0);
+export const oldMonthsWords = (m: number): string => (m === 0 ? "Never" : m < 12 ? `${m} months` : m === 12 ? "1 year" : `${m / 12} years`);
+const OPEN: readonly JobStage[] = ["lead", "designed", "proposal"];
+
+/** Whether a deal at this stage, made then, is an old open one: still being sold and made over `months` ago. */
+export function isOldOpen(stage: JobStage, madeAt: string | null, months: number, today: Date): boolean {
+  if (!months || !OPEN.includes(stage) || !madeAt) return false;
+  const made = Date.parse(madeAt);
+  if (!Number.isFinite(made)) return false;
+  const cut = new Date(today);
+  cut.setUTCMonth(cut.getUTCMonth() - months);
+  return made < cut.getTime();
 }
 
 /** Our stage for a HubSpot stage, read from whether it is closed, its probability and its name. */
@@ -293,7 +316,7 @@ export function cleanHubSpotMap(raw: unknown, targets: readonly FieldTarget[]): 
   const fields: Record<string, string> = {};
   for (const [key, v] of Object.entries(bag(r.fields)).slice(0, 200))
     if (keys.has(key) && typeof v === "string" && /^[a-z0-9_]{1,100}$/.test(v)) fields[key] = v;
-  return { stages, fields };
+  return { stages, fields, oldMonths: cleanOldMonths(r.oldMonths) };
 }
 
 // ---------------------------------------------------------------------------
@@ -493,11 +516,16 @@ export function dealFromHubSpot(
     props: readonly HsProperty[];
     pipelines: readonly HsPipeline[];
     owners: readonly HsOwner[];
+    /** Now, for telling an old open deal (tests set it). */
+    today?: Date;
   },
 ): HsDeal | null {
   const p = deal.properties;
-  const stage = o.map.stages[p.dealstage ?? ""];
-  if (!stage || stage === "skip") return null;
+  const matched = o.map.stages[p.dealstage ?? ""];
+  if (!matched || matched === "skip") return null;
+  // Still open in HubSpot but made long ago: it is lost, not a lead to chase.
+  const old = isOldOpen(matched, hsMoment(p.createdate), o.map.oldMonths ?? 0, o.today ?? new Date());
+  const stage: JobStage = old ? "lost" : matched;
   const c = contact?.properties ?? {};
   const pipeline = o.pipelines.find((x) => x.id === p.pipeline);
   const hsStage = pipeline?.stages.find((s) => s.id === p.dealstage);
@@ -544,6 +572,9 @@ export function dealFromHubSpot(
     value !== null ? `Amount: $${value.toLocaleString("en-AU", { maximumFractionDigits: 2 })}` : "",
     closed ? `Close date: ${closed}` : "",
     hsDay(p.createdate) ? `Created in HubSpot: ${hsDay(p.createdate)}` : "",
+    old
+      ? `Still open in HubSpot (${STAGE_LABELS[matched]}) but made over ${oldMonthsWords(o.map.oldMonths ?? 0)} ago, so it came in as Lost.`
+      : "",
     owner ? `HubSpot owner: ${owner.name}${owner.email && owner.email !== owner.name ? ` (${owner.email})` : ""}` : "",
   ].filter(Boolean);
   // Every other property with something in it is kept in the note, so nothing typed in HubSpot is lost.
@@ -885,4 +916,33 @@ export function checkWhy(c: HsCheck): string {
     return `Joins ${c.into.title || "their deal"}${c.into.gapDays === null ? "" : `, ${c.into.gapDays} days apart`}.`;
   if (c.result === "failed") return c.why;
   return "";
+}
+
+// ---------------------------------------------------------------------------
+// Old open deals already brought in
+// ---------------------------------------------------------------------------
+
+/** One old open deal already here, for the list shown before any are moved. */
+export interface OldDeal {
+  customer: string;
+  title: string;
+  stage: JobStage;
+  /** The day it was made, YYYY-MM-DD. */
+  madeOn: string;
+}
+export interface OldDeals {
+  count: number;
+  /** The oldest few. */
+  sample: OldDeal[];
+}
+export const OLD_SAMPLE = 8;
+
+/** The record line on a deal moved to Lost for its age. */
+export const oldLostNote = (months: number) =>
+  `Moved to Lost: it came from HubSpot still open, was made over ${oldMonthsWords(months)} ago and nothing has happened on it since.`;
+
+/** What the page says of the old open deals found. */
+export function oldDealsWords(count: number, months: number): string {
+  if (!count) return `No open deals from HubSpot are older than ${oldMonthsWords(months)} with nothing on them since.`;
+  return `${count.toLocaleString("en-AU")} open deal${count === 1 ? "" : "s"} from HubSpot ${count === 1 ? "was" : "were"} made over ${oldMonthsWords(months)} ago with nothing on ${count === 1 ? "it" : "them"} since.`;
 }
