@@ -19,6 +19,12 @@ export const UPDATES: readonly Update[] = [
     words: "Lead inbox: connect another mailbox on the page, choose who each new deal goes to, and keep a customer's email on their deal.",
   },
   {
+    day: "2026-12-02",
+    area: "Deals",
+    words:
+      "Adding a stage asks only its name and where it goes. Bringing deals in from a sheet, you choose which of your stages each lands in.",
+  },
+  {
     day: "2026-12-01",
     area: "Everywhere",
     words: "Dark mode, under the cog: switch it on and RENUABL turns dark on this device.",
