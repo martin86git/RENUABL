@@ -15,6 +15,11 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-02",
+    area: "CRM",
+    words: "Bringing deals in: a stage two pipelines share, such as Installed, is offered under each of them.",
+  },
+  {
+    day: "2026-12-02",
     area: "Deals",
     words:
       "A deal's Network tab now works through the pre-approval, then the grid connection once installed, with the network's portal a press away.",

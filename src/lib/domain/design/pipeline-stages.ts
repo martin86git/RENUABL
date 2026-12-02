@@ -353,8 +353,9 @@ export function groupedStageChoices(
 /**
  * Every stage a deal can be put at, under the business's own pipelines in their order (2 Dec 2026, Martin, matching
  * HubSpot's stages on an import: "new deal signed is missing, which is from the post sale pipeline"): each pipeline's
- * stages as it shows them, a stage listed once (under the first pipeline that shows it), then any stage no pipeline
- * shows under "Other stages", so nothing the business has is left out.
+ * stages as it shows them, a stage shared by two pipelines listed under each (2 Dec 2026, Martin: "new install
+ * completed is missing from the post installation pipeline option": Installed ends Post sale and starts Post
+ * installation), then any stage no pipeline shows under "Other stages", so nothing the business has is left out.
  */
 export function pipelineStageChoices(
   pipelines: readonly { name: string; stages: readonly StageKey[] }[],
@@ -364,12 +365,10 @@ export function pipelineStageChoices(
   const seen = new Set<StageKey>();
   const groups: { name: string; choices: { key: StageKey; name: string; added: boolean }[] }[] = [];
   for (const p of pipelines) {
-    const choices = cleanStageKeys(p.stages, own)
-      .filter((k) => !seen.has(k))
-      .map((k) => {
-        seen.add(k);
-        return { key: k, name: stageName(k, own, names), added: !isJobStage(k) };
-      });
+    const choices = [...new Set(cleanStageKeys(p.stages, own))].map((k) => {
+      seen.add(k);
+      return { key: k, name: stageName(k, own, names), added: !isJobStage(k) };
+    });
     if (choices.length) groups.push({ name: p.name, choices });
   }
   const rest = stageChoices(own, names).filter((c) => !seen.has(c.key));

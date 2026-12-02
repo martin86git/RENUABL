@@ -222,7 +222,7 @@ describe("the business's names, everywhere a stage is named", () => {
 });
 
 describe("stage choices by the business's pipelines", () => {
-  it("lists each pipeline's stages in its order, each stage once, then any no pipeline shows", () => {
+  it("lists each pipeline's stages in its order, a shared stage under each, then any no pipeline shows", () => {
     const own = [
       { id: "st_aaaaaaaa11111111", name: "New deal signed", base: "won" as const },
       { id: "st_bbbbbbbb22222222", name: "Rebirth", base: "lead" as const },
@@ -234,8 +234,11 @@ describe("stage choices by the business's pipelines", () => {
     const groups = pipelineStageChoices(shown, own);
     const post = groups.find((g) => g.name === "Post sale pipeline")!;
     expect(post.choices.map((c) => c.name)).toEqual(["Won", "New deal signed", "Stock ordered"]);
-    // Installed starts Post installation too, but is listed once.
-    expect(groups.flatMap((g) => g.choices).filter((c) => c.key === "installed")).toHaveLength(1);
+    // Installed ends Post sale and starts Post installation: it is offered under both.
+    const holding = groups.filter((g) => g.choices.some((c) => c.key === "installed")).map((g) => g.name);
+    expect(holding).toContain("Post installation pipeline");
+    // Never twice within one pipeline.
+    for (const g of groups) expect(new Set(g.choices.map((c) => c.key)).size).toBe(g.choices.length);
     // A stage the business added that no pipeline shows is still offered.
     expect(groups.at(-1)?.name).toBe("Other stages");
     expect(groups.at(-1)?.choices).toContainEqual({ key: own[1]!.id, name: "Rebirth", added: true });
@@ -251,5 +254,13 @@ describe("Won only in Post sale while a deal won leaves Sales", () => {
     expect(on.find((p) => p.id === "sales")).toMatchObject({ stages: ["lead", "designed", "proposal"], next: { at: "won" } });
     expect(on.find((p) => p.id === "post-sale")?.stages[0]).toBe("won");
     expect(pipelinesFor(kept, [], setPipelines(false)).find((p) => p.id === "sales")?.stages).toContain("won");
+  });
+});
+
+describe("a stage two pipelines share", () => {
+  it("is offered under both of the set pipelines", () => {
+    const groups = pipelineStageChoices(pipelinesFor([], []), []);
+    const holding = groups.filter((g) => g.choices.some((c) => c.key === "installed")).map((g) => g.name);
+    expect(holding).toEqual(["Post sale pipeline", "Post installation pipeline"]);
   });
 });
