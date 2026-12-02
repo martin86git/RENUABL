@@ -219,5 +219,49 @@ describe.skipIf(!url)("bringing deals in from HubSpot (database)", () => {
 
     const again = await hs.bringInHubSpotDeals(a, KEY, ["101", "103"], map, A);
     expect(again.results.map((r) => r.result)).toEqual(["already", "already"]);
+
+    // Old leads already in: an open deal from HubSpot made years ago with nothing on it since goes to Lost, once.
+    const { cleanCustomerInput, cleanJobInput } = await import("@/lib/domain/design/crm");
+    const who = cleanCustomerInput({ firstName: "Olive", lastName: "Old", email: "olive@example.com", phone: "", address: "", notes: "" });
+    const stale = cleanJobInput({ title: "Old enquiry", stage: "proposal" });
+    const live = cleanJobInput({ title: "Old but worked", stage: "lead" });
+    if (!who.ok || !stale.ok || !live.ok) throw new Error("test input");
+    const made = await crm.createCustomer(a, who.value, stale.value, A);
+    if (made === "full" || !made.job) throw new Error("not made");
+    const worked = await crm.createJob(a, made.customer.id, live.value, A);
+    if (typeof worked === "string") throw new Error("not made");
+    for (const [ref, id] of [
+      ["901", made.job.id],
+      ["902", worked.id],
+    ]) {
+      await db.query(`insert into design_imports (business_id, source, ref, job_id, by_email) values ($1,'hubspot',$2,$3,$4)`, [
+        a,
+        ref,
+        id,
+        A,
+      ]);
+      await db.query(`update design_jobs set created_at = now() - interval '5 years' where business_id = $1 and id = $2`, [a, id]);
+      await db.query(`update design_activity set at = now() - interval '5 years' where business_id = $1 and job_id = $2`, [a, id]);
+    }
+    // Someone rang the second one last month: it is being worked, so it stays.
+    await db.query(
+      `insert into design_activity (id, business_id, customer_id, job_id, kind, text, by_email, at) values ('act_oldtest', $1, $2, $3, 'call', 'Rang them', $4, now() - interval '20 days')`,
+      [a, made.customer.id, worked.id, A],
+    );
+    const found = await hs.oldOpenHubSpotDeals(a, 12);
+    expect(found.count).toBe(1);
+    expect(found.sample[0]).toMatchObject({ customer: "Olive Old", title: "Old enquiry", stage: "proposal" });
+    expect(await hs.loseOldHubSpotDeals(a, 12, A)).toBe(1);
+    expect((await crm.jobById(a, made.job.id))?.job.stage).toBe("lost");
+    expect((await crm.jobById(a, worked.id))?.job.stage).toBe("lead");
+    expect((await hs.oldOpenHubSpotDeals(a, 12)).count).toBe(0);
+    expect(await hs.loseOldHubSpotDeals(a, 12, A)).toBe(0);
+    const why = await db.query<{ text: string }>(
+      `select text from design_activity where business_id = $1 and job_id = $2 order by at desc limit 1`,
+      [a, made.job.id],
+    );
+    expect(why[0].text).toMatch(/^Moved to Lost: it came from HubSpot still open/);
+    return;
+    expect(again.results.map((r) => r.result)).toEqual(["already", "already"]);
   });
 });

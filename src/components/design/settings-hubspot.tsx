@@ -8,6 +8,11 @@ import type { StageNames } from "@/lib/domain/design/crm";
 import { pipelineStageChoices, pipelinesFor, type OwnStage } from "@/lib/domain/design/pipeline-stages";
 import {
   CHECK_LIST_MAX,
+  OLD_MONTHS_CHOICES,
+  OLD_MONTHS_DEFAULT,
+  oldDealsWords,
+  oldMonthsWords,
+  type OldDeals,
   HUBSPOT_BATCH,
   HUBSPOT_CHECK_BATCH,
   HUBSPOT_KEY_HELP,
@@ -25,7 +30,14 @@ import {
 } from "@/lib/domain/design/hubspot-import";
 import { setPipelines } from "@/lib/domain/design/deal";
 import { listPipelines } from "@/lib/services/crm";
-import { bringFromHubSpot, checkHubSpot, lookAtHubSpot, type HubSpotLookView } from "@/lib/services/hubspot-import";
+import {
+  bringFromHubSpot,
+  checkHubSpot,
+  lookAtHubSpot,
+  loseOldHubSpot,
+  oldHubSpotDeals,
+  type HubSpotLookView,
+} from "@/lib/services/hubspot-import";
 import { PATHS, ui } from "./design-shell";
 
 type Run = {
@@ -159,8 +171,8 @@ export function HubSpotImportSettings() {
 
   // What the check was made for: a stage or pipeline changed since makes it out of date.
   const matchKey = useMemo(
-    () => JSON.stringify([map.stages, [...pipelinesOn].sort(), broughtIn.length]),
-    [map.stages, pipelinesOn, broughtIn],
+    () => JSON.stringify([map.stages, map.oldMonths ?? 0, [...pipelinesOn].sort(), broughtIn.length]),
+    [map.stages, map.oldMonths, pipelinesOn, broughtIn],
   );
 
   /** Check first (27 Nov 2026, Martin): reads every deal that would come in and says what would happen, writing nothing. */
@@ -254,6 +266,8 @@ export function HubSpotImportSettings() {
       <p className={ui.eyebrow}>Settings · CRM</p>
       <h1 className="mt-2 text-[28px] leading-tight tracking-tight text-ink">{HUBSPOT_WORDS.title}</h1>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">{HUBSPOT_WORDS.intro}</p>
+
+      <OldDealsCard />
 
       <div className="mt-6 rounded-2xl border border-line bg-surface p-5">
         <p className="flex items-center gap-2 text-[15px] font-medium text-ink">
@@ -383,6 +397,28 @@ export function HubSpotImportSettings() {
                   </fieldset>
                 );
               })}
+            </div>
+
+            <div className="mt-4 rounded-xl bg-surface-2 px-3 py-3" data-hs-old>
+              <label className="text-sm font-medium text-ink" htmlFor="hs-old">
+                Old deals still open in HubSpot
+              </label>
+              <p className="mt-0.5 text-xs text-ink-2">
+                A deal matched to Lead, Designed or Proposal sent that was made longer ago than this comes in as Lost, so years-old leads
+                don&rsquo;t fill your sales pipeline. Its note says so.
+              </p>
+              <select
+                id="hs-old"
+                className={clsx(ui.input, "mt-2 max-w-xs")}
+                value={map.oldMonths ?? 0}
+                onChange={(e) => setMap((m) => ({ ...m, oldMonths: Number(e.target.value) }))}
+              >
+                {OLD_MONTHS_CHOICES.map((m) => (
+                  <option key={m} value={m}>
+                    {m === 0 ? "Keep them open, however old" : `Lost when made over ${oldMonthsWords(m)} ago`}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <button
@@ -627,6 +663,98 @@ function CheckCard({ checked, outOfDate, onStop }: { checked: Checked; outOfDate
           {l.rows.length > CHECK_LIST_MAX && <p className="mt-1 text-xs text-muted">The first {CHECK_LIST_MAX} are listed.</p>}
         </details>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Old open deals already brought in (2 Dec 2026, Martin: leads five and six years old sat in the sales pipeline):
+ * counts them for the age chosen, shows the oldest few, and moves them to Lost on a second press. Needs no token.
+ */
+function OldDealsCard() {
+  const [months, setMonths] = useState<number>(OLD_MONTHS_DEFAULT);
+  const [found, setFound] = useState<(OldDeals & { months: number }) | null>(null);
+  const [busy, setBusy] = useState<"find" | "move" | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const find = async (m = months) => {
+    setBusy("find");
+    setProblem(null);
+    setSaid(null);
+    const res = await oldHubSpotDeals(m);
+    setBusy(null);
+    if (!res.ok) return setProblem(res.message);
+    setFound(res);
+  };
+  const move = async () => {
+    if (!found) return;
+    setBusy("move");
+    setProblem(null);
+    const res = await loseOldHubSpot(found.months);
+    setBusy(null);
+    if (!res.ok) return setProblem(res.message);
+    setFound(null);
+    setSaid(
+      `${res.moved.toLocaleString("en-AU")} deal${res.moved === 1 ? "" : "s"} moved to Lost. Each has a line on its record saying why.`,
+    );
+  };
+
+  return (
+    <div className="mt-6 rounded-2xl border border-line bg-surface p-5" data-hs-old-card>
+      <p className="text-[15px] font-medium text-ink">Old leads already brought in</p>
+      <p className="mt-1 text-sm text-ink-2">
+        Deals from HubSpot still at Lead, Designed or Proposal sent, made longer ago than you choose, with nothing on them since. Move them
+        to Lost in one go. A deal anyone has called, emailed or noted since is left alone.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <select
+          className={clsx(ui.input, "w-auto")}
+          aria-label="Made longer ago than"
+          value={months}
+          onChange={(e) => {
+            setMonths(Number(e.target.value));
+            setFound(null);
+          }}
+        >
+          {OLD_MONTHS_CHOICES.filter((m) => m > 0).map((m) => (
+            <option key={m} value={m}>
+              Made over {oldMonthsWords(m)} ago
+            </option>
+          ))}
+        </select>
+        <button type="button" className={ui.quiet} disabled={busy !== null} onClick={() => void find()}>
+          {busy === "find" ? "Counting…" : "Find them"}
+        </button>
+      </div>
+      {found && (
+        <div className="mt-3 rounded-xl bg-surface-2 px-3 py-3 text-sm" aria-live="polite">
+          <p className="text-ink">{oldDealsWords(found.count, found.months)}</p>
+          {found.sample.length > 0 && (
+            <ul className="mt-2 space-y-0.5 text-xs text-ink-2">
+              {found.sample.map((d, i) => (
+                <li key={i}>
+                  {d.customer} · {d.title} · made {d.madeOn}
+                </li>
+              ))}
+              {found.count > found.sample.length && (
+                <li className="text-muted">and {(found.count - found.sample.length).toLocaleString("en-AU")} more</li>
+              )}
+            </ul>
+          )}
+          {found.count > 0 && (
+            <button type="button" className={clsx(ui.primary, "mt-3")} disabled={busy !== null} onClick={() => void move()}>
+              {busy === "move" ? "Moving…" : `Move ${found.count.toLocaleString("en-AU")} to Lost`}
+            </button>
+          )}
+        </div>
+      )}
+      {said && <p className="mt-3 text-sm text-positive">{said}</p>}
+      {problem && (
+        <p className="mt-3 text-sm text-ink" role="alert">
+          {problem}
+        </p>
+      )}
     </div>
   );
 }

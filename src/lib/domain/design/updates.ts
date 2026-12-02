@@ -31,6 +31,16 @@ export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-02",
     area: "CRM",
+    words: "Bring in from HubSpot: old deals still open come in as Lost, and one button moves old leads already in to Lost.",
+  },
+  {
+    day: "2026-12-02",
+    area: "Deals",
+    words: "Deals can be filtered by the year they were made.",
+  },
+  {
+    day: "2026-12-02",
+    area: "CRM",
     words: "Lead inbox: connect another mailbox on the page, choose who each new deal goes to, and keep a customer's email on their deal.",
   },
   {

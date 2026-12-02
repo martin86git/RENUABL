@@ -26,6 +26,7 @@ import {
 import clsx from "clsx";
 import { OPEN_STAGES, STAGE_LABELS, WON_STAGES, type JobStage } from "@/lib/domain/design/crm";
 import { DEFAULT_PIPELINE, cleanPipelineChoice, setPipelines, type PipelineChoice } from "@/lib/domain/design/deal";
+import { dealYears, inYear } from "@/lib/domain/design/deal-years";
 import {
   STAGE_NAME_MAX,
   baseAt,
@@ -136,6 +137,8 @@ export function PipelinesPage() {
   const [jobs, setJobs] = useState<JobLine[] | null>(null);
   // Whose deals: everyone's (that this member sees), their own, or no one's yet.
   const [whose, setWhose] = useState<"all" | "mine" | "none">("all");
+  // The year the deals on show were made in (2 Dec 2026, Martin: filter deals by year); null is every year.
+  const [year, setYear] = useState<number | null>(null);
   const [account] = useDesignAccount();
   const me = account?.signedIn ? account.email.toLowerCase() : "";
   const [problem, setProblem] = useState<string | null>(null);
@@ -380,8 +383,30 @@ export function PipelinesPage() {
   const onwardAt = onward && named.next ? named.next.at : null;
   const waitingThere = onwardAt ? (jobs ?? []).filter((j) => j.stage === onwardAt).length : 0;
 
-  const shown = (jobs ?? []).filter(
+  const inPipeline = (jobs ?? []).filter(
     (j) => columnOf(j, stages, own) !== null && (whose === "all" || (whose === "mine" ? j.owner === me : !j.owner)),
+  );
+  // The years to choose from are those of the deals in this pipeline, so no year is offered that would show nothing.
+  const years = dealYears(inPipeline);
+  const yearShown = year !== null && years.some((y) => y.year === year) ? year : null;
+  const shown = inPipeline.filter((j) => inYear(j.createdAt, yearShown));
+  const yearPicker = years.length > 1 && (
+    <label className="inline-flex items-center gap-2">
+      <span className="sr-only">Year the deal was made</span>
+      <select
+        className={clsx(ui.input, "h-9 min-h-9 w-36 appearance-auto")}
+        value={yearShown ?? ""}
+        onChange={(e) => setYear(e.target.value ? Number(e.target.value) : null)}
+        data-deals-year
+      >
+        <option value="">Every year</option>
+        {years.map((y) => (
+          <option key={y.year} value={y.year}>
+            {y.year} · {y.count.toLocaleString("en-AU")}
+          </option>
+        ))}
+      </select>
+    </label>
   );
   const worth = shown.reduce((n, j) => n + (j.value ?? 0), 0);
   const deal = (id: string) => `${PATHS.deals}/${id}`;
@@ -464,6 +489,7 @@ export function PipelinesPage() {
         tray={
           <>
             <WhoseMenu whose={whose} onChange={setWhose} />
+            {yearPicker}
             <span className="h-5 w-px bg-line-strong" aria-hidden />
             {views.map(({ view, name, Icon }) => (
               <button
@@ -521,6 +547,7 @@ export function PipelinesPage() {
               <option value="none">No owner yet</option>
             </select>
           </label>
+          {yearPicker}
           <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Pipeline">
             <label className="inline-flex items-center gap-2">
               <span className="sr-only">Pipeline</span>
