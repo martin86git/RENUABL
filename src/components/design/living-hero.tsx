@@ -374,7 +374,7 @@ export function LivingHero() {
               <Ray i={0} size={40} live={live} />
             </span>
           </h1>
-          <p className="mt-8 text-[clamp(20px,2.3vw,36px)] lg:mt-16 font-medium leading-tight tracking-[-0.025em] text-ink">
+          <p className="mt-8 text-balance text-[clamp(20px,2.3vw,36px)] lg:mt-16 font-medium leading-tight tracking-[-0.025em] text-ink">
             {SALES_HERO.sub}
           </p>
         </div>

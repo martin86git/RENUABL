@@ -51,7 +51,8 @@ export const SALES_HERO = {
    * like a lot. The lead is now AI-assisted solar design; the voice is a helper that takes admin calls off the team, not
    * a sales force. Don't call it a sales force or say it sells, without asking.
    */
-  sub: "Intelligent solar software for retailers and installers.",
+  /** 2 Dec 2026, Martin asked about "The intelligent way to run your solar business" as the headline; kept as the sub-line under it. */
+  sub: "The intelligent way to run your solar business.",
   /** Sol and the voice agents both named (17 Nov 2026, Martin: the home page shouldn't only be about Sol). */
   line: "Lay the system on today's roof photo and it's priced as you draw. Sol checks the strings and the rules, and a voice assistant takes the admin calls off your plate, so you spend your time with customers.",
   cta: "Get started",
