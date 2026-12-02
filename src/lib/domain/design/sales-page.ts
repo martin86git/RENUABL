@@ -52,6 +52,10 @@ export const SALES_HERO = {
    * the second line is drawn orange. Joined they read as one sentence (site-call).
    */
   headline: ["The intelligent way to run your solar business.", "Powered by AI."],
+  /** The sub-line in its two sentences, "For…" on a line of its own (2 Dec 2026, Martin, on the phone). */
+  subLines: ["Switch on the AI you need.", "For solar retailers and installers."],
+  /** What it covers, listed under the sub-line on a phone (2 Dec 2026, Martin). */
+  covers: ["Sales CRM", "System panel design", "Custom proposal", "AI intelligence"],
   /**
    * 1 Dec 2026, Martin, after customer feedback: AI selling to customers read as forward and daunting, and the page felt
    * like a lot. The lead is now AI-assisted solar design; the voice is a helper that takes admin calls off the team, not

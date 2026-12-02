@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, Check } from "lucide-react";
 import { HERO_LIVE, SALES_HERO } from "@/lib/domain/design/sales-page";
 
 import { Sunrise } from "./business-brand";
@@ -328,8 +328,18 @@ export function LivingHero() {
             <span className="mt-1 block text-sun-line">{SALES_HERO.headline[1]}</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-balance text-[clamp(17px,1.5vw,22px)] leading-snug text-ink-2 lg:mx-0">
-            {SALES_HERO.sub}
+            <span className="block">{SALES_HERO.subLines[0]}</span>
+            <span className="block">{SALES_HERO.subLines[1]}</span>
           </p>
+          {/* What it covers, on a phone (2 Dec 2026, Martin). */}
+          <ul className="mx-auto mt-5 grid w-fit grid-cols-2 gap-x-5 whitespace-nowrap gap-y-2 text-left text-[14px] font-medium text-ink sm:hidden">
+            {SALES_HERO.covers.map((c) => (
+              <li key={c} className="flex items-center gap-2">
+                <Check aria-hidden className="size-4 shrink-0 text-sun-line" strokeWidth={2.5} />
+                {c}
+              </li>
+            ))}
+          </ul>
           <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
             <Link
               href="/get-started"
