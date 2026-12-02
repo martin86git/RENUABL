@@ -41,11 +41,11 @@ export const SALES_HERO = {
    * of four options he chose this one. "Solar just got a brain. …and a voice." is off the hero (keep it for ads).
    * The same day: "Perhaps add something about intelligence?", then "Yes but keep powered by AI also"; then "What about
    * 'Your solar business just got a Brain and a voice'. Then underneath intelligent solar software for retailers and
-   * installers." The second line is drawn orange; joined, the two read as one sentence (site-call reads them so).
+   * installers." Then: "I want got a brain on its own line. Your solar business just either needs to be in one or two
+   * lines and perhaps it's a little smaller? And a voice should be in the grey like the current live original." So three
+   * lines: the first smaller, "got a brain" orange, "…and a voice." grey. Joined they read as one sentence (site-call).
    */
-  headline: ["Your solar business just got a brain", "…and a voice."],
-  /** The words of the first line drawn orange, as the second line is ("Just got a brain should be in the orange highlight"). */
-  headlineLit: "just got a brain",
+  headline: ["Your solar business just", "got a brain", "…and a voice."],
   /**
    * 1 Dec 2026, Martin, after customer feedback: AI selling to customers read as forward and daunting, and the page felt
    * like a lot. The lead is now AI-assisted solar design; the voice is a helper that takes admin calls off the team, not
