@@ -1,11 +1,12 @@
 /**
  * Server only. The lead inbox (domain/design/lead-inbox.ts): a business's chosen Gmail mailbox read for new leads, each
  * email once by its Gmail id, a lead made a customer and a deal at "lead" in the business's own CRM (found by email,
- * else mobile, never overwritten), the original email on the deal as a note. Run by the ten-minute cron
+ * else mobile, never overwritten), the original email on the deal as a note. Checked twice a day by the ten-minute cron
  * (/api/cron/sol-outbox) and on demand from Settings → CRM → Lead inbox. Under the tenant rule: business id first.
  * Nothing here writes to HubSpot.
  */
 import { randomBytes } from "node:crypto";
+import { LAUNCH_MARKET, todayInMarket } from "@/lib/domain/market";
 import { cleanCustomerInput } from "@/lib/domain/design/crm";
 import { normaliseMobile } from "@/lib/domain/contact";
 import {
@@ -26,7 +27,13 @@ import {
   readLeadEmail,
   replyNote,
   cleanKnown,
+  cleanIgnoreSenders,
+  cleanLeadSenders,
+  cleanLeadSubjects,
+  checkDue,
+  leadSenderOf,
   skipByRule,
+  type LeadSender,
   type LeadEmail,
   type LeadInboxEntry,
   type LeadInboxInput,
@@ -67,16 +74,33 @@ export async function leadInboxOf(businessId: string): Promise<LeadInboxState> {
     lastRun: LeadInboxRun | null;
     giveTo: string | null;
     known: string;
+    leadSenders: unknown;
+    ignoreSenders: unknown;
+    leadSubjects: unknown;
+    onlyListed: boolean;
   }>(
     `select owner_email as owner, address, label, is_on as on, ${moment("on_at")} as "onAt", ${moment("last_run_at")} as "lastRunAt", last_run as "lastRun",
-            give_to as "giveTo", when_known as known
+            give_to as "giveTo", when_known as known, lead_senders as "leadSenders", ignore_senders as "ignoreSenders",
+            lead_subjects as "leadSubjects", only_listed as "onlyListed"
        from design_lead_inbox where business_id = $1`,
     [businessId],
   );
   const r = rows[0];
   if (!r) return { settings: LEAD_INBOX_OFF, lastRunAt: null, lastRun: null };
   return {
-    settings: { on: r.on, owner: r.owner, address: r.address, label: r.label, onAt: r.onAt, giveTo: r.giveTo, known: cleanKnown(r.known) },
+    settings: {
+      on: r.on,
+      owner: r.owner,
+      address: r.address,
+      label: r.label,
+      onAt: r.onAt,
+      giveTo: r.giveTo,
+      known: cleanKnown(r.known),
+      leadSenders: cleanLeadSenders(r.leadSenders),
+      ignoreSenders: cleanIgnoreSenders(r.ignoreSenders),
+      leadSubjects: cleanLeadSubjects(r.leadSubjects),
+      onlyListed: r.onlyListed === true,
+    },
     lastRunAt: r.lastRunAt,
     lastRun: r.lastRun,
   };
@@ -124,15 +148,31 @@ export async function saveLeadInbox(
   if (input.giveTo && !(await isMember(businessId, input.giveTo)))
     return { ok: false, message: "New deals can only be given to someone in your business." };
   await query(
-    `insert into design_lead_inbox (business_id, owner_email, address, label, is_on, on_at, by_email, updated_at, give_to, when_known)
-       values ($1,$2,$3,$4,$5, case when $5 then now() end, $6, now(), $7, $8)
+    `insert into design_lead_inbox (business_id, owner_email, address, label, is_on, on_at, by_email, updated_at, give_to, when_known,
+                                    lead_senders, ignore_senders, lead_subjects, only_listed)
+       values ($1,$2,$3,$4,$5, case when $5 then now() end, $6, now(), $7, $8, $9::jsonb, $10::jsonb, $11::jsonb, $12)
      on conflict (business_id) do update set
        on_at = case when excluded.is_on and (not design_lead_inbox.is_on or design_lead_inbox.address is distinct from excluded.address
                   or design_lead_inbox.label is distinct from excluded.label) then now()
                   when excluded.is_on then design_lead_inbox.on_at else null end,
        owner_email = excluded.owner_email, address = excluded.address, label = excluded.label, is_on = excluded.is_on,
-       by_email = excluded.by_email, updated_at = now(), give_to = excluded.give_to, when_known = excluded.when_known`,
-    [businessId, input.owner, input.address, input.label, input.on, by.toLowerCase(), input.giveTo?.toLowerCase() ?? null, input.known],
+       by_email = excluded.by_email, updated_at = now(), give_to = excluded.give_to, when_known = excluded.when_known,
+       lead_senders = excluded.lead_senders, ignore_senders = excluded.ignore_senders, lead_subjects = excluded.lead_subjects,
+       only_listed = excluded.only_listed`,
+    [
+      businessId,
+      input.owner,
+      input.address,
+      input.label,
+      input.on,
+      by.toLowerCase(),
+      input.giveTo?.toLowerCase() ?? null,
+      input.known,
+      JSON.stringify(input.leadSenders ?? []),
+      JSON.stringify(input.ignoreSenders ?? []),
+      JSON.stringify(input.leadSubjects ?? []),
+      input.onlyListed ?? false,
+    ],
   );
   return { ok: true };
 }
@@ -151,9 +191,18 @@ export async function recentLeadEmails(businessId: string, limit = RECENT_SHOWN)
 }
 
 /** Businesses whose lead inbox is switched on. */
-export async function leadInboxBusinesses(): Promise<string[]> {
-  const rows = await query<{ id: string }>(`select business_id as id from design_lead_inbox where is_on and address is not null`);
-  return rows.map((r) => r.id);
+export async function leadInboxBusinesses(now = new Date()): Promise<string[]> {
+  const rows = await query<{ id: string; lastRunAt: string | null }>(
+    `select business_id as id, ${moment("last_run_at")} as "lastRunAt" from design_lead_inbox where is_on and address is not null`,
+  );
+  // Only those due a check by themselves: twice a day (`CHECK_HOURS`), not on every run of the cron.
+  return rows.filter((r) => checkDue(r.lastRunAt, now, marketHour)).map((r) => r.id);
+}
+
+/** The market's day and hour of a moment, for the twice-daily checks. */
+function marketHour(d: Date): { day: string; hour: number } {
+  const hour = Number(new Intl.DateTimeFormat("en-AU", { timeZone: LAUNCH_MARKET.timeZone, hour: "numeric", hourCycle: "h23" }).format(d));
+  return { day: todayInMarket(d), hour };
 }
 
 /** Claims an email for this check: false when another check has it or it was dealt with (a claim left 15 minutes is stale). */
@@ -225,7 +274,12 @@ export interface LeadInboxDeps {
   now?: Date;
 }
 
-async function readWithSol(businessId: string, e: LeadEmail, businessName: string): Promise<LeadReading | "out" | null> {
+async function readWithSol(
+  businessId: string,
+  e: LeadEmail,
+  businessName: string,
+  from: LeadSender | null = null,
+): Promise<LeadReading | "out" | null> {
   const apiKey = parseApiKey(process.env.ANTHROPIC_API_KEY);
   if (!apiKey) return null;
   try {
@@ -233,7 +287,7 @@ async function readWithSol(businessId: string, e: LeadEmail, businessName: strin
       businessId,
       "inbox",
       null,
-      (ai) => readWithClaude<unknown>([], LEAD_SCHEMA, leadPrompt(e, businessName), apiKey, ai),
+      (ai) => readWithClaude<unknown>([], LEAD_SCHEMA, leadPrompt(e, businessName, from), apiKey, ai),
       "quick",
       "lead inbox",
     );
@@ -253,6 +307,7 @@ async function takeLead(
   existing: string | null,
   place: LeadInboxDeps["place"],
   giveTo: string | null = null,
+  source = "Lead inbox",
 ): Promise<{ customerId: string; jobId: string } | "full"> {
   const email = leadEmailOf(e, r) || null;
   const mobile = r.mobile ? normaliseMobile(r.mobile) : null;
@@ -283,7 +338,7 @@ async function takeLead(
       address: job.address,
       lat: job.lat,
       lng: job.lng,
-      source: "Lead inbox",
+      source,
     });
     if (!input.ok) return "full";
     const made = await createCustomer(businessId, input.value, job, LEAD_INBOX_BY);
@@ -391,7 +446,16 @@ export async function syncLeadInbox(businessId: string, deps: LeadInboxDeps = {}
       return finish(businessId, e.id, "skipped", extra ? `${SKIP_WORDS[why]}: ${extra}` : SKIP_WORDS[why]);
     };
     try {
-      const rule = skipByRule(e, { ownAddresses, openDealFor: (a) => openFor.get(a) === true, labelled: Boolean(settings.label) });
+      const rule = skipByRule(e, {
+        ownAddresses,
+        openDealFor: (a) => openFor.get(a) === true,
+        labelled: Boolean(settings.label),
+        leadSenders: settings.leadSenders,
+        ignoreSenders: settings.ignoreSenders,
+        leadSubjects: settings.leadSubjects,
+        onlyListed: settings.onlyListed,
+      });
+      const fromSender = leadSenderOf(e, settings.leadSenders);
       if (rule) {
         if (
           rule === "customer" &&
@@ -404,7 +468,7 @@ export async function syncLeadInbox(businessId: string, deps: LeadInboxDeps = {}
         await skip(rule);
         continue;
       }
-      const reading = await (deps.read ?? ((x, n) => readWithSol(businessId, x, n)))(e, names[0]?.name ?? "the business");
+      const reading = await (deps.read ?? ((x, n) => readWithSol(businessId, x, n, fromSender)))(e, names[0]?.name ?? "the business");
       if (reading === "out" || reading === null) {
         run.waiting++;
         await letGo(businessId, e.id);
@@ -430,7 +494,16 @@ export async function syncLeadInbox(businessId: string, deps: LeadInboxDeps = {}
         await skip("customer");
         continue;
       }
-      const made = await takeLead(businessId, e, reading, settings.address, known?.id ?? null, deps.place, settings.giveTo);
+      const made = await takeLead(
+        businessId,
+        e,
+        reading,
+        settings.address,
+        known?.id ?? null,
+        deps.place,
+        settings.giveTo,
+        fromSender?.source || "Lead inbox",
+      );
       if (made === "full") {
         await skip("full");
         continue;
