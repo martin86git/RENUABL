@@ -335,8 +335,14 @@ function StickySignUp() {
           </span>
         </span>
         <span className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate text-[15px] font-semibold tracking-[-0.01em]">{STICKY.line}</span>
-          <span className="block truncate text-[12.5px] text-white/55">{STICKY.offer}</span>
+          <span className="block truncate text-[15px] font-semibold tracking-[-0.01em]">
+            <span className="sm:hidden">{STICKY.lineShort}</span>
+            <span className="max-sm:hidden">{STICKY.line}</span>
+          </span>
+          <span className="block truncate text-[12.5px] text-white/55">
+            <span className="sm:hidden">{STICKY.offerShort}</span>
+            <span className="max-sm:hidden">{STICKY.offer}</span>
+          </span>
         </span>
         <Link
           href="/get-started"

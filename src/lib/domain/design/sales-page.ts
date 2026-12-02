@@ -15,6 +15,7 @@ import {
   TOKEN_PACKS,
   TRIAL_SITES,
   dollars,
+  firstMonthWords,
 } from "./plans";
 import { ADD_ON_KEYS, ADD_ON_MONTHLY_CENTS, ADD_ON_WORDS, addOnPriceWords } from "./add-ons";
 import { SOL_PACKS, SOL_PER_USER } from "./sol-credits";
@@ -1279,6 +1280,9 @@ export const BRAIN = {
 export const STICKY = {
   line: "Run your solar business, powered by AI.",
   offer: `${PLAN_WORDS.firstMonth}. Cancel any time.`,
+  /** On a phone the bar has room for a few words only (2 Dec 2026: the full lines were cut off there). */
+  lineShort: "Powered by AI.",
+  offerShort: `First month ${firstMonthWords}`,
   close: "Put the sign-up bar away",
 } as const;
 
