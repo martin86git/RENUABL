@@ -126,7 +126,13 @@ export const WHAT_IS = {
   headline: "What is RENUABL?",
   body: "Software for solar retailers and installers. Design on today's roof photo with AI beside you, and the quote and proposal build as you go. Deals, orders, installs and service sit in one place.",
   chip: "Powered by AI",
-  points: ["Design with AI", "Quote and propose", "Install and service"],
+  /**
+   * What the brain does for them (2 Dec 2026, Martin: "point out the core points of value it delivers… responds to your
+   * customers, prepares your design quotes, invoices, and prepares your grid connections"; the second in his words).
+   * Each kept true: Sol answers customers only where the business switches it on, the invoice goes through the
+   * business's own Xero, and the grid connection is readied, not lodged.
+   */
+  points: ["Keeps your customers answered.", "Prices the system as you design.", "Raises your invoices and readies your grid connections."],
 } as const;
 
 /** The line under the logo in the page's top bar (27 Nov 2026, Martin's words). */

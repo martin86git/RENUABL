@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import clsx from "clsx";
-import { ArrowRight, Check, Menu, X } from "lucide-react";
+import { ArrowRight, Check, Menu, MessagesSquare, PencilRuler, ReceiptText, X } from "lucide-react";
 import { BrandEyebrow, Sunrise } from "./business-brand";
 import { LivingHero } from "./living-hero";
 import { LiveSun } from "./live-sun";
@@ -79,16 +79,27 @@ function WhatIs() {
             </span>
             {WHAT_IS.chip}
           </span>
-          {WHAT_IS.points.map((p) => (
-            <span key={p} className="rounded-full px-3 py-1.5 text-[13px] text-muted ring-1 ring-line">
-              {p}
-            </span>
-          ))}
         </div>
+        {/* The three things the brain does for them, one a line (2 Dec 2026, Martin). */}
+        <ul className="mx-auto mt-8 grid max-w-xl gap-3 text-left">
+          {WHAT_IS.points.map((p, i) => {
+            const Icon = WHAT_ICONS[i];
+            return (
+              <li key={p} className="flex items-center gap-3.5 rounded-2xl bg-surface px-4 py-3.5 ring-1 ring-line">
+                <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-sun-line">
+                  <Icon className="size-5" />
+                </span>
+                <span className="text-[clamp(16px,1.3vw,19px)] font-semibold leading-snug tracking-[-0.015em]">{p}</span>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </section>
   );
 }
+
+const WHAT_ICONS = [MessagesSquare, PencilRuler, ReceiptText] as const;
 
 const TEAM_ORDER = ["designer", "sol", "voice", "marketing", "payments"] as const;
 
