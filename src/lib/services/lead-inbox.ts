@@ -1,11 +1,13 @@
 "use client";
 
-import type { LeadInboxEntry, LeadInboxRun, LeadInboxSettings } from "@/lib/domain/design/lead-inbox";
+import type { LeadInboxEntry, LeadInboxInput, LeadInboxRun, LeadInboxSettings } from "@/lib/domain/design/lead-inbox";
 import { ask } from "./crm";
 
 export interface LeadInboxView {
   settings: LeadInboxSettings;
   mailboxes: { owner: string; address: string }[];
+  /** The business's people a new deal can be given to. */
+  people: { email: string; name: string }[];
   recent: LeadInboxEntry[];
   lastRunAt: string | null;
   lastRun: LeadInboxRun | null;
@@ -15,7 +17,7 @@ export interface LeadInboxView {
 export const loadLeadInbox = () => ask<LeadInboxView>("/api/design/lead-inbox");
 
 /** Keeps the lead inbox's setting. */
-export const saveLeadInbox = (s: { on: boolean; owner: string | null; address: string | null; label: string | null }) =>
+export const saveLeadInbox = (s: LeadInboxInput) =>
   ask<Pick<LeadInboxView, "settings" | "lastRunAt" | "lastRun">>("/api/design/lead-inbox", { method: "POST", body: { do: "save", ...s } });
 
 /** Checks the mailbox now. */

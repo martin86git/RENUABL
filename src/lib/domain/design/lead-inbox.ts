@@ -31,9 +31,38 @@ export interface LeadInboxSettings {
   label: string | null;
   /** When it was last switched on: nothing that came in before is taken. ISO. */
   onAt: string | null;
+  /** The member each new deal is given to (their email); null leaves it with no owner. */
+  giveTo: string | null;
+  /** What happens to an email from someone who already has a deal that isn't lost. */
+  known: KnownChoice;
 }
 
-export const LEAD_INBOX_OFF: LeadInboxSettings = { on: false, owner: null, address: null, label: null, onAt: null };
+/**
+ * An email from someone with an open deal is a reply, not a new lead (2 Dec 2026, Martin: say what happens to it):
+ * passed over, or put on that deal as a note so it is on their record.
+ */
+export const KNOWN_CHOICES = ["skip", "note"] as const;
+export type KnownChoice = (typeof KNOWN_CHOICES)[number];
+export const KNOWN_WORDS: Record<KnownChoice, string> = {
+  skip: "Pass it over",
+  note: "Put the email on their deal as a note",
+};
+export const cleanKnown = (raw: unknown): KnownChoice => (raw === "note" ? "note" : "skip");
+/** What the latest emails list says of one put on an open deal. */
+export const NOTED_ON_DEAL = "Already has a deal: the email was put on it as a note";
+
+export const LEAD_INBOX_OFF: LeadInboxSettings = {
+  on: false,
+  owner: null,
+  address: null,
+  label: null,
+  onAt: null,
+  giveTo: null,
+  known: "skip",
+};
+
+/** What the settings page may set. */
+export type LeadInboxInput = Pick<LeadInboxSettings, "on" | "owner" | "address" | "label" | "giveTo" | "known">;
 
 /** A Gmail label as typed: letters, digits, spaces and - _ / . &, up to 60. Empty is none. */
 export function cleanLabel(raw: unknown): string | null {
@@ -46,8 +75,8 @@ export function cleanLabel(raw: unknown): string | null {
   return t || null;
 }
 
-/** What the settings page sends: whether it's on, the mailbox (as owner and address) and the label. */
-export function cleanLeadInboxInput(raw: unknown): { on: boolean; owner: string | null; address: string | null; label: string | null } {
+/** What the settings page sends: whether it's on, the mailbox (as owner and address), the label and what happens to a lead. */
+export function cleanLeadInboxInput(raw: unknown): LeadInboxInput {
   const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const addr = (v: unknown) =>
     typeof v === "string" && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v.trim()) ? v.trim().toLowerCase().slice(0, 254) : null;
@@ -58,6 +87,8 @@ export function cleanLeadInboxInput(raw: unknown): { on: boolean; owner: string 
     owner: address ? owner : null,
     address: owner ? address : null,
     label: cleanLabel(r.label),
+    giveTo: addr(r.giveTo),
+    known: cleanKnown(r.known),
   };
 }
 
@@ -259,6 +290,19 @@ export function leadNote(e: LeadEmail, r: LeadReading, mailbox: string): string 
     ...facts,
     "",
     "The original email:",
+    `From: ${e.from.name} <${e.from.email}>`,
+    ...(e.replyTo ? [`Reply-To: ${e.replyTo.name} <${e.replyTo.email}>`] : []),
+    `Subject: ${e.subject}`,
+    `Received: ${e.at}`,
+    "",
+    tidyWords(e.words, NOTE_WORDS_MAX),
+  ].join("\n");
+}
+
+/** The note put on an open deal when its customer writes to the lead inbox: the email whole, nothing read into it. */
+export function replyNote(e: LeadEmail, mailbox: string): string {
+  return [
+    `Email from this customer to ${mailbox} (lead inbox).`,
     `From: ${e.from.name} <${e.from.email}>`,
     ...(e.replyTo ? [`Reply-To: ${e.replyTo.name} <${e.replyTo.email}>`] : []),
     `Subject: ${e.subject}`,

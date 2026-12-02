@@ -1,14 +1,22 @@
 import { cleanLeadInboxInput } from "@/lib/domain/design/lead-inbox";
 import { answer, readBody, requireMember } from "@/lib/server/design-context";
-import { businessMailboxes, leadInboxOf, recentLeadEmails, saveLeadInbox, syncLeadInbox } from "@/lib/server/design-lead-inbox";
+import {
+  businessMailboxes,
+  leadInboxOf,
+  leadInboxPeople,
+  recentLeadEmails,
+  saveLeadInbox,
+  syncLeadInbox,
+} from "@/lib/server/design-lead-inbox";
 import { allow } from "@/lib/server/rate-limit";
 
 export const maxDuration = 120;
 
 /**
  * The lead inbox (Settings → CRM → Lead inbox, domain/design/lead-inbox.ts), for a member who may change settings.
- * GET: { settings, mailboxes (every connected one in the business, with whose), recent, lastRunAt, lastRun }.
- * POST { do: "save", on, owner, address, label }: keeps the setting.
+ * GET: { settings, mailboxes (every connected one in the business, with whose), people (who a new deal can be given
+ * to), recent, lastRunAt, lastRun }.
+ * POST { do: "save", on, owner, address, label, giveTo, known }: keeps the setting.
  * POST { do: "check" }: checks the mailbox now, as the ten-minute cron does.
  * Never from a demo (demo.ts) or while viewing as someone.
  */
@@ -17,8 +25,13 @@ export async function GET() {
     const who = await requireMember("prices");
     if ("refuse" in who) return who.refuse;
     const id = who.member.businessId;
-    const [state, mailboxes, recent] = await Promise.all([leadInboxOf(id), businessMailboxes(id), recentLeadEmails(id)]);
-    return Response.json({ ok: true, ...state, mailboxes, recent });
+    const [state, mailboxes, recent, people] = await Promise.all([
+      leadInboxOf(id),
+      businessMailboxes(id),
+      recentLeadEmails(id),
+      leadInboxPeople(id),
+    ]);
+    return Response.json({ ok: true, ...state, mailboxes, recent, people });
   });
 }
 
