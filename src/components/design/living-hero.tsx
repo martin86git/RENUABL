@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { ArrowUp } from "lucide-react";
-import { HERO_LIVE, RAYS, SALES_HERO, VOICE_AGENTS } from "@/lib/domain/design/sales-page";
+import { HERO_LIVE, SALES_HERO } from "@/lib/domain/design/sales-page";
 
-const RAYS_SOON = RAYS.soon;
 import { Sunrise } from "./business-brand";
 import { SolMark } from "./sol-sun";
 import { LiveSun } from "./live-sun";
-import { Ray, RayStyles } from "./rays";
+import { RayStyles } from "./rays";
+import { HeroAiPanel } from "./hero-ai-panel";
 import { DemoRequestButton } from "./demo-request";
 
 /**
@@ -112,37 +112,6 @@ export function BigSol({
         <LiveSun energy={busy ? 1 : 0} />
       </span>
     </span>
-  );
-}
-
-/**
- * The launch's horizon, in light grey (18 Nov 2026, Martin): the edge of a planet curving under Sol, as if he is rising
- * over it. A wide circle with a fine rim and a faint warm and blue glow along its edge; the hero clips it.
- */
-function Horizon({ className, solid = false }: { className: string; solid?: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={clsx("pointer-events-none absolute left-1/2 z-[1] aspect-square -translate-x-1/2 rounded-full", className)}
-      style={{
-        // Faint (18 Nov 2026, Martin: "much feinter so it doesn't affect the headline"): the page's own grey, a breath
-        // darker at the rim and letting the warm light through lower down, with a hairline edge.
-        // Solid where it hides Sol's lower half (a phone), so no ghost of him shows through.
-        background: solid
-          ? "linear-gradient(180deg, #ececef 0%, #f4f4f5 3%)"
-          : "linear-gradient(180deg, rgba(236,236,239,0.95) 0%, rgba(244,244,245,0.9) 3%, rgba(244,244,245,0.55) 22%)",
-        boxShadow: "0 -1px 0 rgba(11,11,12,0.04), 0 -6px 18px rgba(255,120,50,0.04), 0 -40px 110px rgba(80,140,255,0.03)",
-        // On a wide screen it shows only under Sol, fading out before the words (18 Nov 2026, Martin: it cut through
-        // "The AI sales force for solar businesses"). The circle is seven screens wide, so a screen is a seventh of it:
-        // 49.5% is about 47% of the way across the screen, 52% about 64%.
-        ...(solid
-          ? {}
-          : {
-              maskImage: "linear-gradient(90deg, transparent 49.5%, black 52%)",
-              WebkitMaskImage: "linear-gradient(90deg, transparent 49.5%, black 52%)",
-            }),
-      }}
-    />
   );
 }
 
@@ -332,96 +301,47 @@ export function useLean(root: React.RefObject<HTMLElement | null>, live: boolean
 }
 
 /**
- * The announcement (17 Nov 2026, Martin: keep "Solar just got a brain", announce something huge, as clean as Apple's
- * product pages): "Introducing Sol", the headline as large as the screen allows, what he is in one line, and Sol
- * himself, large and alive, saying what he's doing.
+ * The hero (2 Dec 2026, Martin: "the intelligent way to run your solar business - powered by Ai… beneath that… a menu
+ * with toggles… more direct in communicating its value"; over the brain and Sol's sunrise, kept in git history): the
+ * headline and what it is on the left with the buttons, the panel of AI switches on the right (under them on a phone).
  */
 export function LivingHero() {
   const motion = useMotionOk();
   const root = useRef<HTMLElement | null>(null);
   const seen = useInView(root);
   const live = motion && seen;
-  const lean = useLean(root, live, 18);
-  const sol = useSaying(HERO_LIVE.says.sol, live, 900, 3600);
   return (
     <section
       ref={root}
       id="start"
-      className="relative isolate overflow-hidden px-5 pb-8 pt-14 lg:pb-10 snap-start lg:flex lg:min-h-[calc(100dvh-4rem)] lg:flex-col lg:justify-center lg:pt-10"
+      className="relative isolate overflow-hidden px-5 pb-10 pt-14 snap-start lg:flex lg:min-h-[calc(100dvh-4rem)] lg:flex-col lg:justify-center lg:pt-10"
       aria-labelledby="hero"
     >
-      <LiveStyles />
+      <RayStyles />
       <Sunrise light />
       {/* The glow fades into the page at the foot, so What is RENUABL? reads as part of the same flow (1 Dec 2026, Martin). */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-32 bg-gradient-to-b from-transparent to-canvas" />
-      {/* On a wide screen it runs across the whole hero, centred on the page, a gentle curve Sol rises over. */}
-      <Horizon className="top-[51%] hidden w-[700vw] lg:block" />
-      {/* Four parts in a grid (18 Nov 2026, Martin: the phone was lack-lustre; the paragraph under the headline went, and
-          Sol rises over the launch's horizon, drawn in light grey, in its place). On a phone: the words, the buttons, Sol, the
-          voice agents. On a wide screen: the words and buttons on the left, Sol and his agents on the right. */}
-      <div className="mx-auto grid max-w-[90rem] gap-x-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-        <div className="relative z-[2] order-1 text-center lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-end lg:text-left">
-          <h1 id="hero" className="font-semibold">
-            <span className="block text-balance text-[clamp(26px,3vw,50px)] leading-[1.05] tracking-[-0.035em]">
-              {SALES_HERO.headline[0]}
-            </span>
-            <span className="block text-[clamp(44px,5.6vw,96px)] leading-[0.98] tracking-[-0.045em] text-sun-line">
-              {SALES_HERO.headline[1]}
-            </span>
-            {/* …and a voice, grey as it was on the live hero, the sales agent's wave speaking beside it. */}
-            <span className="mt-3 inline-flex items-center gap-3 text-[clamp(24px,2.8vw,44px)] leading-none tracking-[-0.04em] text-ink-2">
-              {SALES_HERO.headline[2]}
-              <Ray i={0} size={40} live={live} />
-            </span>
+      <div className="relative z-[2] mx-auto grid w-full max-w-[76rem] items-center gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+        <div className="text-center lg:text-left">
+          <h1 id="hero" className="text-balance text-[clamp(36px,4.4vw,76px)] font-semibold leading-[1.02] tracking-[-0.04em]">
+            <span className="block">{SALES_HERO.headline[0]}</span>
+            <span className="mt-1 block text-sun-line">{SALES_HERO.headline[1]}</span>
           </h1>
-          <p className="mt-8 text-balance text-[clamp(20px,2.3vw,36px)] lg:mt-16 font-medium leading-tight tracking-[-0.025em] text-ink">
+          <p className="mx-auto mt-6 max-w-2xl text-balance text-[clamp(17px,1.5vw,22px)] leading-snug text-ink-2 lg:mx-0">
             {SALES_HERO.sub}
           </p>
-        </div>
-
-        {/* Sol over the horizon, his bubble off his shoulder on a wide screen (xl), above him otherwise. */}
-        <div className="relative order-3 mt-8 flex flex-col items-center lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-center xl:pt-24">
-          <div className="relative">
-            <div
-              aria-live="polite"
-              className="relative z-[2] mb-6 xl:absolute xl:bottom-[90%] xl:left-[58%] xl:mb-0 xl:[&>div]:w-[17.5rem]"
+          <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
+            <Link
+              href="/get-started"
+              className="inline-flex h-12 items-center gap-2 rounded-full bg-sun-line px-7 text-[16px] font-semibold text-white shadow-lift hover:brightness-105"
             >
-              <Bubble who="sol" text={sol.shown} busy={sol.busy} tail="shoulder" />
-            </div>
-            <BigSol busy={sol.busy} lean={lean} className="mx-auto size-40 sm:size-48 lg:size-[15.5rem]" />
-            {/* On a phone the horizon curves under Sol himself. */}
-            <Horizon solid className="top-[78%] w-[420vw] lg:hidden" />
+              {SALES_HERO.cta}
+            </Link>
+            <DemoRequestButton auto />
           </div>
-          <p className="relative z-[2] mt-6 text-[14px] text-muted">
-            <span className="font-medium text-ink">Sol</span> · {HERO_LIVE.jobs.sol}
-          </p>
         </div>
-
-        <div className="relative z-[2] order-2 mt-7 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:col-start-1 lg:row-start-3 lg:mt-6 lg:justify-start lg:self-start lg:pt-0.5">
-          <Link
-            href="/get-started"
-            className="inline-flex h-12 items-center gap-2 rounded-full bg-sun-line px-7 text-[16px] font-semibold text-white shadow-lift hover:brightness-105"
-          >
-            {SALES_HERO.cta}
-          </Link>
-          <DemoRequestButton auto />
-        </div>
-
-        {/* Get started sits level with the voice agents on a wide screen (18 Nov 2026, Martin: symmetry), the words above it
-            lowered to sit beside Sol. */}
-        {/* His voice agents, one a role (18 Nov 2026, Martin: the product's audio icons, a colour each). */}
-        <div className="relative z-[2] order-4 mt-10 flex flex-col items-center gap-3 lg:col-start-2 lg:row-start-3 lg:mt-6">
-          <RayStyles />
-          <div className="flex items-start justify-center gap-6">
-            {VOICE_AGENTS.map((v, i) => (
-              <div key={v.key} className="flex w-24 flex-col items-center text-center">
-                <Ray i={i} size={52} live={live} />
-                <p className="mt-2 text-[13px] font-medium text-ink">{v.role}</p>
-                {"soon" in v && v.soon && <p className="text-[11px] text-muted">{RAYS_SOON}</p>}
-              </div>
-            ))}
-          </div>
-          <p className="text-[14px] text-muted">{HERO_LIVE.jobs.rays}</p>
+        <div className="flex justify-center lg:justify-end">
+          <HeroAiPanel live={live} />
         </div>
       </div>
     </section>

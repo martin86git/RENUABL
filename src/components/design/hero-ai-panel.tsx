@@ -1,0 +1,131 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import clsx from "clsx";
+import { BookOpenCheck, PencilRuler } from "lucide-react";
+import { HERO_AI } from "@/lib/domain/design/sales-page";
+import { SolBadge } from "./sol-sun";
+import { Ray } from "./rays";
+
+type Key = (typeof HERO_AI.rows)[number]["key"];
+
+/**
+ * The hero's panel of AI switches (2 Dec 2026, Martin: "a 'snapshot' from the website which would be a menu with
+ * toggles to the right of each one… more direct in communicating its value"). Drawn in the product's own look: each
+ * switch works, and one that is on shows an example of what it does under it. While nobody has touched it, the two that
+ * start off switch on by themselves a moment apart, so the panel shows it is alive (not with reduced motion).
+ */
+export function HeroAiPanel({ live }: { live: boolean }) {
+  const [on, setOn] = useState<Record<Key, boolean>>(
+    () => Object.fromEntries(HERO_AI.rows.map((r) => [r.key, r.on])) as Record<Key, boolean>,
+  );
+  const touched = useRef(false);
+
+  useEffect(() => {
+    if (!live || touched.current) return;
+    const later = HERO_AI.rows.filter((r) => !r.on);
+    const timers = later.map((r, i) =>
+      window.setTimeout(
+        () => {
+          if (!touched.current) setOn((o) => ({ ...o, [r.key]: true }));
+        },
+        1800 + i * 1700,
+      ),
+    );
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [live]);
+
+  const flip = (key: Key) => {
+    touched.current = true;
+    setOn((o) => ({ ...o, [key]: !o[key] }));
+  };
+
+  return (
+    <div className="w-full max-w-[30rem] rounded-[28px] bg-surface/90 p-2 shadow-[0_24px_60px_-24px_rgba(20,20,30,0.35)] ring-1 ring-line backdrop-blur">
+      <div className="flex items-baseline justify-between px-4 pb-2 pt-3">
+        <p className="text-[15px] font-semibold tracking-[-0.01em]">{HERO_AI.title}</p>
+        <p className="text-[12px] text-muted">{HERO_AI.note}</p>
+      </div>
+      <ul className="grid gap-1.5">
+        {HERO_AI.rows.map((r) => {
+          const lit = on[r.key];
+          return (
+            <li
+              key={r.key}
+              className={clsx(
+                "rounded-[20px] px-3.5 py-3 text-left ring-1 transition-colors duration-300",
+                lit ? "bg-surface ring-line" : "bg-canvas/70 ring-transparent",
+              )}
+            >
+              <div className="flex items-center gap-3">
+                <Mark k={r.key} lit={lit} live={live} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[15px] font-semibold leading-tight tracking-[-0.01em]">
+                    {r.name}
+                    {"who" in r && <span className="ml-1.5 text-[12px] font-normal text-muted">{r.who}</span>}
+                  </p>
+                  <p className="mt-0.5 text-[13px] leading-snug text-muted">{r.line}</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={lit}
+                  aria-label={r.name}
+                  onClick={() => flip(r.key)}
+                  className={clsx(
+                    "relative h-7 w-12 shrink-0 rounded-full transition-colors duration-300",
+                    lit ? "bg-sun-line" : "bg-ink/15",
+                  )}
+                >
+                  <span
+                    className={clsx(
+                      "absolute top-0.5 size-6 rounded-full bg-white shadow transition-[left] duration-300",
+                      lit ? "left-[1.375rem]" : "left-0.5",
+                    )}
+                  />
+                </button>
+              </div>
+              {/* What it does, shown while it is on. */}
+              <div
+                className={clsx(
+                  "grid transition-[grid-template-rows,opacity] duration-500",
+                  lit ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+                )}
+              >
+                <div className="overflow-hidden">
+                  <p className="mt-2.5 flex items-start gap-2 rounded-xl bg-canvas px-3 py-2 text-[12.5px] leading-snug text-ink-2">
+                    <span className="mt-px shrink-0 rounded-full bg-ink/[0.07] px-1.5 py-px text-[10px] font-medium uppercase tracking-wide text-muted">
+                      {HERO_AI.example}
+                    </span>
+                    <span>{r.shows}</span>
+                  </p>
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function Mark({ k, lit, live }: { k: Key; lit: boolean; live: boolean }) {
+  const dim = clsx("transition-opacity duration-300", !lit && "opacity-45");
+  if (k === "assistant") return <SolBadge className={clsx("size-10 shrink-0", dim)} />;
+  if (k === "receptionist")
+    return (
+      <span className={clsx("shrink-0", dim)}>
+        <Ray i={1} size={40} live={live && lit} />
+      </span>
+    );
+  const Icon = k === "design" ? PencilRuler : BookOpenCheck;
+  return (
+    <span
+      aria-hidden
+
+      className={clsx("grid size-10 shrink-0 place-items-center rounded-full bg-primary text-sun-line", dim)}
+    >
+      <Icon className="size-5" />
+    </span>
+  );
+}

@@ -115,24 +115,13 @@ export function GET() {
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- drawn by ImageResponse, not the browser */}
         <img src={LOGO_PNG} width={265} height={60} alt="" />
-        <div style={{ display: "flex", marginTop: 40, fontSize: 34, lineHeight: 1.1, letterSpacing: -1, fontWeight: 600 }}>
+        <div
+          style={{ display: "flex", marginTop: 40, maxWidth: 470, fontSize: 46, lineHeight: 1.08, letterSpacing: -1.8, fontWeight: 600 }}
+        >
           {SALES_HERO.headline[0]}
         </div>
-        <div style={{ display: "flex", fontSize: 64, lineHeight: 1.05, letterSpacing: -2.5, fontWeight: 600, color: ORANGE }}>
+        <div style={{ display: "flex", marginTop: 6, fontSize: 46, lineHeight: 1.08, letterSpacing: -1.8, fontWeight: 600, color: ORANGE }}>
           {SALES_HERO.headline[1]}
-        </div>
-        <div
-          style={{
-            display: "flex",
-            marginTop: 4,
-            fontSize: 34,
-            lineHeight: 1.1,
-            letterSpacing: -1,
-            fontWeight: 600,
-            color: "rgba(255,255,255,0.55)",
-          }}
-        >
-          {SALES_HERO.headline[2]}
         </div>
         <div style={{ display: "flex", marginTop: 14, maxWidth: 420, fontSize: 22, lineHeight: 1.3, color: "rgba(255,255,255,0.6)" }}>
           {SALES_HERO.sub}

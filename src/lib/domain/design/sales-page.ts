@@ -45,14 +45,19 @@ export const SALES_HERO = {
    * lines and perhaps it's a little smaller? And a voice should be in the grey like the current live original." So three
    * lines: the first smaller, "got a brain" orange, "…and a voice." grey. Joined they read as one sentence (site-call).
    */
-  headline: ["Your solar business just", "got a brain", "…and a voice."],
+  /*
+   * Then (2 Dec 2026, Martin: "the intelligent way to run your solar business - powered by Ai… beneath that… a menu with
+   * toggles… This approach is more direct in communicating its value"): the brain line is off the hero (kept for ads);
+   * the second line is drawn orange. Joined they read as one sentence (site-call).
+   */
+  headline: ["The intelligent way to run your solar business.", "Powered by AI."],
   /**
    * 1 Dec 2026, Martin, after customer feedback: AI selling to customers read as forward and daunting, and the page felt
    * like a lot. The lead is now AI-assisted solar design; the voice is a helper that takes admin calls off the team, not
    * a sales force. Don't call it a sales force or say it sells, without asking.
    */
   /** 2 Dec 2026, Martin asked about "The intelligent way to run your solar business" as the headline; kept as the sub-line under it. */
-  sub: "The intelligent way to run your solar business.",
+  sub: "Switch on the AI you need. For solar retailers and installers.",
   /** Sol and the voice agents both named (17 Nov 2026, Martin: the home page shouldn't only be about Sol). */
   line: "Lay the system on today's roof photo and it's priced as you draw. Sol checks the strings and the rules, and a voice assistant takes the admin calls off your plate, so you spend your time with customers.",
   cta: "Get started",
@@ -1205,10 +1210,52 @@ export const CLOSING = {
   sub: "Up and running today. Bring the whole team. Cancel any time.",
 } as const;
 
+/**
+ * The hero's panel of AI switches (2 Dec 2026, Martin: "a menu with toggles to the right of each one"). Design leads
+ * (the page's lead since 1 Dec); Sol is named as the assistant ("Sol, your AI assistant"), not renamed. Each switch,
+ * when on, shows an example of what it does: example data, the number from the range set aside for fiction.
+ */
+export const HERO_AI = {
+  title: "Your AI",
+  note: "Switch on what you need",
+  example: "Example",
+  rows: [
+    {
+      key: "design",
+      name: "Design AI",
+      line: "Prices the system as you draw",
+      on: true,
+      shows: "14 panels on the north face · 6.65 kW · priced as you draw",
+    },
+    {
+      key: "assistant",
+      name: "Assistant AI",
+      who: "Sol, your AI assistant",
+      line: "Answers your questions, drafts your follow-ups, readies your paperwork",
+      on: true,
+      shows: "Adam opened his proposal twice. A follow-up is drafted for you to send.",
+    },
+    {
+      key: "receptionist",
+      name: "Receptionist AI",
+      line: "Answers your calls and books call-backs",
+      on: false,
+      shows: "Call from 0491 570 156 · call-back booked for Thursday at 2 pm",
+    },
+    {
+      key: "technical",
+      name: "Technical AI",
+      line: "Datasheets, standards and stringing, answered in seconds",
+      on: false,
+      shows: "Two strings of 7, both inside the inverter's limits on the coldest morning",
+    },
+  ],
+} as const;
+
 /** Every line of copy on the page, for the test that checks it. */
 /** The bar that follows you down the page once the hero has gone (18 Nov 2026, Martin: it was "lack luster"). */
 export const STICKY = {
-  line: "Your solar business just got a brain …and a voice.",
+  line: "The intelligent way to run your solar business. Powered by AI.",
   offer: `${PLAN_WORDS.firstMonth}. Cancel any time.`,
   close: "Put the sign-up bar away",
 } as const;
@@ -1220,6 +1267,9 @@ export function salesCopy(): string[] {
   return [
     ...Object.values(STICKY),
     ...Object.values(SALES_HERO).flat(),
+    HERO_AI.title,
+    HERO_AI.note,
+    ...HERO_AI.rows.flatMap((r) => [r.name, r.line, r.shows, "who" in r ? r.who : ""]),
     WHAT_IS.headline,
     WHAT_IS.body,
     WHAT_IS.chip,
