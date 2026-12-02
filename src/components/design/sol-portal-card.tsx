@@ -111,7 +111,18 @@ function Step({ n, done, title, children }: { n: number; done: boolean; title: s
  * application stands, kept on the deal. `suggest` is what Sol took from the member's words, filled in and saved only
  * on a press. Used under Sol's answer and on the Pre-approvals page.
  */
-export function PreApprovalCard({ jobId, start, suggest }: { jobId: string; start?: PreApprovalView; suggest?: PreApprovalChange }) {
+export function PreApprovalCard({
+  jobId,
+  start,
+  suggest,
+  onDeal,
+}: {
+  jobId: string;
+  start?: PreApprovalView;
+  suggest?: PreApprovalChange;
+  /** Shown on the deal's own page: no link back to it. */
+  onDeal?: boolean;
+}) {
   const [view, setView] = useState<PreApprovalView | null>(start ?? null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -256,9 +267,11 @@ export function PreApprovalCard({ jobId, start, suggest }: { jobId: string; star
                 <button type="button" className={solid} onClick={() => openPortal(view.portal!.url)}>
                   Open {view.portal.known ? "the portal" : "the website"} <ArrowUpRight className="size-3.5" aria-hidden />
                 </button>
-                <Link href={`/design/deals/${encodeURIComponent(view.jobId)}`} className={quiet}>
-                  Open the deal
-                </Link>
+                {!onDeal && (
+                  <Link href={`/design/deals/${encodeURIComponent(view.jobId)}`} className={quiet}>
+                    Open the deal
+                  </Link>
+                )}
               </div>
             </>
           ) : (
@@ -351,7 +364,7 @@ const GRID_TONE: Record<GridState, string> = { "to-raise": "text-danger", raised
  * deal. `suggest` is what Sol took from the member's words, saved only on a press. Used under Sol's answer and on the
  * Grid connections page.
  */
-export function GridConnectionCard({ jobId, suggest }: { jobId: string; suggest?: GridChange }) {
+export function GridConnectionCard({ jobId, suggest, onDeal }: { jobId: string; suggest?: GridChange; onDeal?: boolean }) {
   const [view, setView] = useState<GridConnectionView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -477,9 +490,11 @@ export function GridConnectionCard({ jobId, suggest }: { jobId: string; suggest?
                 Open {view.portal.known ? "the portal" : `${network}'s website`} <ArrowUpRight className="size-3.5" aria-hidden />
               </button>
             )}
-            <Link href={`/design/deals/${encodeURIComponent(view.jobId)}`} className={quiet}>
-              Open the deal
-            </Link>
+            {!onDeal && (
+              <Link href={`/design/deals/${encodeURIComponent(view.jobId)}`} className={quiet}>
+                Open the deal
+              </Link>
+            )}
           </div>
         </Step>
 
