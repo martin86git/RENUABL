@@ -58,8 +58,7 @@ export function PronounceSettings(props: { editable: boolean; onList?: (list: Pr
     }
   };
 
-  const field =
-    "h-9 min-w-[7rem] flex-1 rounded-lg bg-canvas px-2.5 text-sm text-ink ring-1 ring-line placeholder:text-muted focus:outline-none focus:ring-sun-line";
+  const field = "h-9 min-w-[7rem] agent-field flex-1 rounded-lg px-2.5 text-sm text-ink placeholder:text-muted focus:outline-none";
 
   return (
     <div className="space-y-3">

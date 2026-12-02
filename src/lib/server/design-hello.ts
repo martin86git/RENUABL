@@ -48,6 +48,7 @@ import { NO_DESIGN, loadBrand, savedFor } from "./design-proposal-repo";
 import { solAnswersFor } from "./design-sol-customer";
 import { emailProvider, sendEmail } from "./email";
 import { giveBackSolCredit, keepCost, modelFor, takeSolCredit } from "./sol-credits";
+import { firstNameToSay } from "@/lib/domain/real-name";
 
 const TIER = USE_TIER.customer;
 const BY_SOL = "Sol";
@@ -100,7 +101,7 @@ export async function helloView(token: string): Promise<HelloView | null> {
   const drawn = design && summary && summary.panels > 0;
   return {
     business: { name: brand.name || f.businessName, phone: brand.phone, email: brand.email },
-    customer: { firstName: firstNameOf(f.customer), address: f.job.address || f.customer.address || "" },
+    customer: { firstName: firstNameToSay(f.customer), address: f.job.address || f.customer.address || "" },
     interest: f.job.title,
     system: drawn
       ? {
@@ -138,7 +139,7 @@ export async function markHelloSeen(token: string): Promise<void> {
       customerId: f.customer.id,
       jobId: f.jobId,
       kind: "note",
-      text: `${firstNameOf(f.customer)} opened their page.`,
+      text: `${firstNameToSay(f.customer) || "The customer"} opened their page.`,
       by: FROM_CUSTOMER,
     }),
   ).catch(() => console.error("a lead's page was opened, but writing it on the record failed"));
@@ -154,7 +155,7 @@ export async function answerHome(token: string, answer: HomeAnswer): Promise<boo
       customerId: f.customer.id,
       jobId: f.jobId,
       kind: "note",
-      text: homeRecordLine(answer, firstNameOf(f.customer)),
+      text: homeRecordLine(answer, firstNameToSay(f.customer) || "The customer"),
       by: FROM_CUSTOMER,
     }),
   ).catch(() => console.error("a lead answered about their home, but writing it on the record failed"));

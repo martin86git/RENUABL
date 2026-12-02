@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { normaliseMobile } from "@/lib/domain/contact";
 import { cleanEnquiry, enquiryEmail } from "@/lib/domain/design/sales-leads";
 import { recordLead } from "@/lib/server/design-billing-repo";
@@ -5,6 +6,7 @@ import { tellStaff } from "@/lib/server/design-staff-note";
 import { dbConfigured } from "@/lib/server/db";
 import { addNote, crmNote, hubspotToken, upsertContact } from "@/lib/server/hubspot-crm";
 import { allow } from "@/lib/server/rate-limit";
+import { leadsIntoCrmQuietly } from "@/lib/server/renuabl-leads";
 
 /**
  * POST { name, business, email, mobile, users, note }: a business asking to talk about Enterprise (13 users or more).
@@ -24,6 +26,7 @@ export async function POST(request: Request) {
   if (dbConfigured()) {
     await recordLead("enterprise", enquiry);
     kept = true;
+    after(leadsIntoCrmQuietly);
   }
   const told = await tellStaff(enquiryEmail(enquiry));
   const token = hubspotToken();

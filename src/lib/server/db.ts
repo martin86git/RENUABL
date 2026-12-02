@@ -1565,6 +1565,8 @@ alter table design_leads add column if not exists demo_remind_lead boolean not n
 alter table design_leads add column if not exists demo_by text;
 alter table design_leads add column if not exists demo_staff_reminded_at timestamptz;
 alter table design_leads add column if not exists demo_lead_reminded_at timestamptz;
+-- The deal a lead became in RENUABL's own CRM (renuabl-leads.ts); 'pending' while it is being made.
+alter table design_leads add column if not exists crm_job text;
 create table if not exists design_sol_credits (
   id text primary key,
   business_id text not null references businesses(id) on delete cascade,
@@ -1827,6 +1829,8 @@ alter table design_caller add column if not exists brain text;
 -- Its scripts (domain/design/call-scripts.ts): the name of the one in use (coach_notes and call_setup hold it), and the others filed away.
 alter table design_caller add column if not exists script_name text;
 alter table design_caller add column if not exists scripts jsonb;
+-- Roles (1 Dec 2026): the open script's description and the kinds of call it is used for; the others keep theirs in scripts.
+alter table design_caller add column if not exists script_meta jsonb;
 -- A business has two phone assistants (domain/install-call.ts CALLER_ROLES): 'sales' (every row made before) and
 -- 'admin', which rings sold customers to book their installation. One row a business a role.
 alter table design_caller add column if not exists role text not null default 'sales';
@@ -2110,6 +2114,29 @@ create table if not exists design_marketing_images (
   by_email text not null,
   at timestamptz not null default now()
 );
+alter table design_marketing_sends add column if not exists complained_at timestamptz;
+create table if not exists design_marketing_clicks (
+  id bigserial primary key,
+  business_id text not null references businesses(id) on delete cascade,
+  send_id text not null references design_marketing_sends(id) on delete cascade,
+  link_index integer not null,
+  url text not null,
+  machine boolean not null default false,
+  at timestamptz not null default now()
+);
+create index if not exists design_marketing_clicks_send on design_marketing_clicks (business_id, send_id);
+-- Calls from a voice agent asked for on the business page (domain/design/site-call.ts). The number is kept as a hash, to
+-- allow one call a number a day; the number itself only while the call is on, or for good when a demo is booked on it.
+create table if not exists site_calls (
+  id text primary key,
+  mobile_hash text not null,
+  mobile text,
+  vapi_call_id text,
+  booked_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists site_calls_mobile on site_calls (mobile_hash, created_at);
+create index if not exists site_calls_at on site_calls (created_at);
 `;
 
 async function ensureSchema() {

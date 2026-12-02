@@ -31,7 +31,9 @@ import {
   type CampaignLine,
   type CampaignView,
 } from "@/lib/services/marketing";
+import { AddEmails } from "./add-emails";
 import { EdmBuilder, field } from "./edm-builder";
+import { CampaignReport } from "./reports";
 
 const box = "rounded-2xl bg-surface p-5 shadow-[var(--shadow-soft)]";
 const n = (v: number) => v.toLocaleString("en-AU");
@@ -309,8 +311,6 @@ export function CampaignEditor({ id }: { id: string }) {
         </span>
       </div>
 
-      {c.status !== "draft" && <ReportStrip counts={c.counts} />}
-
       <EdmBuilder
         content={content}
         brand={brand}
@@ -332,6 +332,10 @@ export function CampaignEditor({ id }: { id: string }) {
           onSent={() => {
             loaded.current = false;
             refresh();
+          }}
+          onListChanged={() => {
+            void refresh();
+            loadContacts({ q: "", list: null, offset: 0 }).then((r) => r.ok && setLists(r.lists));
           }}
         />
       ) : (
@@ -370,7 +374,7 @@ export function CampaignEditor({ id }: { id: string }) {
         </div>
       )}
 
-      {view.recipients.length > 0 && <Recipients view={view} />}
+      {c.status !== "draft" && c.status !== "scheduled" && <CampaignReport id={id} />}
       {msg && <p className={cn("text-[13px]", msg.ok ? "text-positive" : "text-danger")}>{msg.text}</p>}
     </div>
   );
@@ -385,6 +389,7 @@ function SendPanel({
   onList,
   saved,
   onSent,
+  onListChanged,
 }: {
   id: string;
   content: EdmContent;
@@ -394,7 +399,9 @@ function SendPanel({
   onList: (id: string | null) => void;
   saved: boolean;
   onSent: () => void;
+  onListChanged: () => void;
 }) {
+  const [adding, setAdding] = useState(false);
   const [testTo, setTestTo] = useState("");
   const [timing, setTiming] = useState<"now" | "later">("now");
   const [at, setAt] = useState("");
@@ -435,9 +442,16 @@ function SendPanel({
     <div className="grid gap-4 lg:grid-cols-2">
       <div className={box}>
         <h2 className="text-[15px] font-semibold">Send a test</h2>
-        <p className="mt-1 text-[13px] text-muted">One copy marked [Test], to you unless you type another address. Nothing is tracked.</p>
+        <p className="mt-1 text-[13px] text-muted">
+          One copy each, marked [Test], to you unless you type other addresses (up to 10, separated by commas). Nothing is tracked.
+        </p>
         <div className="mt-3 flex gap-2">
-          <input value={testTo} onChange={(e) => setTestTo(e.target.value)} placeholder="Your own email" className={field} />
+          <input
+            value={testTo}
+            onChange={(e) => setTestTo(e.target.value)}
+            placeholder="Your own email, or a@x.com, b@y.com"
+            className={field}
+          />
           <Button size="sm" variant="secondary" disabled={Boolean(problem) || busy !== null} onClick={test}>
             {busy === "test" ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} Test
           </Button>
@@ -459,6 +473,21 @@ function SendPanel({
             ))}
           </select>
         </label>
+        {list ? (
+          <div className="mt-2">
+            {adding ? (
+              <AddEmails listId={list.id} listName={list.name} onDone={onListChanged} onClose={() => setAdding(false)} />
+            ) : (
+              <button className="text-[13px] font-medium underline underline-offset-4" onClick={() => setAdding(true)}>
+                Add people by email to {list.name}
+              </button>
+            )}
+          </div>
+        ) : (
+          <p className="mt-2 text-[12px] text-muted">
+            To send to particular people, put them on a list: make one in Contacts, then add their emails here.
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-4 text-[13px]">
           {(["now", "later"] as const).map((t) => (
             <label key={t} className="flex items-center gap-2">
@@ -493,53 +522,6 @@ function SendPanel({
         )}
         {msg && <p className={cn("mt-3 text-[13px]", msg.ok ? "text-positive" : "text-danger")}>{msg.text}</p>}
       </div>
-    </div>
-  );
-}
-
-function Recipients({ view }: { view: CampaignView }) {
-  const [filter, setFilter] = useState<"clicked" | "opened" | "all">("clicked");
-  const rows = view.recipients.filter((r) => (filter === "clicked" ? r.clickedAt : filter === "opened" ? r.openedAt : true));
-  return (
-    <div className={cn(box, "p-0")}>
-      <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
-        <h2 className="flex-1 text-[15px] font-semibold">Who engaged</h2>
-        {(["clicked", "opened", "all"] as const).map((f) => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            className={cn("rounded-full px-3 py-1 text-[12px]", filter === f ? "bg-ink text-canvas" : "bg-canvas text-ink-2")}
-          >
-            {f === "clicked" ? "Clicked" : f === "opened" ? "Opened" : "Everyone"}
-          </button>
-        ))}
-      </div>
-      {rows.length === 0 ? (
-        <p className="px-5 py-6 text-center text-[13px] text-muted">Nobody yet.</p>
-      ) : (
-        <ul className="max-h-[28rem] divide-y divide-line overflow-y-auto text-[13px]">
-          {rows.map((r) => (
-            <li key={r.email} className="flex flex-wrap items-center gap-x-4 px-5 py-2.5">
-              <span className="min-w-0 flex-1">
-                <span className="font-medium">{r.name || r.email}</span>
-                <span className="text-muted"> · {r.company ?? r.email}</span>
-              </span>
-              <span className="text-[12px] text-muted">
-                {r.clickedAt
-                  ? `Clicked ${when(r.clickedAt)}`
-                  : r.openedAt
-                    ? `Opened ${when(r.openedAt)}`
-                    : r.status === "sent"
-                      ? "Sent"
-                      : r.status}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="border-t border-line px-5 py-2 text-[12px] text-muted">
-        Opens are a guide: some mail apps load every picture, others none.
-      </p>
     </div>
   );
 }

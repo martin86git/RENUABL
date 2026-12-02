@@ -10,6 +10,8 @@ import {
   callerDetail,
   callerLabel,
   callNowWords,
+  chatOpensBeside,
+  chatTurnsToCall,
   clockWords,
   joinRuns,
   phaseWords,
@@ -32,7 +34,7 @@ import {
   useWatchedCall,
 } from "@/lib/services/assistant-call";
 import { askAssistantToCallBack, loadDealTexts, textCustomer, useCallerInfo, type CallerState, callerFor } from "@/lib/services/caller";
-import { openCoach } from "@/lib/services/coaching";
+import { coachOpenNow, openCoach, openCoachBeside } from "@/lib/services/coaching";
 import { OtherCallsStrip } from "./live-calls";
 import { PRACTICE_ID } from "@/lib/domain/design/practice-call";
 import { CallerAvatar } from "./settings-caller";
@@ -44,6 +46,10 @@ import { CallerAvatar } from "./settings-caller";
  * signal colour with the clock lit, and the team can type to the assistant: an answer to give, or something to mention
  * (or, ticked, words to say as typed).
  */
+/** The calls whose chat has been opened beside them, and the ended calls the chat has been turned to: once each. */
+const besideDone = new WeakSet<object>();
+const turnedTo = new Set<string>();
+
 export function AssistantCallWindow() {
   const watched = useWatchedCall();
   const docked = useCallDocked();
@@ -93,6 +99,44 @@ export function CallPanel({ docked = false }: { docked?: boolean }) {
     const el = list.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [said, call?.partial?.text, folded]);
+
+  // The agent's chat opens beside its call by itself, and turns to the call once it ends (1 Dec 2026, Martin: "Talk
+  // it over" was hard to find; "when a live call occurs i would prefer that there were a chat box to its left by
+  // default"). Once a call watched, so a chat closed by hand stays closed.
+  const role = call?.role ?? watched?.role ?? "sales";
+  const callPhase = call?.phase ?? null;
+  const transcriptId = call?.transcriptId ?? null;
+  const talkOver = (call?.role ?? "sales") === "sales" && assistants.caller.named;
+  const who = call?.customer || watched?.name || "the customer";
+  useEffect(() => {
+    if (!watched || !loaded) return;
+    const practice = watched.jobId === PRACTICE_ID;
+    if (chatOpensBeside({ practice, width: window.innerWidth, done: besideDone.has(watched), phase: callPhase })) {
+      besideDone.add(watched);
+      openCoachBeside(role);
+      return;
+    }
+    besideDone.add(watched);
+    const chat = coachOpenNow();
+    const turns = chatTurnsToCall({
+      ended: callPhase === "ended",
+      transcriptId,
+      done: transcriptId ? turnedTo.has(transcriptId) : true,
+      chat: chat ? { role: chat.role ?? "sales", aboutCall: Boolean(chat.call) } : null,
+      role,
+    });
+    if (!practice && talkOver && turns && transcriptId) {
+      turnedTo.add(transcriptId);
+      openCoach(
+        {
+          jobId: watched.jobId,
+          transcriptId,
+          about: `The call with ${who}, ${new Date().toLocaleDateString("en-AU", { day: "numeric", month: "short" })}`,
+        },
+        role,
+      );
+    }
+  }, [watched, loaded, role, callPhase, transcriptId, talkOver, who]);
 
   if (!watched) return null;
 

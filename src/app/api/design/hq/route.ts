@@ -1,33 +1,74 @@
+import { cleanRemoveIds, type OwnCustomer } from "@/lib/domain/design/hq";
 import { cleanTicketWords } from "@/lib/domain/design/support";
 import { listDesignBusinesses } from "@/lib/server/design-admin-repo";
 import { answer, readBody } from "@/lib/server/design-context";
+import { deleteCustomer, listCustomers } from "@/lib/server/design-crm-repo";
 import { hqLeads } from "@/lib/server/design-hq";
+import { memberByEmail } from "@/lib/server/design-repo";
+import { bringLeadsIntoCrm } from "@/lib/server/renuabl-leads";
 import { staffBehind } from "@/lib/server/design-staff-view";
 import { staffReply, staffSetResolved, staffTickets } from "@/lib/server/design-support";
 
 // Hidden from everyone but RENUABL's staff: anyone else is answered as if there were nothing here.
 const nothing = () => new Response(null, { status: 404 });
 
-/** GET (staff) → { leads, tickets, businesses }: what RENUABL admin shows (domain/design/hq.ts). */
+/** The customers in the staff member's own account (never a sample's): what the Test deals tab lists. */
+async function ownCustomers(staff: string): Promise<OwnCustomer[]> {
+  const me = await memberByEmail(staff);
+  if (!me) return [];
+  const rows = await listCustomers(me.businessId);
+  return rows.map((c) => ({
+    id: c.id,
+    name: c.name,
+    email: c.email,
+    source: c.source,
+    jobs: c.jobs,
+    stage: c.stage ?? null,
+    createdAt: c.createdAt,
+  }));
+}
+
+/**
+ * GET (staff) → { leads, tickets, businesses, own }: what RENUABL admin shows (domain/design/hq.ts). Anyone who asked
+ * for a demo or to talk to sales and isn't in RENUABL's own sales pipeline yet is brought into it first
+ * (renuabl-leads.ts), so earlier requests show there too.
+ */
 export async function GET() {
   return answer(async () => {
-    if (!(await staffBehind())) return nothing();
-    const [leads, tickets, businesses] = await Promise.all([hqLeads(), staffTickets(), listDesignBusinesses()]);
-    return Response.json({ ok: true, leads, tickets, businesses });
+    const staff = await staffBehind();
+    if (!staff) return nothing();
+    await bringLeadsIntoCrm().catch(() => 0);
+    const [leads, tickets, businesses, own] = await Promise.all([
+      hqLeads(),
+      staffTickets(),
+      listDesignBusinesses(),
+      ownCustomers(staff).catch(() => []),
+    ]);
+    return Response.json({ ok: true, leads, tickets, businesses, own });
   });
 }
 
 /**
  * POST (staff) { id, do: "reply", text, resolve? } | { id, do: "resolve" | "reopen" }: RENUABL answers a business's
  * support ticket, as /api/admin/support does. A reply emails the person who raised it.
+ * { do: "remove-customers", ids }: removes those customers, with their deals and records, from the staff member's own
+ * account for good (test deals; the page asks twice first). Only ever their own account.
  */
 export async function POST(request: Request) {
   return answer(async () => {
     const staff = await staffBehind();
     if (!staff) return nothing();
-    const read = await readBody(request, 8000);
+    const read = await readBody(request, 12000);
     if ("refuse" in read) return read.refuse;
     const { body } = read;
+    if (body.do === "remove-customers") {
+      const me = await memberByEmail(staff);
+      const ids = cleanRemoveIds(body.ids);
+      if (!me || ids.length === 0) return Response.json({ ok: false, message: "Tick who to remove first." }, { status: 422 });
+      let removed = 0;
+      for (const cid of ids) if (await deleteCustomer(me.businessId, cid)) removed += 1;
+      return Response.json({ ok: true, removed });
+    }
     const id = typeof body.id === "string" && /^st_[0-9a-f]{20}$/.test(body.id) ? body.id : null;
     if (!id) return Response.json({ ok: false, message: "Which ticket?" }, { status: 400 });
     const gone = () => Response.json({ ok: false, message: "No such ticket." }, { status: 404 });

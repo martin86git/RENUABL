@@ -37,6 +37,7 @@ import { MemberAvatar } from "./member-avatar";
 import { SignInPageSection } from "./sign-in-page-section";
 import { ScreenLockSection } from "./screen-lock-settings";
 import { OwnerOnlySection } from "./owner-only-section";
+import { flushAnalytics, trackEvent } from "@/lib/services/site-analytics";
 import { importDeviceWork, listSavedRoofs, rememberRoof, type DesignRoof } from "@/lib/services/design-store";
 
 const SIGN_IN = "/design/sign-in";
@@ -46,7 +47,7 @@ const input =
 const primary =
   "inline-flex h-11 items-center justify-center rounded-md bg-primary px-6 text-sm font-medium text-primary-ink hover:bg-forest disabled:bg-surface-2 disabled:text-muted";
 const textLink = "tap-area shrink-0 text-[13px] font-medium text-ink-2 underline underline-offset-4 hover:text-ink";
-const card = "rounded-lg bg-surface p-5 shadow-[var(--shadow-soft)] ring-1 ring-line sm:p-6";
+const card = "rounded-lg bg-surface p-4 shadow-[var(--shadow-soft)] ring-1 ring-line sm:p-6";
 const eyebrow = "text-[12px] font-medium uppercase tracking-[0.16em] text-forest";
 
 /** Who is using the designer, once the server has said. Null while it is being asked. */
@@ -325,6 +326,8 @@ function PlanStep({ account, onSkip }: { account: Extract<DesignAccount, { signe
   const go = async () => {
     setBusy(true);
     setProblem(null);
+    trackEvent("checkout-open");
+    flushAnalytics();
     const failed = await choosePlan(account.email, seats, code?.code);
     if (failed) {
       setBusy(false);
@@ -335,8 +338,25 @@ function PlanStep({ account, onSkip }: { account: Extract<DesignAccount, { signe
   return (
     <Frame>
       <p className={eyebrow}>{account.business?.name ?? "Your business"}</p>
-      <h1 className="mt-3 text-[30px] leading-tight tracking-tight text-ink">Choose your plan.</h1>
-      <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{PLAN_WORDS.offer}</p>
+      {/* The first month leads (30 Nov 2026, Martin: "Make the words FREE stand out. All I'm seeing is I need to pay"). */}
+      {FIRST_MONTH_CENTS === 0 && !code ? (
+        <>
+          <p className="mt-4 inline-flex items-center rounded-full bg-positive px-3 py-1 text-[12px] font-bold uppercase tracking-[0.14em] text-white">
+            First month free
+          </p>
+          <h1 className="mt-3 text-[30px] leading-tight tracking-tight text-ink">
+            Try RENUABL <span className="font-semibold text-positive">free</span> for a month.
+          </h1>
+          <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
+            Nothing to pay today. Then {dollars(SEAT_MONTHLY_CENTS)} a user a month, only if you stay.
+          </p>
+        </>
+      ) : (
+        <>
+          <h1 className="mt-3 text-[30px] leading-tight tracking-tight text-ink">Choose your plan.</h1>
+          <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{PLAN_WORDS.offer}</p>
+        </>
+      )}
       <div className={`${card} mt-6 space-y-4`}>
         <div className="flex items-center justify-between gap-3">
           <span className="text-sm font-medium text-ink">Users</span>
@@ -368,9 +388,23 @@ function PlanStep({ account, onSkip }: { account: Extract<DesignAccount, { signe
           </p>
         ) : (
           <dl className="space-y-1.5 border-t border-line pt-4 text-[14px]">
+            {FIRST_MONTH_CENTS === 0 && (
+              <div className="-mx-2 mb-2 flex items-center justify-between gap-3 rounded-xl bg-positive/10 px-3 py-3 ring-1 ring-positive/30">
+                <dt className="text-[15px] font-semibold text-ink">Due today</dt>
+                <dd className="text-[26px] font-bold leading-none tabular-nums text-positive">$0</dd>
+              </div>
+            )}
             <div className="flex justify-between gap-3">
               <dt className="text-ink-2">Your first month</dt>
-              <dd className="font-medium tabular-nums text-ink">{FIRST_MONTH_CENTS === 0 ? "Free" : dollars(FIRST_MONTH_CENTS * seats)}</dd>
+              <dd
+                className={
+                  FIRST_MONTH_CENTS === 0
+                    ? "text-[15px] font-bold uppercase tracking-wide text-positive"
+                    : "font-medium tabular-nums text-ink"
+                }
+              >
+                {FIRST_MONTH_CENTS === 0 ? "Free" : dollars(FIRST_MONTH_CENTS * seats)}
+              </dd>
             </div>
             <div className="flex justify-between gap-3">
               <dt className="text-ink-2">Then each month</dt>
@@ -393,8 +427,17 @@ function PlanStep({ account, onSkip }: { account: Extract<DesignAccount, { signe
         <span>{PLAN_WORDS.tryFirstMonth}</span>
       </p>
       <button type="button" className={`${primary} mt-4 w-full`} onClick={() => void go()} disabled={busy}>
-        {busy ? "Opening the secure payment page…" : code?.free ? "Continue" : "Continue to payment"}
+        {busy
+          ? "Opening the secure payment page…"
+          : code?.free
+            ? "Continue"
+            : FIRST_MONTH_CENTS === 0 && !code
+              ? "Start my free month"
+              : "Continue to payment"}
       </button>
+      {FIRST_MONTH_CENTS === 0 && !code && (
+        <p className="mt-2 text-center text-[12px] text-muted">Your card is needed for after the free month. Nothing is charged today.</p>
+      )}
       <p className="mt-3 text-center text-[12px] text-muted">{PLAN_WORDS.enterprise}</p>
       <div className="mt-8 flex flex-wrap items-center gap-3 text-[13px] text-muted">
         <span>Signed in as {account.email}.</span>
@@ -648,22 +691,14 @@ export function DesignAccountPage() {
   };
 
   return (
-    <div className="theme-studio min-h-dvh pb-24">
-      <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line px-5 py-3 lg:px-10">
-        <Link href="/design" aria-label="Roof designer">
-          <Wordmark className="text-[17px]" />
-        </Link>
-        <span className="text-sm text-ink-2">Your account</span>
-        <Link href="/design/roof" className={`${primary} ml-auto h-10 px-5`}>
-          Back to the designer
-        </Link>
-      </header>
-      <main className="mx-auto w-full max-w-2xl space-y-6 px-5 pt-8">
+    // Inside the settings frame, which has the product's own header: no wordmark, eyebrow or way back of its own
+    // (1 Dec 2026, Martin: on a phone it read as a second page inside the pad).
+    <div className="pb-24">
+      <main className="w-full max-w-2xl space-y-5 sm:space-y-6">
         <div>
-          <p className={eyebrow}>Roof designer</p>
-          <h1 className="mt-2 text-[30px] leading-tight tracking-tight text-ink">{business.name}</h1>
-          <p className="mt-2 text-[14px] text-ink-2">
-            Signed in as {account.email}
+          <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-ink">{business.name}</h1>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-ink-2 sm:text-[14px]">
+            Signed in as <span className="break-all">{account.email}</span>
             {owner ? " (owner)" : ""}. Roofs, price lists and settings are shared with everyone in the business.
           </p>
         </div>

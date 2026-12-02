@@ -140,6 +140,11 @@ export default function PrivacyPage() {
         We also use HubSpot, where we keep our customer records, and its tracking code on the same pages. It uses cookies to show us which
         of those pages someone visited before they got in touch, so we can help them better. You can block these cookies in your browser.
       </p>
+      <p>
+        We also count visits to our public pages ourselves, to see which pages and buttons are used and where visits come from (for example
+        a search engine or an ad). This uses a random number kept in your browser, not a cookie, and we don&apos;t keep your IP address,
+        name, email or anything you type. It stays in our own database and isn&apos;t shared.
+      </p>
 
       <h2>Keeping it safe</h2>
       <p>

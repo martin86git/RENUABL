@@ -15,6 +15,27 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-02",
+    area: "Deals",
+    words:
+      "A deal's Network tab now works through the pre-approval, then the grid connection once installed, with the network's portal a press away.",
+  },
+  {
+    day: "2026-12-02",
+    area: "Marketing",
+    words: "Marketing lists are now filed in a column beside your contacts, with imported sheets under them, and a list can be renamed.",
+  },
+  {
+    day: "2026-12-02",
+    area: "Deals",
+    words: "A won deal shows in the Post sale pipeline only, not in Sales as well.",
+  },
+  {
+    day: "2026-12-02",
+    area: "Deals",
+    words: "Bringing deals in from HubSpot, every stage you have is offered, including ones you added, listed under your own pipelines.",
+  },
+  {
+    day: "2026-12-02",
     area: "CRM",
     words: "Bring in from HubSpot: old deals still open come in as Lost, and one button moves old leads already in to Lost.",
   },
@@ -29,9 +50,112 @@ export const UPDATES: readonly Update[] = [
     words: "Lead inbox: connect another mailbox on the page, choose who each new deal goes to, and keep a customer's email on their deal.",
   },
   {
+    day: "2026-12-02",
+    area: "Deals",
+    words:
+      "Adding a stage asks only its name and where it goes. Bringing deals in from a sheet, you choose which of your stages each lands in.",
+  },
+  {
+    day: "2026-12-01",
+    area: "Everywhere",
+    words: "Dark mode, under the cog: switch it on and RENUABL turns dark on this device.",
+  },
+  {
+    day: "2026-12-01",
+    area: "Voice agents",
+    words: "A voice agent now has roles, all live at once: each kind of call goes to its own role, with its own script and reason.",
+  },
+  {
+    day: "2026-12-01",
+    area: "Calls",
+    words: "A voice agent's window stays on screen with its calls, deals and settings open: the panels narrow to fit.",
+  },
+  {
     day: "2026-12-01",
     area: "Calls",
     words: "A voice agent's live call shows who it's talking to: their name, number and deal. An unknown caller shows by their number.",
+  },
+  {
+    day: "2026-12-01",
+    area: "Voice agents",
+    words: "A voice agent’s settings are now folder tabs across the top, and the boxes you type in stand out from the card, light or dark.",
+  },
+  {
+    day: "2026-12-01",
+    area: "Calls",
+    words: "A voice agent’s chat now opens beside its live call, and turns to that call when it ends.",
+  },
+  {
+    day: "2026-12-01",
+    area: "Voice agents",
+    words: "A voice agent’s chat always stays on show: its calls open beside it, and each panel closes with its own X.",
+  },
+  {
+    day: "2026-12-01",
+    area: "Calls",
+    words: "Voice agents never call anyone “New lead”: with no name on record they ask who they’re speaking with and keep it.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Admin",
+    words: "For staff, the analytics round in the menu is larger, ringed in orange, and opens inside RENUABL admin.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Design tool",
+    words: "Sol’s chat box now sits in the dock under him. The Ready to install checks close with a click outside.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Website",
+    words: "A link to renuabl.com.au shared in a text now shows a bolder picture: Sol large, with the voice agents beside him.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Settings",
+    words: "For staff, Website analytics is now a tab of RENUABL admin, and its link in the settings menu stands out in orange.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Today",
+    words: "On a phone, asking Sol from Today now drops the keyboard and his chat fills the screen, with no gap showing Today underneath.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Marketing",
+    words: "Type or paste emails onto a list, from Contacts or a campaign's send box. A test can go to up to 10 addresses.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Billing",
+    words: "Growth (marketing email and custom proposals) is now $59 a month, including GST.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Front page",
+    words: "Get started opens its own page: make your account with Google or your email, then choose your plan.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Deals",
+    words:
+      "Each visit your customer makes to their proposal is on the deal's timeline: how long, where their time went and what they pressed.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Proposals",
+    words: "The proposal screen shows what your customer read, the systems they pressed, what they missed and what it may mean.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Marketing",
+    words: "Marketing has Reports: open, click, unsubscribe, bounce and spam rates for every campaign, a health check, and links clicked.",
+  },
+  {
+    day: "2026-11-30",
+    area: "Marketing",
+    words:
+      "In the email builder, a block's tools (Improve, centre, move, remove) now sit above the block instead of over its first line of words.",
   },
   {
     day: "2026-11-27",

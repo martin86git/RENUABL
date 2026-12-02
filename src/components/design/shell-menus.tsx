@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  ChartLine,
   Gauge,
   Bell,
   CheckCheck,
@@ -39,6 +40,7 @@ import type { ChatThread } from "@/lib/domain/design/chat";
 import { loadNotifications, loadWeather, markNotificationsRead, shortDate } from "@/lib/services/crm";
 import { lineTime, loadMessages } from "@/lib/services/chat";
 import { SignOut } from "./design-account";
+import { setDarkMode, useDarkMode } from "@/lib/services/dark-mode";
 import { staffView } from "./staff-view-as";
 import { MyCalendar } from "./my-calendar";
 import { ResizeGrip, useCalendarSize } from "./calendar-resize";
@@ -435,22 +437,14 @@ export function ProfileMenu(props: {
   onSetup?: () => void;
   /** The Usage page: this month's allowances, read as the menu opens (only for those who may see them). */
   usage?: string;
+  /** RENUABL staff only: renuabl.com.au's own website analytics (/admin/analytics). */
+  analytics?: string;
   /** RENUABL staff: the switch between their own account (RENUABL admin) and the demo account, and which is on. */
   staff?: { demo: boolean; hq: string };
 }) {
   const [open, setOpen, box] = useWindow();
-  const [switching, setSwitching] = useState<"own" | "demo" | null>(null);
-  // My account lands on RENUABL admin; Demo account is the sample retailer, as a solar business sees RENUABL.
-  const flick = async (to: "own" | "demo") => {
-    if (!props.staff || switching) return;
-    const there = to === "demo" ? "/design" : props.staff.hq;
-    if ((to === "demo") === props.staff.demo) return window.location.assign(there);
-    setSwitching(to);
-    const res = await staffView(to === "demo" ? "retailer" : "own");
-    if (!res.ok) return setSwitching(null);
-    window.location.assign(there);
-  };
   const [meters, setMeters] = useState<MeterNow[] | null>(null);
+  const dark = useDarkMode();
   const usageHref = props.usage;
   useEffect(() => {
     if (!open || !usageHref) return;
@@ -494,34 +488,7 @@ export function ProfileMenu(props: {
       {open && (
         <div className="absolute right-0 top-11 z-50 w-64 rounded-2xl bg-surface p-2 shadow-2xl ring-1 ring-line">
           <p className="truncate px-3 pb-2 pt-1 text-xs text-muted">{props.email}</p>
-          {props.staff && (
-            <div role="group" aria-label="Which account" className="mx-1 mb-2 grid grid-cols-2 gap-1 rounded-xl bg-canvas p-1">
-              {(
-                [
-                  ["own", "My account", "RENUABL admin: enquiries, support tickets, emails and businesses"],
-                  ["demo", "Demo account", "RENUABL as a solar business sees it"],
-                ] as const
-              ).map(([to, label, title]) => {
-                const on = (to === "demo") === props.staff!.demo;
-                return (
-                  <button
-                    key={to}
-                    type="button"
-                    title={title}
-                    aria-pressed={on}
-                    disabled={switching !== null}
-                    onClick={() => void flick(to)}
-                    className={clsx(
-                      "h-8 rounded-lg text-[13px] font-medium transition-colors",
-                      on ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-ink-2 hover:text-ink",
-                    )}
-                  >
-                    {switching === to ? "Switching…" : label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          {props.staff && <StaffSwitch staff={props.staff} className="mx-1 mb-2" />}
           {row("Settings", props.settings, SlidersHorizontal)}
           {row("Your account", props.account, UserRound)}
           {usageHref && meters && (
@@ -553,6 +520,17 @@ export function ProfileMenu(props: {
             </Link>
           )}
           {props.connections && row("Connections", props.connections.href, Users, props.connections.waiting)}
+          {props.analytics && (
+            // Staff's own website analytics, in the signal orange and larger so it stands out (30 Nov 2026, Martin).
+            <Link
+              href={props.analytics}
+              onClick={() => setOpen(false)}
+              className="mx-1 my-1 flex items-center gap-3 rounded-xl bg-sun-line px-3 py-3 text-[15px] font-semibold text-white shadow-sm hover:brightness-105"
+            >
+              <ChartLine className="size-5" aria-hidden /> <span className="flex-1">Website analytics</span>
+              <span className="text-[11px] font-medium uppercase tracking-wide text-white/80">Staff</span>
+            </Link>
+          )}
           {props.onSetup && (
             <button
               type="button"
@@ -565,6 +543,22 @@ export function ProfileMenu(props: {
               <ListChecks className="size-4" aria-hidden /> <span className="flex-1">Set up with Sol</span>
             </button>
           )}
+          {/* Dark mode, this person's own choice on this device (dark-mode.ts). */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={dark}
+            onClick={() => setDarkMode(!dark)}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-ink hover:bg-canvas"
+          >
+            <Moon className="size-4" aria-hidden /> <span className="flex-1">Dark mode</span>
+            <span
+              aria-hidden
+              className={clsx("flex h-5 w-9 items-center rounded-full p-0.5 transition-colors", dark ? "bg-sun-line" : "bg-line-strong")}
+            >
+              <span className={clsx("size-4 rounded-full bg-[#fff] shadow-sm transition-transform", dark && "translate-x-4")} />
+            </span>
+          </button>
           <div className="my-1 border-t border-line" />
           {row("Industry news", "/design/news", Newspaper)}
           {row("Updates", props.updates, Sparkles, props.unseen)}
@@ -600,5 +594,50 @@ function UsageRing({ percent }: { percent: number }) {
         strokeDasharray={`${(c * share).toFixed(2)} ${c.toFixed(2)}`}
       />
     </svg>
+  );
+}
+
+/**
+ * RENUABL staff: My account (RENUABL admin) or Demo account (the sample retailer, as a solar business sees RENUABL).
+ * In the cog's menu on a computer and at the top of the phone's More menu (30 Nov 2026, Martin: no way out of admin on a phone).
+ */
+export function StaffSwitch({ staff, className }: { staff: { demo: boolean; hq: string }; className?: string }) {
+  const [switching, setSwitching] = useState<"own" | "demo" | null>(null);
+  const flick = async (to: "own" | "demo") => {
+    if (switching) return;
+    const there = to === "demo" ? "/design" : staff.hq;
+    if ((to === "demo") === staff.demo) return window.location.assign(there);
+    setSwitching(to);
+    const res = await staffView(to === "demo" ? "retailer" : "own");
+    if (!res.ok) return setSwitching(null);
+    window.location.assign(there);
+  };
+  return (
+    <div role="group" aria-label="Which account" className={clsx("grid grid-cols-2 gap-1 rounded-xl bg-canvas p-1", className)}>
+      {(
+        [
+          ["own", "My account", "RENUABL admin: enquiries, support tickets, emails and businesses"],
+          ["demo", "Demo account", "RENUABL as a solar business sees it"],
+        ] as const
+      ).map(([to, label, title]) => {
+        const on = (to === "demo") === staff.demo;
+        return (
+          <button
+            key={to}
+            type="button"
+            title={title}
+            aria-pressed={on}
+            disabled={switching !== null}
+            onClick={() => void flick(to)}
+            className={clsx(
+              "h-9 rounded-lg text-[13px] font-medium transition-colors",
+              on ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-ink-2 hover:text-ink",
+            )}
+          >
+            {switching === to ? "Switching…" : label}
+          </button>
+        );
+      })}
+    </div>
   );
 }

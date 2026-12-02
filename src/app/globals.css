@@ -222,11 +222,13 @@
 }
 /*
  * The admin skin (27 Nov 2026, Martin: "a dark mode skin… to help me distinguish between the platform for users and
- * admin"): while RENUABL admin is the page on show (it carries data-admin-skin), the whole frame turns dark: the same
- * semantic tokens swapped, so the top bar, the pad, cards, pills and the cog's menu follow. Every other page, and the
- * demo account, stay light, so dark always means admin.
+ * admin"): while RENUABL staff are in their own account (the shell carries data-admin-skin on every page, 30 Nov 2026,
+ * Martin: "everything when in admin, should be black mode"), the whole frame turns dark: the same semantic tokens
+ * swapped, so the top bar, the pad, cards, pills and the cog's menu follow, and so do the windows drawn on the page body
+ * (team chat, the agents, the designer's pop-up). The demo account stays light, so dark always means admin.
  */
-.theme-studio.studio-frame:has([data-admin-skin]) {
+.theme-studio.studio-frame:has([data-admin-skin]),
+html:has(.studio-frame [data-admin-skin]) .theme-studio {
   --canvas: #131416;
   --surface: #26282d;
   --surface-2: #32353b;
@@ -296,6 +298,59 @@ body:has(.studio-frame [data-admin-skin]) {
   box-shadow:
     inset 0 1px 0 #fff,
     0 4px 10px rgb(0 0 0 / 0.35);
+}
+/* A graphite block that sets its own white type (Today's strip of chips, a dark banner) stays graphite: the primary
+   turns light in admin, which would leave white words on white. */
+html:has(.studio-frame [data-admin-skin])
+  .theme-studio
+  .bg-primary:not(.text-primary-ink):has(> [class*="text-white"], > * > [class*="text-white"]),
+html:has(.studio-frame [data-admin-skin]) .theme-studio .bg-primary[class*="text-white"] {
+  background-color: #3a3d43;
+}
+/* A white fill with the ink's colour on it (a selected round in an agent's window, a white button on a dark bar): the
+   ink is light in admin, so its words and icon went white on white (30 Nov 2026, Martin: "some icons cant be seen when
+   selected. i sugged outlining them in orange. or filling them in orange"). What is switched on is filled in the signal
+   orange with a white icon; any other white fill keeps dark words. */
+html:has(.studio-frame [data-admin-skin]) .theme-studio .bg-white.text-ink {
+  color: #17181b;
+}
+html:has(.studio-frame [data-admin-skin])
+  .theme-studio
+  :is([aria-pressed="true"], [aria-selected="true"], [aria-current], [aria-checked="true"]).bg-white.text-ink {
+  background-color: var(--sun-line);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
+}
+/* Sol's own grounds are white on a light page; in admin they are the dark skin's, so nothing white is left. */
+html:has(.studio-frame [data-admin-skin]) :is(.sol-ground, .sol-say) {
+  --canvas: #131416;
+  --surface: #26282d;
+  --surface-2: #32353b;
+  --ink: #f5f5f6;
+  --ink-2: #d3d5da;
+  --muted: #979aa3;
+  --line: rgb(255 255 255 / 0.1);
+  --line-strong: rgb(255 255 255 / 0.2);
+  --primary: #ececee;
+  --primary-ink: #17181b;
+  --sun: rgb(255 90 31 / 0.18);
+  --sun-ink: #ffb08a;
+  background: #1b1c20;
+  color: var(--ink);
+}
+html:has(.studio-frame [data-admin-skin]) .sol-ground .sol-prose,
+html:has(.studio-frame [data-admin-skin]) .sol-prose {
+  color: #d3d5da;
+}
+html:has(.studio-frame [data-admin-skin]) .sol-ground .sol-choice {
+  background-color: #32353b;
+}
+html:has(.studio-frame [data-admin-skin]) .sol-ground :is(input, textarea, select).bg-surface {
+  background-color: #131416;
+  border-color: rgb(255 255 255 / 0.14);
+}
+html:has(.studio-frame [data-admin-skin]) .sol-key {
+  background: rgb(255 90 31 / 0.14);
 }
 /* The pad's top edge, kept in place as the page scrolls under the lowered menu (15 Nov 2026, Martin): a band of the
    page's ground with the pad's own grey rounded into it, sticking where the pad's top rests. Today's strip sits a little
@@ -1084,6 +1139,24 @@ button.team-flash:not([aria-pressed="true"]) {
 }
 @media (prefers-reduced-motion: reduce) {
   .sol-emerge {
+    animation: none;
+  }
+}
+/* The outline of Sol's chat box in the designer's dock, drawn outward from his round (30 Nov 2026, Martin). */
+.sol-box-line {
+  stroke-dasharray: 1;
+  animation: sol-box-line 0.7s ease-out both;
+}
+@keyframes sol-box-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sol-box-line {
     animation: none;
   }
 }
@@ -2292,6 +2365,55 @@ html:has(.sales-snap) {
 .phone-tabbar[data-dock="market"] .dock-lip {
   border-color: var(--dock-market);
 }
+/* The dock in RENUABL admin (30 Nov 2026, Martin: "the bottom bar needs work"; he chose graphite glass with an orange
+   stripe): on the dark admin pages the white glass stood out as another app's. Here it is the admin page's graphite as
+   glass, the signal orange along its top edge and round the lip (as the post-sale lime and the Marketplace blue, so the
+   stripe says admin), the page on show in orange. The post-sale and Marketplace docks keep their own stripes. */
+.studio-frame:has([data-admin-skin]) .phone-tabbar {
+  --dock-admin: #ff5a1f;
+  background: linear-gradient(to bottom, rgb(36 38 43 / 0.9), rgb(22 23 27 / 0.86));
+  border-top-color: var(--dock-admin);
+  box-shadow:
+    inset 0 2px 0 var(--dock-admin),
+    inset 0 3px 0 rgb(255 255 255 / 0.06),
+    0 -6px 24px -12px rgb(0 0 0 / 0.6);
+}
+.studio-frame:has([data-admin-skin]) .phone-tabbar[data-dock="post"] {
+  border-top-color: var(--dock-post);
+  box-shadow:
+    inset 0 2px 0 var(--dock-post),
+    0 -6px 24px -12px rgb(0 0 0 / 0.6);
+}
+.studio-frame:has([data-admin-skin]) .phone-tabbar[data-dock="market"] {
+  border-top-color: var(--dock-market);
+  box-shadow:
+    inset 0 2px 0 var(--dock-market),
+    0 -6px 24px -12px rgb(0 0 0 / 0.6);
+}
+.studio-frame:has([data-admin-skin]) .phone-tabbar a[aria-current="page"]:not(:has(.dock-tile, .dock-tile-market)) {
+  color: var(--dock-admin);
+}
+.studio-frame:has([data-admin-skin]) .phone-tabbar a[aria-current="page"] .bg-sun {
+  background: rgb(255 90 31 / 0.16);
+}
+.studio-frame:has([data-admin-skin]) .phone-tabbar .dock-lip {
+  background-color: #24262b;
+  border-color: var(--dock-admin);
+  border-width: 3px 3px 0;
+  height: 48px;
+  top: -45px;
+  z-index: 1;
+  box-shadow: none;
+}
+.studio-frame:has([data-admin-skin]) .phone-tabbar[data-dock="post"] .dock-lip {
+  border-color: var(--dock-post);
+}
+.studio-frame:has([data-admin-skin]) .phone-tabbar[data-dock="market"] .dock-lip {
+  border-color: var(--dock-market);
+}
+.studio-frame:has([data-admin-skin]) .phone-tabbar .dock-ball {
+  background: radial-gradient(circle at 35% 28%, #b5bac3, #5a5e66 52%, #2a2c31);
+}
 /* The ball: a graphite orb, lit from the upper left. */
 .dock-ball {
   background: radial-gradient(circle at 35% 28%, #8a8f98, #3a3d43 52%, #17181b);
@@ -2345,6 +2467,10 @@ html.sol-phone-open .dock-lip {
 
 @media (max-width: 1023.98px) and (pointer: coarse) {
   body:has(.sol-panel :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select):focus)
+    aside.sol-panel,
+  html.sol-phone-open:has(
+      :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select):focus
+    )
     aside.sol-panel {
     height: var(--vv-h, 100dvh);
   }
@@ -2438,4 +2564,274 @@ html.sol-phone-open .dock-lip {
   .studio-frame .deal-board::-webkit-scrollbar-thumb {
     background-color: rgb(11 11 12 / 0.35);
   }
+}
+
+/*
+ * A voice agent's settings beside its chat (1 Dec 2026, Martin: "we need contrast here", light and dark alike). A box
+ * to type in was the card's own colour with a hairline, so it couldn't be told from the card. Each is mixed from the
+ * theme's own ink and surface, so it holds in the light look, dark mode and the admin skin without a colour of its own:
+ * a field is a tinted well with a firm edge that turns to the signal orange when typed in; a card has a firmer edge
+ * than a hairline. The folder tabs over the page are below.
+ */
+.agent-field {
+  background: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent);
+  transition:
+    box-shadow 0.12s,
+    background-color 0.12s;
+}
+.agent-field:hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 48%, transparent);
+}
+.agent-field:focus,
+.agent-field:focus-within {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--sun-line);
+}
+.agent-field:disabled {
+  background: color-mix(in srgb, var(--ink) 9%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
+  color: var(--muted);
+}
+/*
+ * Folder tabs over the page they open, as a browser draws them. A tab not picked sits behind: a shade darker than the
+ * ground, no edge. The one picked is the page itself: its colour, its edge on three sides, and a pixel lower so it
+ * covers the page top edge and the two read as one sheet. The curves at its feet flare out into the row.
+ */
+.agent-folders::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.75rem 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+.agent-folder {
+  position: relative;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 0.7rem 0.7rem 0 0;
+  background: color-mix(in srgb, var(--ink) 9%, var(--canvas));
+  color: var(--ink-2);
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+.agent-folder:hover {
+  background: color-mix(in srgb, var(--ink) 15%, var(--canvas));
+  color: var(--ink);
+}
+.agent-folder-on,
+.agent-folder-on:hover {
+  z-index: 1;
+  height: 2.5rem;
+  margin: 0 0.3rem -1px;
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--ink) 16%, transparent);
+  color: var(--ink);
+}
+.agent-folder-on:first-child {
+  margin-left: 0;
+}
+.agent-folder-on::before,
+.agent-folder-on::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 0.6rem;
+  height: 0.6rem;
+  pointer-events: none;
+}
+.agent-folder-on::before {
+  right: 100%;
+  border-bottom-right-radius: 0.6rem;
+  border-right: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  box-shadow: 0.25rem 0.25rem 0 0.1rem var(--surface);
+}
+.agent-folder-on::after {
+  left: 100%;
+  border-bottom-left-radius: 0.6rem;
+  border-left: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  box-shadow: -0.25rem 0.25rem 0 0.1rem var(--surface);
+}
+.agent-folder-on:first-child::before {
+  display: none;
+}
+.agent-page {
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-top: 0;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+/*
+ * Dark mode for everyone (30 Nov 2026, Martin: "a slightly less dark mode than what we have for admin - for all users to
+ * toggle to"). A person's own choice from the cog's menu, kept on the device (dark-mode.ts puts `studio-dark` on <html>
+ * while the signed-in shell is up). The same semantic tokens swapped, a step lighter than the admin skin throughout
+ * (page #1e2024 against #131416, cards #30333a against #26282d), so admin still reads as the darker place. Buttons keep
+ * a graphite of their own with white words, since many are written `bg-primary text-white`.
+ */
+/* The signed-out front page (.sales-snap) keeps its light look whatever the device remembers. */
+html.studio-dark .theme-studio:where(:not(.sales-snap)) {
+  --canvas: #1e2024;
+  --surface: #30333a;
+  --surface-2: #3b3f47;
+  --ink: #f2f2f4;
+  --ink-2: #d0d2d8;
+  --muted: #9da0a9;
+  --line: rgb(255 255 255 / 0.1);
+  --line-strong: rgb(255 255 255 / 0.2);
+  --primary: #5d616c;
+  --primary-ink: #ffffff;
+  --forest: #6d727e;
+  --sage: rgb(255 255 255 / 0.08);
+  --sun: rgb(255 90 31 / 0.18);
+  --sun-ink: #ffb08a;
+  --sun-line-ink: #ff9a66;
+  --market-ink: #b5d4f4;
+  --positive: #3ddc97;
+  --positive-soft: rgb(61 220 151 / 0.14);
+  --warning: #f5b041;
+  --warning-soft: rgb(245 176 65 / 0.14);
+  --danger: #ff6b5e;
+  /* The kinds of work and the chief of staff's teal, as the dark installer portal has them. */
+  --kind-install: #ffa274;
+  --kind-install-soft: rgba(255, 122, 51, 0.16);
+  --kind-message: #c3b2f5;
+  --kind-message-soft: rgba(139, 109, 230, 0.18);
+  --kind-lead: #a9c6f5;
+  --kind-lead-soft: rgba(80, 138, 230, 0.18);
+  --kind-follow-up: #f0cd85;
+  --kind-follow-up-soft: rgba(233, 189, 107, 0.16);
+  --kind-order: #8fd6cc;
+  --kind-order-soft: rgba(52, 168, 152, 0.18);
+  --kind-date: #f4a9c6;
+  --kind-date-soft: rgba(225, 92, 146, 0.18);
+  --kind-approvals: #c4c8d6;
+  --kind-approvals-soft: rgba(160, 166, 190, 0.16);
+  --colleague: #2f9d92;
+  --colleague-soft: rgba(52, 168, 152, 0.16);
+  --shadow-soft: 0 0 0 1px rgb(0 0 0 / 0.22), 0 1px 2px rgb(0 0 0 / 0.25);
+  --shadow-lift: 0 0 0 1px rgb(0 0 0 / 0.3), 0 14px 34px -12px rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+html.studio-dark:where(:not(:has(.sales-snap))),
+html.studio-dark:where(:not(:has(.sales-snap))) body {
+  background: #1e2024;
+}
+html.studio-dark .studio-frame .studio-pad {
+  --canvas: #25272c;
+}
+/* Today's deeper ground, kept a step under its cards. */
+html.studio-dark .studio-frame:where(:not(:has([data-admin-skin]))) .studio-pad:has([data-calm-ground]) {
+  --canvas: #232529;
+  --line: rgb(255 255 255 / 0.1);
+  --muted: #9da0a9;
+}
+html.studio-dark .pad-cap {
+  background: #1e2024;
+}
+html.studio-dark .studio-frame ::-webkit-scrollbar-thumb,
+html.studio-dark .staff-scroll::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.2) padding-box;
+}
+/* Boxes written as plain white are cards: they take the card's colour, and a round filled with the ink (now light)
+   takes dark words. A dimmed page behind a window stays a dark veil, not a light one. */
+html.studio-dark .theme-studio .bg-white,
+html.studio-dark .theme-studio .hover\:bg-white:hover {
+  background-color: var(--surface);
+}
+html.studio-dark .theme-studio .bg-ink.text-white {
+  color: var(--canvas);
+}
+html.studio-dark .theme-studio.inset-0[class*="bg-ink/"],
+html.studio-dark .theme-studio .inset-0[class*="bg-ink/"] {
+  background-color: rgb(0 0 0 / 0.55);
+}
+/* The centre menu and its beads as dark glass (as the admin skin's). */
+html.studio-dark .glass-bar {
+  background: linear-gradient(180deg, rgb(84 88 97 / 0.82) 0%, rgb(56 59 66 / 0.7) 52%, rgb(64 67 75 / 0.78) 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    inset 0 0 0 1px rgb(255 255 255 / 0.07),
+    0 0 0 1px rgb(0 0 0 / 0.3),
+    0 14px 34px rgb(0 0 0 / 0.32);
+}
+html.studio-dark .glass-bar::before {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0));
+}
+html.studio-dark .glass-bar .glass-item:hover {
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+html.studio-dark .glass-bar .glass-lit {
+  background: linear-gradient(180deg, #ffffff, #dcdde1);
+  color: #1e2024;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 4px 10px rgb(0 0 0 / 0.3);
+}
+html.studio-dark .glass-bead {
+  background: linear-gradient(180deg, rgb(98 102 112 / 0.96), rgb(64 67 75 / 0.9));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    0 0 0 1px rgb(0 0 0 / 0.3),
+    0 5px 14px rgb(0 0 0 / 0.3);
+}
+/* Sol's chat: the mist blue turned to a soft charcoal of his own, cards a step lighter, fields a step darker. */
+html.studio-dark .sol-ground {
+  --canvas: #2c2f35;
+  --surface: #3d4149;
+  --surface-2: rgb(255 255 255 / 0.07);
+  --ink: #f2f2f4;
+  --ink-2: #d0d2d8;
+  --muted: #a3a7b0;
+  --line: rgb(255 255 255 / 0.11);
+  --line-strong: rgb(255 255 255 / 0.22);
+  --primary: #5d616c;
+  --sun: rgb(255 90 31 / 0.16);
+  --sun-ink: #ffb08a;
+  background: #2f3238;
+}
+html.studio-dark .sol-ground .rounded-2xl.bg-surface,
+html.studio-dark .sol-ground .rounded-xl.bg-surface {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 6px 18px -10px rgb(0 0 0 / 0.5);
+}
+html.studio-dark .sol-ground .sol-choice {
+  background-color: #2a2d32;
+}
+html.studio-dark .sol-ground :is(input, textarea, select).bg-surface {
+  background-color: #282b30;
+  border-color: rgb(255 255 255 / 0.12);
+}
+html.studio-dark .sol-prose,
+html.studio-dark .sol-ground .sol-prose {
+  color: #d6d8de;
+}
+html.studio-dark .sol-key {
+  background: rgb(255 90 31 / 0.14);
+}
+/* Sol's card on a deal: a card of the dark page, still held by its orange outline. */
+html.studio-dark .sol-say {
+  --canvas: #2a2d32;
+  --surface: #353840;
+  --surface-2: #40444c;
+  --line: rgb(255 255 255 / 0.1);
+  --line-strong: rgb(255 255 255 / 0.2);
+  --muted: #a3a7b0;
+  background: #30333a;
+}
+/* The phone's dock as graphite glass, as admin's is, without admin's orange stripe. */
+html.studio-dark .phone-tabbar {
+  background: linear-gradient(to bottom, rgb(52 55 62 / 0.9), rgb(38 40 46 / 0.86));
+  border-top-color: rgb(255 255 255 / 0.1);
+  box-shadow: 0 -6px 24px -12px rgb(0 0 0 / 0.5);
+}
+html.studio-dark .phone-tabbar .dock-lip {
+  background-color: #34373e;
+  box-shadow: none;
 }

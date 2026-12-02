@@ -8,7 +8,8 @@
  * when the sheet is one of deals, a deal at the stage its own stage column reads as. A row is kept once: bringing the
  * same sheet in again adds nothing. Pure, tested.
  */
-import { JOB_STAGES, type JobStage } from "./crm";
+import { JOB_STAGES, type JobStage, type StageNames } from "./crm";
+import { isOwnStageId, labelOf, moveTo, type OwnStage, type StageKey } from "./pipeline-stages";
 
 export const IMPORT_FIELDS = [
   "firstName",
@@ -141,6 +142,28 @@ export function stageFrom(raw: string): JobStage {
   return JOB_STAGES.includes(s.trim() as JobStage) ? (s.trim() as JobStage) : "lead";
 }
 
+/**
+ * Where deals with these stage words go to start (2 Dec 2026, Martin: "when i perform an import i need the option to
+ * assign to any active deal stage i have"): a stage of the business's own or one of the twelve by the name it goes by
+ * here, else the words read as one of ours (`stageFrom`). The business can change it before bringing them in.
+ */
+export function stageKeyFrom(words: string, own: readonly OwnStage[], names: StageNames = {}): StageKey {
+  const w = words.trim().toLowerCase();
+  if (w) {
+    const mine = own.find((s) => s.name.toLowerCase() === w);
+    if (mine) return mine.id;
+    const built = JOB_STAGES.find((s) => labelOf(s, names).toLowerCase() === w);
+    if (built) return built;
+  }
+  return stageFrom(words);
+}
+
+/** A row put at a stage key: the stage every rule reads, and the business's own stage on top (or none). */
+export function atStage(row: ImportRow, key: StageKey, own: readonly OwnStage[]): ImportRow {
+  const to = moveTo(key, own);
+  return to ? { ...row, stage: to.stage, subStage: to.subStage ?? "" } : row;
+}
+
 /** A money cell ("$12,345.60", "12 345") as dollars, or null. */
 export function moneyFrom(raw: string): number | null {
   const s = raw.replace(/[^0-9.\-]/g, "");
@@ -202,6 +225,8 @@ export interface ImportRow {
   address: string;
   title: string;
   stage: JobStage;
+  /** A stage the business added that the deal goes in (inside `stage`), or "". */
+  subStage: string;
   /** The stage as the sheet wrote it, for the note. */
   stageWords: string;
   value: number | null;
@@ -252,6 +277,7 @@ export function rowFromCells(cells: readonly string[], map: ImportMap): ImportRo
     address,
     title: at("title").slice(0, 120),
     stage: stageFrom(stageWords),
+    subStage: "",
     stageWords,
     value: moneyFrom(at("value")),
     kw: kwFrom(at("kw")),
@@ -281,6 +307,8 @@ export function cleanImportRow(raw: unknown): ImportRow | null {
     address: text("address", 200),
     title: text("title", 120),
     stage,
+    // Checked against the business's own stages on the server, where it must sit inside `stage`.
+    subStage: isOwnStageId(r.subStage) ? r.subStage : "",
     stageWords: text("stageWords", 60),
     value: num(r.value, 10_000_000),
     kw: num(r.kw, 1000),

@@ -25,7 +25,7 @@ import {
   type DealHereNamed,
   type HsCheck,
   guessFields,
-  guessStage,
+  guessStageKey,
   hubspotSaid,
   nextAfter,
   readAssociations,
@@ -48,7 +48,7 @@ import { cleanCustomerInput, cleanJobInput } from "@/lib/domain/design/crm";
 import { typedFields } from "@/lib/domain/design/deal-sections";
 import { newId, query, transaction } from "./db";
 import { loadPrefs } from "./design-after-sale-repo";
-import { createCustomer, createJob, record } from "./design-crm-repo";
+import { createCustomer, createJob, listOwnStages, record, stageNamesOf } from "./design-crm-repo";
 import { OLD_MONTHS_DEFAULT, OLD_SAMPLE, cleanOldMonths, oldLostNote, type OldDeals } from "@/lib/domain/design/hubspot-import";
 
 /** Why HubSpot couldn't be read, in words for the business. */
@@ -195,7 +195,8 @@ export async function lookAtHubSpot(businessId: string, token: string): Promise<
       unread.push(type);
     });
   const stages: HubSpotMap["stages"] = {};
-  for (const p of pipelines) for (const s of p.stages) stages[s.id] = guessStage(s);
+  const [own, names] = await Promise.all([listOwnStages(businessId), stageNamesOf(businessId)]);
+  for (const p of pipelines) for (const s of p.stages) stages[s.id] = guessStageKey(s, own, names);
   return {
     pipelines,
     properties,
@@ -303,6 +304,7 @@ export async function bringInHubSpotDeals(
   const prefs = await loadPrefs(businessId);
   const targets = fieldTargets(prefs.dealFields);
   const typed = typedFields(prefs.dealFields);
+  const own = await listOwnStages(businessId);
   const [pipelines, properties, ownerList] = [
     readPipelines(await hs("/crm/v3/pipelines/deals", token)),
     readProperties(await hs("/crm/v3/properties/deals", token)),
@@ -344,6 +346,7 @@ export async function bringInHubSpotDeals(
         props: properties,
         pipelines,
         owners: ownerList,
+        own,
       });
       if (!deal) {
         results.push({ id: d.id, result: "skipped" });
@@ -355,8 +358,8 @@ export async function bringInHubSpotDeals(
         results.push({ id: d.id, result: "failed", why: customerIn.message });
         continue;
       }
-      let jobIn = cleanJobInput({ ...deal.job }, undefined, typed);
-      if (!jobIn.ok) jobIn = cleanJobInput({ ...deal.job, installDate: null }, undefined, typed);
+      let jobIn = cleanJobInput({ ...deal.job }, undefined, typed, own);
+      if (!jobIn.ok) jobIn = cleanJobInput({ ...deal.job, installDate: null }, undefined, typed, own);
       if (!jobIn.ok) {
         results.push({ id: d.id, result: "failed", why: jobIn.message });
         continue;
@@ -513,6 +516,7 @@ export async function checkHubSpotDeals(businessId: string, token: string, ids: 
   const prefs = await loadPrefs(businessId);
   const targets = fieldTargets(prefs.dealFields);
   const typed = typedFields(prefs.dealFields);
+  const own = await listOwnStages(businessId);
   const [pipelines, properties, ownerList] = [
     readPipelines(await hs("/crm/v3/pipelines/deals", token)),
     readProperties(await hs("/crm/v3/properties/deals", token)),
@@ -545,6 +549,7 @@ export async function checkHubSpotDeals(businessId: string, token: string, ids: 
         props: properties,
         pipelines,
         owners: ownerList,
+        own,
       });
       if (!deal) {
         results.push({ id: d.id, result: "skipped" });
@@ -556,8 +561,8 @@ export async function checkHubSpotDeals(businessId: string, token: string, ids: 
         results.push({ id: d.id, result: "failed", why: customerIn.message });
         continue;
       }
-      let jobIn = cleanJobInput({ ...deal.job }, undefined, typed);
-      if (!jobIn.ok) jobIn = cleanJobInput({ ...deal.job, installDate: null }, undefined, typed);
+      let jobIn = cleanJobInput({ ...deal.job }, undefined, typed, own);
+      if (!jobIn.ok) jobIn = cleanJobInput({ ...deal.job, installDate: null }, undefined, typed, own);
       if (!jobIn.ok) {
         results.push({ id: d.id, result: "failed", why: jobIn.message });
         continue;

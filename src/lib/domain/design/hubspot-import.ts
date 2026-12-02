@@ -15,6 +15,7 @@
  */
 import { JOB_STAGES, STAGE_LABELS, type ActivityKind, type JobStage } from "./crm";
 import { resolveDealFields, type DealFieldsConfig, type FieldKind } from "./deal-sections";
+import { isOwnStageId, moveTo, stageName, type OwnStage, type StageKey } from "./pipeline-stages";
 
 export const HUBSPOT_API = "https://api.hubapi.com";
 /** Where a business makes its private app, in HubSpot (Settings → Integrations → Private apps). */
@@ -188,8 +189,11 @@ export function readProperties(raw: unknown): HsProperty[] {
 // Matching stages and fields
 // ---------------------------------------------------------------------------
 
-/** Where a HubSpot stage's deals go: one of our stages, or left in HubSpot. */
-export type StageChoice = JobStage | "skip";
+/**
+ * Where a HubSpot stage's deals go: one of the twelve, a stage the business added (its id), or left in HubSpot
+ * (2 Dec 2026, Martin: "not all deal stages are available to choose from… new deal signed is missing").
+ */
+export type StageChoice = StageKey | "skip";
 export interface HubSpotMap {
   /** HubSpot stage id → ours. A stage with no choice is left out. */
   stages: Record<string, StageChoice>;
@@ -306,12 +310,29 @@ export function guessFields(targets: readonly FieldTarget[], props: readonly HsP
   return out;
 }
 
-/** A match as sent from the browser: only our stages, known field keys and property names that could be HubSpot's. */
-export function cleanHubSpotMap(raw: unknown, targets: readonly FieldTarget[]): HubSpotMap {
+/**
+ * Our stage for a HubSpot stage: a stage the business added, or one of the twelve as it names it, of the same name;
+ * else read from the stage itself (`guessStage`).
+ */
+export function guessStageKey(stage: HsStage, own: readonly OwnStage[] = [], names: Partial<Record<JobStage, string>> = {}): StageKey {
+  const label = stage.label.trim().toLowerCase();
+  const mine = own.find((s) => s.name.toLowerCase() === label);
+  if (mine) return mine.id;
+  const built = JOB_STAGES.find((j) => (names[j] ?? STAGE_LABELS[j]).toLowerCase() === label);
+  return built ?? guessStage(stage);
+}
+
+/**
+ * A match as sent from the browser: only our stages (the twelve, and the business's own in `own`), known field keys
+ * and property names that could be HubSpot's.
+ */
+export function cleanHubSpotMap(raw: unknown, targets: readonly FieldTarget[], own: readonly OwnStage[] = []): HubSpotMap {
   const r = bag(raw);
+  const ownIds = new Set(own.map((s) => s.id));
   const stages: Record<string, StageChoice> = {};
   for (const [id, v] of Object.entries(bag(r.stages)).slice(0, 500))
-    if (cleanStageId(id) && (v === "skip" || JOB_STAGES.includes(v as JobStage))) stages[id] = v as StageChoice;
+    if (cleanStageId(id) && (v === "skip" || JOB_STAGES.includes(v as JobStage) || (isOwnStageId(v) && ownIds.has(v))))
+      stages[id] = v as StageChoice;
   const keys = new Set(targets.map((t) => t.key));
   const fields: Record<string, string> = {};
   for (const [key, v] of Object.entries(bag(r.fields)).slice(0, 200))
@@ -494,6 +515,8 @@ export interface HsDeal {
     title: string;
     address: string;
     stage: JobStage;
+    /** A stage the business added that the deal sits at (inside `stage`), or null. */
+    subStage: string | null;
     value: number | null;
     installDate: string | null;
     details: Record<string, string>;
@@ -516,16 +539,21 @@ export function dealFromHubSpot(
     props: readonly HsProperty[];
     pipelines: readonly HsPipeline[];
     owners: readonly HsOwner[];
+    /** The stages the business added, for a HubSpot stage matched to one of them. */
+    own?: readonly OwnStage[];
     /** Now, for telling an old open deal (tests set it). */
     today?: Date;
   },
 ): HsDeal | null {
   const p = deal.properties;
-  const matched = o.map.stages[p.dealstage ?? ""];
-  if (!matched || matched === "skip") return null;
+  const choice = o.map.stages[p.dealstage ?? ""];
+  if (!choice || choice === "skip") return null;
+  const own = o.own ?? [];
+  const at = moveTo(choice, own);
+  if (!at) return null;
   // Still open in HubSpot but made long ago: it is lost, not a lead to chase.
-  const old = isOldOpen(matched, hsMoment(p.createdate), o.map.oldMonths ?? 0, o.today ?? new Date());
-  const stage: JobStage = old ? "lost" : matched;
+  const old = isOldOpen(at.stage, hsMoment(p.createdate), o.map.oldMonths ?? 0, o.today ?? new Date());
+  const stage: JobStage = old ? "lost" : at.stage;
   const c = contact?.properties ?? {};
   const pipeline = o.pipelines.find((x) => x.id === p.pipeline);
   const hsStage = pipeline?.stages.find((s) => s.id === p.dealstage);
@@ -567,13 +595,13 @@ export function dealFromHubSpot(
   const lines = [
     `Brought in from HubSpot · deal ${deal.id}`,
     pipeline || hsStage
-      ? `HubSpot stage: ${[pipeline?.label, hsStage?.label].filter(Boolean).join(" → ")} (now ${STAGE_LABELS[stage]})`
+      ? `HubSpot stage: ${[pipeline?.label, hsStage?.label].filter(Boolean).join(" → ")} (now ${stageName(choice, own) || STAGE_LABELS[stage]})`
       : "",
     value !== null ? `Amount: $${value.toLocaleString("en-AU", { maximumFractionDigits: 2 })}` : "",
     closed ? `Close date: ${closed}` : "",
     hsDay(p.createdate) ? `Created in HubSpot: ${hsDay(p.createdate)}` : "",
     old
-      ? `Still open in HubSpot (${STAGE_LABELS[matched]}) but made over ${oldMonthsWords(o.map.oldMonths ?? 0)} ago, so it came in as Lost.`
+      ? `Still open in HubSpot (${STAGE_LABELS[at.stage]}) but made over ${oldMonthsWords(o.map.oldMonths ?? 0)} ago, so it came in as Lost.`
       : "",
     owner ? `HubSpot owner: ${owner.name}${owner.email && owner.email !== owner.name ? ` (${owner.email})` : ""}` : "",
   ].filter(Boolean);
@@ -596,7 +624,7 @@ export function dealFromHubSpot(
       address,
       source: "HubSpot",
     },
-    job: { title: text(p.dealname, 80) || "Solar", address, stage, value, installDate, details },
+    job: { title: text(p.dealname, 80) || "Solar", address, stage, subStage: old ? null : at.subStage, value, installDate, details },
     wonOn: won ? closed || null : null,
     createdAt: hsMoment(p.createdate),
     owner: owner?.email ?? "",

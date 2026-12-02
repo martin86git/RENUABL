@@ -24,7 +24,7 @@ import {
   X,
 } from "lucide-react";
 import clsx from "clsx";
-import { JOB_STAGES, OPEN_STAGES, STAGE_LABELS, WON_STAGES, type JobStage } from "@/lib/domain/design/crm";
+import { OPEN_STAGES, STAGE_LABELS, WON_STAGES, type JobStage } from "@/lib/domain/design/crm";
 import { DEFAULT_PIPELINE, cleanPipelineChoice, setPipelines, type PipelineChoice } from "@/lib/domain/design/deal";
 import { dealYears, inYear } from "@/lib/domain/design/deal-years";
 import {
@@ -1136,7 +1136,6 @@ function StageHead({
   onRename: (stage: StageKey, name: string) => Promise<boolean>;
   onRemove: () => void;
 }) {
-  const added = own.find((s) => s.id === stage) ?? null;
   // One of the twelve the business has renamed: ours is said under it, and a blank name puts it back.
   const renamedBuiltin = isJobStage(stage) && names[stage] ? STAGE_LABELS[stage] : null;
   const shownName = stageName(stage, own, names);
@@ -1229,7 +1228,6 @@ function StageHead({
           )}
         </span>
       </div>
-      {added && <p className="mt-0.5 text-[11px] text-muted">Counts as {labelOf(added.base, names)}</p>}
       {renamedBuiltin && name === null && <p className="mt-0.5 text-[11px] text-muted">Was {renamedBuiltin}</p>}
       {name !== null && isJobStage(stage) && (
         <p className="mt-1 text-[11px] text-muted">Renamed for everyone. Clear it to go back to {STAGE_LABELS[stage]}.</p>
@@ -1239,8 +1237,9 @@ function StageHead({
 }
 
 /**
- * The last column of a pipeline: add a stage of the business's own. Its name, where it goes, and which of the twelve
- * it counts as (for the figures, Sol and the approvals), set to the stage before it until changed.
+ * The last column of a pipeline: add a stage of the business's own, by its name and where it goes (2 Dec 2026, Martin:
+ * "there should be no counts as"). Which of the twelve it reads as for the figures, Sol and the approvals is worked out
+ * from where it sits (`baseAt`), never asked.
  */
 function AddStageColumn({
   stages,
@@ -1258,13 +1257,11 @@ function AddStageColumn({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [after, setAfter] = useState(stages.length - 1);
-  const [base, setBase] = useState<JobStage | null>(null);
   const [busy, setBusy] = useState(false);
-  const counts = base ?? baseAt(stages, after, own);
+  const counts = baseAt(stages, after, own);
   const close = () => {
     setOpen(false);
     setName("");
-    setBase(null);
   };
   const save = async () => {
     if (!name.trim() || busy) return;
@@ -1316,17 +1313,6 @@ function AddStageColumn({
             </option>
           ))}
         </select>
-      </label>
-      <label className="block text-xs text-muted">
-        Counts as
-        <select className={clsx(ui.input, "mt-1 appearance-auto")} value={counts} onChange={(e) => setBase(e.target.value as JobStage)}>
-          {JOB_STAGES.map((s) => (
-            <option key={s} value={s}>
-              {labelOf(s, names)}
-            </option>
-          ))}
-        </select>
-        <span className="mt-1 block text-[11px]">A deal here is {labelOf(counts, names)} for your figures, Sol and approvals.</span>
       </label>
       <div className="flex gap-2">
         <button className={clsx(ui.primary, "h-9 px-3 text-[13px]")} onClick={() => void save()} disabled={!name.trim() || busy}>

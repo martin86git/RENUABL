@@ -5,7 +5,15 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import clsx from "clsx";
 import { ArrowLeft, CalendarCheck, Headset, MailQuestion, NotebookPen, Phone, PhoneForwarded, Send, Settings, X } from "lucide-react";
-import { askAssistantToBook, askAssistantToCall, askByEmailFirst, loadAskDraft, useCallerInfo } from "@/lib/services/caller";
+import {
+  askAssistantToBook,
+  askAssistantToCall,
+  askByEmailFirst,
+  loadAgentRoles,
+  loadAskDraft,
+  useCallerInfo,
+  type AgentRole,
+} from "@/lib/services/caller";
 import { ASK_LIMITS, type AskDraft } from "@/lib/domain/design/call-consent";
 import type { CallerKey } from "@/lib/domain/install-call";
 import { watchAssistantCall } from "@/lib/services/assistant-call";
@@ -59,10 +67,23 @@ export function CallChoices(props: {
   const callsOffWords =
     addOns && addOns.voice !== "on" ? VOICE_STANDING_WORDS[addOns.voice] : "Calls aren't switched on for your business yet";
 
+  // The role each agent takes the call in (1 Dec 2026, Martin: "Add picker first"; domain/design/call-scripts.ts):
+  // none picked, it is the role Calls you hand over belongs to. Only agents with more than one role have any to pick.
+  const [roles, setRoles] = useState<Record<string, AgentRole[]>>({});
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!canHand) return;
+    let live = true;
+    void loadAgentRoles().then((r) => live && r.ok && setRoles(r.roles));
+    return () => {
+      live = false;
+    };
+  }, [canHand]);
+
   const handOver = async (agent: CallerKey = "sales") => {
     setSending(true);
     setFailed(null);
-    const res = await askAssistantToCall(props.jobId, agent, about);
+    const res = await askAssistantToCall(props.jobId, agent, about, picked[agent] ?? null);
     setSending(false);
     if (!res.ok) return setFailed(res.message);
     watchAssistantCall({ jobId: props.jobId, name: props.name, message: res.message, role: agent });
@@ -289,26 +310,38 @@ export function CallChoices(props: {
           {canHand && <PhoneForwarded className="size-4 shrink-0 opacity-60" aria-hidden />}
         </button>
       )}
+      {ready && caller.named && canHand && (
+        <RolePick roles={roles.sales} picked={picked.sales} name={caller.name} onPick={(id) => setPicked((p) => ({ ...p, sales: id }))} />
+      )}
       {/* The business's other sales agents (14 Nov 2026, Martin: more than one): the call can be handed to any of them. */}
       {ready &&
         caller.named &&
         more
           .filter((m) => m.named)
           .map((m) => (
-            <button
-              key={m.role}
-              role="menuitem"
-              type="button"
-              disabled={!canHand || sending}
-              onClick={() => void handOver(m.role)}
-              className={clsx(ROW, "mt-1", !canHand && "text-muted")}
-            >
-              <CallerAvatar caller={m} size={28} />
-              <span>
-                Hand it to {m.name}
-                <span className="block text-xs text-muted">{`${m.name} rings ${who} and you watch the call here`}</span>
-              </span>
-            </button>
+            <div key={m.role}>
+              <button
+                role="menuitem"
+                type="button"
+                disabled={!canHand || sending}
+                onClick={() => void handOver(m.role)}
+                className={clsx(ROW, "mt-1", !canHand && "text-muted")}
+              >
+                <CallerAvatar caller={m} size={28} />
+                <span>
+                  Hand it to {m.name}
+                  <span className="block text-xs text-muted">{`${m.name} rings ${who} and you watch the call here`}</span>
+                </span>
+              </button>
+              {canHand && m.role && (
+                <RolePick
+                  roles={roles[m.role]}
+                  picked={picked[m.role]}
+                  name={m.name}
+                  onPick={(id) => setPicked((p) => ({ ...p, [m.role as string]: id }))}
+                />
+              )}
+            </div>
           ))}
       {ready && caller.named && canHand && (
         <button
@@ -383,6 +416,40 @@ export function CallChoices(props: {
 }
 
 /** The same choices in a small window over the page, for a Call button with nowhere to hang a menu (Today's cards). */
+/**
+ * The role an agent takes a handed-over call in, as chips under its row: the one such calls usually go to is lit
+ * until another is picked. Nothing is drawn for an agent with one role.
+ */
+function RolePick(props: { roles: AgentRole[] | undefined; picked: string | undefined; name: string; onPick: (id: string) => void }) {
+  const roles = props.roles;
+  if (!roles || roles.length < 2) return null;
+  const usual = roles.find((r) => r.uses.includes("handed")) ?? roles[0];
+  const on = props.picked ?? usual.id;
+  return (
+    <div className="px-3 pb-1.5 pt-1" role="radiogroup" aria-label={`${props.name}'s role for this call`}>
+      <p className="pb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted">{props.name}&apos;s role for this call</p>
+      <div className="flex flex-wrap gap-1">
+        {roles.map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            role="radio"
+            aria-checked={on === r.id}
+            title={r.description || undefined}
+            onClick={() => props.onPick(r.id)}
+            className={clsx(
+              "rounded-full px-2.5 py-1 text-[12px] font-medium ring-1 ring-inset",
+              on === r.id ? "bg-primary text-white ring-primary" : "bg-surface text-ink-2 ring-line hover:text-ink",
+            )}
+          >
+            {r.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function CallChooser(props: {
   jobId: string;
   phone: string;

@@ -21,6 +21,7 @@ import {
 import { isProposalToken } from "@/lib/domain/design/proposal";
 import { addActivity } from "./design-crm-repo";
 import { query } from "./db";
+import { firstNameToSay } from "@/lib/domain/real-name";
 
 /** The deal a proposal link belongs to, for its walkthrough. Null for a link we never made, or one taken back. */
 export async function dealBehindLink(token: string): Promise<{ businessId: string; jobId: string } | null> {
@@ -156,7 +157,7 @@ export async function watchByToken(token: string): Promise<{
   if (!r) return null;
   return {
     business: r.business,
-    firstName: (r.first || r.name || "").trim().split(/s+/)[0] ?? "",
+    firstName: firstNameToSay({ firstName: r.first, name: r.name }),
     seconds: Number(r.seconds),
     cues: r.cues ?? [],
     file: { blobPath: r.blobPath, contentType: r.contentType },

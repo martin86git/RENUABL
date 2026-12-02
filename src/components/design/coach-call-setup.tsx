@@ -28,9 +28,8 @@ import { roleOfKey } from "@/lib/domain/install-call";
 import { saveCallerName, type CallerState } from "@/lib/services/caller";
 import { saveCallSetup } from "@/lib/services/coaching";
 
-const field =
-  "mt-1 w-full rounded-lg bg-surface px-2.5 py-1.5 text-[13px] text-ink ring-1 ring-line placeholder:text-muted focus:outline-none focus:ring-sun-line disabled:bg-canvas disabled:text-muted";
-const label = "block text-[12px] font-medium text-ink";
+const field = "mt-1 w-full agent-field rounded-lg px-3 py-2 text-[13px] text-ink placeholder:text-muted focus:outline-none";
+const label = "block text-[13px] font-semibold text-ink";
 
 export function CallSetupSettings(props: {
   caller: CallerState;
@@ -47,7 +46,9 @@ export function CallSetupSettings(props: {
 
   const typedName = name.trim();
   const nameChanged = typedName !== (props.caller.named ? props.caller.name : "") && typedName.length > 0;
-  const setupChanged = !sameCallSetup(cleanCallSetup(draft), props.setup);
+  // The script's fields are kept in their own form (coach-script-fields.tsx): this one never changes them.
+  const current: CallSetup = { ...draft, brief: props.setup.brief };
+  const setupChanged = !sameCallSetup(cleanCallSetup(current), props.setup);
   const change = (next: Partial<CallSetup>) => {
     setSaid(null);
     setDraft((d) => ({ ...d, ...next }));
@@ -64,7 +65,7 @@ export function CallSetupSettings(props: {
       }
     }
     if (setupChanged) {
-      const res = await saveCallSetup(draft);
+      const res = await saveCallSetup(current);
       if (!res.ok) {
         setBusy(false);
         return setSaid({ ok: false, text: res.message });
@@ -202,6 +203,7 @@ export function CallSetupSettings(props: {
                 business: props.business,
                 audience: draft.audience,
                 reason: draft.reason,
+                intro: props.setup.brief?.intro,
               })}
               ”
             </p>

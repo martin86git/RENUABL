@@ -5,6 +5,7 @@
  * it is being said, final once said); `server/voice-calls.ts` keeps them on the call, and the browser asks for them
  * every moment or two (`/api/design/jobs/[id]/call/live`). Pure: no I/O.
  */
+import { isRealName } from "./real-name";
 import type { CallOutcome } from "./voice-agent";
 
 /**
@@ -247,12 +248,10 @@ export interface LiveCaller {
 /**
  * Whether a customer's name is a real one (1 Dec 2026, Martin: "when the call is from an unknown contact, the phone
  * number should show"). Someone who rang in from a number on nobody's record is kept as "New lead (<number>)" until a
- * person names them: that, and no name at all, is not a name.
+ * person names them: that, and no name at all, is not a name. The rule itself is real-name.ts's, the one every
+ * greeting asks.
  */
-export const isRealName = (name: string | null | undefined): boolean => {
-  const n = (name ?? "").replace(/\s+/g, " ").trim();
-  return /\p{L}/u.test(n) && !/^new lead\b/i.test(n);
-};
+export { isRealName };
 
 /** What to call the person on a call: their name, else the number they are on, else nothing. */
 export const callerName = (name: string | null | undefined, number: string | null | undefined): string =>
@@ -329,4 +328,32 @@ export interface LiveCallView {
   transcriptId?: string | null;
   /** They rang the business's number and the assistant answered. */
   inbound?: boolean;
+}
+
+/** The screen width from which a call sits joined to its agent's chat (the chat window's own rule). */
+export const CHAT_BESIDE_FROM = 1024;
+
+/**
+ * Whether the agent's chat opens beside a call as it starts being watched (1 Dec 2026, Martin: "when a live call
+ * occurs i would prefer that there were a chat box to its left by default"): once for each call watched, on a screen
+ * wide enough for the two side by side, never for a practice call (it has its own window), and not for a call that
+ * was already over when it was opened (looking back at an old call shouldn't throw a chat up).
+ */
+export function chatOpensBeside(o: { practice: boolean; width: number; done: boolean; phase: LivePhase | null }): boolean {
+  if (o.practice || o.done || o.width < CHAT_BESIDE_FROM) return false;
+  return o.phase !== "ended";
+}
+
+/**
+ * Whether the chat beside a call turns to that call once it ends, so what is typed next is about it (the same as
+ * pressing Talk it over): only while the chat is open on that agent and isn't already about a call, once a call.
+ */
+export function chatTurnsToCall(o: {
+  ended: boolean;
+  transcriptId: string | null;
+  done: boolean;
+  chat: { role: string; aboutCall: boolean } | null;
+  role: string;
+}): boolean {
+  return o.ended && Boolean(o.transcriptId) && !o.done && o.chat !== null && o.chat.role === o.role && !o.chat.aboutCall;
 }

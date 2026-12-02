@@ -26,18 +26,27 @@ import { PLATFORM_FEE } from "./proposal-payments";
  * all-in-one platform is said, but isn't the headline).
  */
 export const SALES_HERO = {
-  eyebrow: "RENUABL Business · Powered by AI",
+  eyebrow: "RENUABL Business · AI-assisted solar design",
   /**
    * The announcement (17 Nov 2026, Martin: keep "Solar just got a brain", announce something huge in the direct style
    * of 90s advertising, as clean as Apple's product pages). Bold, but only what's true: no superlative we can't prove.
    */
-  introducing: "Introducing Sol and your voice agents",
+  introducing: "Introducing solar design, assisted by AI",
+  /**
+   * Kept (30 Nov 2026, Martin: "Build a winning solar operation" was tried and put back: "i want to keep to solar just
+   * got a brain. its catchier").
+   */
   headline: ["Solar just", "got a brain."],
   /** Under the headline, smaller (18 Nov 2026, Martin): Sol is the brain, the voice agents the voice. */
   andVoice: "…and a voice.",
-  sub: "The AI sales force for solar businesses.",
+  /**
+   * 1 Dec 2026, Martin, after customer feedback: AI selling to customers read as forward and daunting, and the page felt
+   * like a lot. The lead is now AI-assisted solar design; the voice is a helper that takes admin calls off the team, not
+   * a sales force. Don't call it a sales force or say it sells, without asking.
+   */
+  sub: "Solar design, with AI beside you.",
   /** Sol and the voice agents both named (17 Nov 2026, Martin: the home page shouldn't only be about Sol). */
-  line: "Sol is the brain: he knows your deals and writes the work up. Your voice agents make the calls: sales, bookings and, soon, tech support.",
+  line: "Lay the system on today's roof photo and it's priced as you draw. Sol checks the strings and the rules, and a voice assistant takes the admin calls off your plate, so you spend your time with customers.",
   cta: "Get started",
   /**
    * Beside Get started in a white pill, so it doesn't compete (21 Nov 2026, Martin). Book a demo since 27 Nov 2026
@@ -45,7 +54,7 @@ export const SALES_HERO = {
    * the same short form.
    */
   demo: "Book a demo",
-  small: ["Everything in one platform", "Up and running today", "Cancel any time"],
+  small: ["Design, quote and propose in one place", "Up and running today", "Cancel any time"],
 } as const;
 
 /**
@@ -76,14 +85,9 @@ export const DEMO_REQUEST = {
 export const VOICE_AGENTS = [
   {
     key: "sales",
-    role: "Sales",
+    role: "Call-backs",
     colour: "#FF5A1F",
-    does: [
-      "Rings every new lead",
-      "Answers questions and meets objections",
-      "Books the call with your team",
-      "Calls when a customer presses Call me",
-    ],
+    does: ["Confirms a new enquiry's details", "Books the call with your team", "Calls when a customer presses Call me"],
   },
   {
     key: "bookings",
@@ -106,15 +110,33 @@ export const VOICE_AGENTS = [
  * buttons. Where that page shows customers' logos we show what an agent does, since RENUABL names no customers. Every
  * line is something the agents do today; the price is read from the add-on.
  */
+/**
+ * What RENUABL is, in plain words, straight after the hero (1 Dec 2026, Martin, from HubSpot's home page: "They actually
+ * are explaining what HubSpot actually is. We should probably do the same"). No customer count or logos: RENUABL has
+ * none it can show yet.
+ */
+export const WHAT_IS = {
+  headline: "What is RENUABL?",
+  body: "RENUABL is software for solar retailers and installers. You design the system on today's roof photo with AI beside you, and the quote and proposal are built from that design as you go. Sol, the AI assistant, checks the strings and the rules and drafts the follow-ups, and a voice assistant takes the admin calls. Your deals, orders, installs and service sit in the same place, so the details carry through from the enquiry to the finished job.",
+  chip: "Powered by AI",
+  points: ["Design with AI", "Quote and propose", "Install and service"],
+} as const;
+
 /** The line under the logo in the page's top bar (27 Nov 2026, Martin's words). */
-export const LOGO_LINE = "The All-in-One AI powered platform for Solar";
+export const LOGO_LINE = "AI-assisted solar design";
 
 export const VOICE_INTRO = {
-  pill: "RENUABL Voice AI",
-  headline: ["Voice agents that", "ring every lead."],
-  sub: "Give each one a name, a voice and your script. They ring your new leads, answer your number and book your installs.",
+  pill: "A voice assistant",
+  headline: ["The admin calls,", "off your plate."],
+  sub: "It confirms details, books call-backs with your team and pencils in install days, then writes every call on the deal. You keep the relationships; it takes the calls nobody has time for.",
   demo: "Book a demo",
-  does: ["Rings new leads", "Answers your number", "Books installs", "Writes every call on the deal"],
+  does: [
+    "Confirms details",
+    "Books call-backs",
+    "Pencils in install days",
+    "Says it's an automated assistant",
+    "Writes every call on the deal",
+  ],
   price: (monthly: string) => `Comes with Calls & Texts, ${monthly} a month on top of your plan.`,
 } as const;
 
@@ -213,7 +235,7 @@ export const LAUNCH = {
 export const INTERFACE = {
   eyebrow: "The interface",
   headline: "One place for the whole business.",
-  sub: "Your deals, the designer, proposals, installs and service, with Sol and your voice agents at work in every part.",
+  sub: "When you're ready for more: your deals, proposals, installs and service in one place, with Sol beside you in every part.",
   screens: [
     {
       key: "today",
@@ -255,7 +277,7 @@ export const INTERFACE = {
  * backup question, "N panels aren't on a string" with String them, and the next step to finalise the quote.
  */
 export const DESIGNER = {
-  eyebrow: "The assisted designer",
+  eyebrow: "AI-assisted design",
   headline: "It designs with you.",
   sub: "Lay the panels on today's aerial photo. Sol strings them in one press, checks every string against the inverter and asks what the quote needs.",
   steps: ["Strings the panels", "Checks every string", "Asks what the quote needs", "Leads on to the quote"],
@@ -376,10 +398,10 @@ export const SALES_LOOP = {
 export const HERO_LIVE = {
   says: {
     sol: [
-      "Morning. Three things need you today.",
-      "Priya opened her proposal twice last night. Her follow-up is drafted.",
-      "Jane asked if her battery can go in the garage. Her reply is ready.",
       "Adam's bill reads about 18 kWh a day. Want me to size his system?",
+      "42 panels strung in two strings, both inside the inverter's limits.",
+      "Morning. Three things need you today.",
+      "Jane asked if her battery can go in the garage. Her reply is ready.",
     ],
     charlie: ["Calling Adam Smith · 2:14", "Booked Tom a call for Thursday", "Answering: is a battery worth it?"],
     alex: ["Offering Jane three install days", "Pencilled in Tuesday 26 November", "Calling Adam to book his install"],
@@ -405,13 +427,13 @@ export const HERO_LIVE = {
         ask: "What can you do for my business?",
         keys: ["what can", "do for", "help", "who are you", "what are you"],
         answer:
-          "I know your deals, your products and the rules. I tell you who to call next, draft every follow-up, answer the technical questions and help you design the roof. You decide what goes out.",
+          "I help you design the roof: I size the system from the bill, string the panels and check them against the inverter. I also know your deals and the rules, and draft the follow-ups. You decide what goes out.",
       },
       {
         ask: "Will you call my customers?",
         keys: ["call", "phone", "ring", "voice", "agent"],
         answer:
-          "Your voice agents do. They ring your new leads, answer their questions, book them a call with your team and book your installs. You name each one, choose its voice and can listen in live. They come with Calls & Texts.",
+          "Only the admin calls, and only when you want. A voice assistant confirms details, books a call-back with your team and pencils in install days, always saying it's an automated assistant. You can ask the customer's OK by email beforehand and listen in live. It comes with Calls & Texts.",
       },
       {
         ask: "How do you know the rules?",
@@ -434,7 +456,12 @@ export const HERO_LIVE = {
     note: "Written answers on this page. In RENUABL, Sol answers from your own business.",
   },
   film: { eyebrow: "See it work", headline: "A day with Sol, start to finish." },
-  jobs: { sol: "AI sales assistant", charlie: "Rings your leads", alex: "Books your installs", rays: "Your voice agents" },
+  jobs: {
+    sol: "AI design and admin assistant",
+    charlie: "Books your call-backs",
+    alex: "Books your installs",
+    rays: "Your voice assistants",
+  },
 } as const;
 
 export const AI_TEAM = {
@@ -913,14 +940,14 @@ export const PRICING = {
     {
       key: "voice",
       label: ADD_ON_WORDS.voice.name,
-      title: "Your AI voice sales team",
+      title: "Your voice assistant",
       price: dollars(ADD_ON_MONTHLY_CENTS.voice ?? 0),
       per: "a month for your business",
       how: "Monthly · take it off any time",
-      body: "Phone agents with the names, voices and scripts you give them. They ring your new leads, answer calls to your number and pencil in install days, and every call is written on the deal.",
+      body: "A phone assistant with the name, voice and script you give it. It confirms details, books call-backs, answers calls to your number and pencils in install days, and every call is written on the deal.",
       list: [
         "Your own Australian business number",
-        "A sales agent and a post-sale agent",
+        "Hand it a call, or ask the customer by email beforehand",
         "Texting from every deal, with replies on it",
         "Every call says it's an automated assistant",
       ],
@@ -1179,6 +1206,10 @@ export function salesCopy(): string[] {
   return [
     ...Object.values(STICKY),
     ...Object.values(SALES_HERO).flat(),
+    WHAT_IS.headline,
+    WHAT_IS.body,
+    WHAT_IS.chip,
+    ...WHAT_IS.points,
     LOGO_LINE,
     VOICE_INTRO.pill,
     ...VOICE_INTRO.headline,

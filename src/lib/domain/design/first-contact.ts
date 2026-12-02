@@ -10,6 +10,7 @@
 import { HANDOVER, MANY_QUESTIONS } from "./sol-customer";
 import { solCustomerRegulations } from "./standards";
 import type { JobDrawing } from "./job-card";
+import { firstNameToSay } from "../real-name";
 
 /** The lead's page: `/hello/<48 hex>`. One link a deal, for good. */
 export const helloPath = (token: string) => `/hello/${token}`;
@@ -36,7 +37,7 @@ export interface HelloView {
 
 /** The words on the page, in one place. */
 export const HELLO_WORDS = {
-  title: (first: string) => `Hi ${first}, here's your home from above.`,
+  title: (first: string) => `Hi${firstNameToSay(first) ? ` ${firstNameToSay(first)}` : ""}, here's your home from above.`,
   designed: "We've drawn a first idea of the panels on it. It's a starting point: we'll check the roof with you before anything is final.",
   notDesigned: "We'll draw a first idea of the panels on it for you shortly.",
   homeAsk: "Is this your home?",
@@ -62,7 +63,9 @@ export function helloFacts(view: HelloView): string {
   const out: string[] = [`Business: ${b.name}.`];
   const contact = [b.phone && `phone ${b.phone}`, b.email && `email ${b.email}`].filter(Boolean);
   if (contact.length) out.push(`How to reach the team: ${contact.join(", ")}.`);
-  out.push(`Customer: ${view.customer.firstName}${view.customer.address ? `, at ${view.customer.address}` : ""}.`);
+  out.push(
+    `Customer: ${firstNameToSay(view.customer.firstName) || "name not given (greet them with a plain Hi)"}${view.customer.address ? `, at ${view.customer.address}` : ""}.`,
+  );
   if (view.interest) out.push(`They enquired about: ${view.interest}.`);
   out.push(
     view.system
@@ -132,7 +135,7 @@ export const HELLO_BASIS = [
 
 /** The hello, the same for everyone but the names and the link. No price, figure, date or promise. */
 export function helloEmail(input: { firstName: string; business: string; url: string }): { subject: string; body: string } {
-  const first = input.firstName.trim();
+  const first = firstNameToSay(input.firstName);
   return {
     subject: "Your home from above",
     body: [

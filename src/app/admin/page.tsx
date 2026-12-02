@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { PartnerDecision } from "@/components/admin/partner-decision";
@@ -39,6 +40,9 @@ import { SupportReply } from "@/components/admin/support-reply";
 import { STAFF_STATE_WORDS, staffOrder } from "@/lib/domain/design/support";
 import { staffTickets } from "@/lib/server/design-support";
 import { BusinessLeadsBoard } from "@/components/admin/business-leads";
+import { ProposalInsightsPanel } from "@/components/admin/proposal-insights";
+import { platformInsights } from "@/lib/domain/design/proposal-insights";
+import { platformVisits } from "@/lib/server/design-proposal-insights";
 import { openLeads } from "@/lib/domain/design/business-leads";
 import { listBusinessLeads } from "@/lib/server/business-leads-repo";
 
@@ -80,6 +84,7 @@ export default async function AdminPage() {
     addOnsOn,
     planCodes,
     salesLeads,
+    proposalVisits,
     support,
   ] = await Promise.all([
     listPartners(),
@@ -95,6 +100,7 @@ export default async function AdminPage() {
     addOnsOnForStaff().catch(() => []),
     stripe ? listPlanCodes(stripe).catch(() => null) : null,
     listBusinessLeads().catch(() => []),
+    platformVisits().catch(() => []),
     staffTickets().catch(() => []),
   ]);
   const tickets = staffOrder(support);
@@ -108,6 +114,12 @@ export default async function AdminPage() {
   return (
     <>
       <PageHeader title="Partners and jobs" subtitle={`Signed in as ${session.email}`} />
+      <p className="-mt-2 mb-2 text-[13px]">
+        <Link href="/admin/analytics" className="font-medium underline underline-offset-4">
+          Website analytics
+        </Link>{" "}
+        <span className="text-muted">: visitors, sources, what they press, demo requests and sign-ups on renuabl.com.au.</span>
+      </p>
       <p className="-mt-2 mb-6 text-[13px] text-muted">
         Leads not reaching HubSpot?{" "}
         <a href="/api/admin/hubspot-test" target="_blank" rel="noreferrer" className="underline underline-offset-4">
@@ -117,6 +129,9 @@ export default async function AdminPage() {
       </p>
       <Panel title={`RENUABL Business sales · ${openLeads(salesLeads)} open`}>
         <BusinessLeadsBoard leads={salesLeads} />
+      </Panel>
+      <Panel className="mt-6" title="Proposal insights · last 90 days, every business">
+        <ProposalInsightsPanel data={platformInsights(proposalVisits)} />
       </Panel>
       <Panel className="mt-6" title="Send a brief">
         <BriefSender />

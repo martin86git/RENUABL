@@ -18,6 +18,7 @@ import { leadPageFor } from "@/lib/services/hello";
 import { PATHS } from "./design-shell";
 import { SolBadge } from "./sol-sun";
 import { CallerAvatar } from "./settings-caller";
+import { firstNameToSay } from "@/lib/domain/real-name";
 
 const W = OPENING_WORDS;
 const first = (name: string) => name.trim().split(/\s+/)[0] || "";
@@ -51,7 +52,7 @@ export function LeadOpening(props: {
     const r = await leadPageFor(d.jobId);
     setTextBusy(false);
     if (!r.ok) return setNote(r.message);
-    setText(helloText({ firstName: first(d.customer), business: props.business, url: `${window.location.origin}${r.path}` }));
+    setText(helloText({ firstName: firstNameToSay(d.customer), business: props.business, url: `${window.location.origin}${r.path}` }));
   };
   const sendText = async () => {
     if (!text?.trim()) return;

@@ -15,6 +15,7 @@
  * and the time, and nothing else.
  */
 import type { Cleaned } from "./crm";
+import { firstNameToSay } from "../real-name";
 
 /** A line as it is kept, and as the business's own people see it. */
 export interface ChatLine {
@@ -95,7 +96,8 @@ export function teamName(business: string): string {
 
 /** The name the customer's own lines are shown under: their first name, or the first word of their name. */
 export function firstNameOf(customer: { firstName?: string; name: string }): string {
-  return (customer.firstName || customer.name.trim().split(/\s+/)[0] || "You").slice(0, 40);
+  // A record with no real name ("New lead (+61…)", real-name.ts) is shown as "You", never the label.
+  return firstNameToSay(customer) || "You";
 }
 
 /** How many of the customer's latest lines have had no answer: what the designer's Chat button counts. */

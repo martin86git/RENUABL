@@ -184,9 +184,12 @@ export function pipelinesFor(
   const baseOf = (k: StageKey) => (isJobStage(k) ? k : own.find((s) => s.id === k)?.base);
   const set = setOnes.map((p: Pipeline): ShownPipeline => {
     const row = kept.find((k) => k.baseId === p.id);
-    const tidied = row ? tidy(row.stages) : [...p.stages];
-    const stages = tidied.length ? tidied : [...p.stages];
     const next = p.next;
+    // While a deal won leaves Sales for Post sale, Sales never shows Won itself, even where it was saved with Won
+    // before the hand-on came in (2 Dec 2026, Martin: "NEW DEAL should ONLY be in POST SALE PIPELINE and not a
+    // duplicate in SALES PIPELINE"). With the hand-on switched off, `setPipelines` gives Sales no `next`, so Won stays.
+    const tidied = (row ? tidy(row.stages) : [...p.stages]).filter((k) => !next || k !== next.at);
+    const stages = tidied.length ? tidied : [...p.stages];
     return {
       id: p.id,
       name: row?.name || p.name,
@@ -327,12 +330,12 @@ export function moveTexts(stage: JobStage, own: readonly OwnStage[], names: Stag
 
 /**
  * The stage menu in the pipelines it belongs to (26 Nov 2026, Martin: the deal's stage menu "should be indicative of
- * the pipelines"): each of the twelve under one heading, the stages the business added under theirs. Won ends Sales
- * and Installed starts Post installation, so each stage is listed once.
+ * the pipelines"): each of the twelve under one heading, the stages the business added under theirs. Won starts Post
+ * sale (a deal won leaves Sales, 2 Dec 2026, Martin) and Installed starts Post installation, so each is listed once.
  */
 export const STAGE_GROUPS: readonly { name: string; stages: readonly JobStage[] }[] = [
-  { name: "Sales", stages: ["lead", "designed", "proposal", "won"] },
-  { name: "Post sale", stages: ["ordered", "scheduled"] },
+  { name: "Sales", stages: ["lead", "designed", "proposal"] },
+  { name: "Post sale", stages: ["won", "ordered", "scheduled"] },
   { name: "Post installation", stages: ["installed", "inspection", "coes", "grid", "claimed"] },
   { name: "Lost", stages: ["lost"] },
 ];
@@ -345,4 +348,31 @@ export function groupedStageChoices(
   const baseOf = (key: StageKey): JobStage | undefined =>
     (JOB_STAGES as readonly string[]).includes(key) ? (key as JobStage) : own.find((o) => o.id === key)?.base;
   return STAGE_GROUPS.map((g) => ({ name: g.name, choices: all.filter((c) => g.stages.includes(baseOf(c.key) as JobStage)) }));
+}
+
+/**
+ * Every stage a deal can be put at, under the business's own pipelines in their order (2 Dec 2026, Martin, matching
+ * HubSpot's stages on an import: "new deal signed is missing, which is from the post sale pipeline"): each pipeline's
+ * stages as it shows them, a stage listed once (under the first pipeline that shows it), then any stage no pipeline
+ * shows under "Other stages", so nothing the business has is left out.
+ */
+export function pipelineStageChoices(
+  pipelines: readonly { name: string; stages: readonly StageKey[] }[],
+  own: readonly OwnStage[],
+  names: StageNames = {},
+): { name: string; choices: { key: StageKey; name: string; added: boolean }[] }[] {
+  const seen = new Set<StageKey>();
+  const groups: { name: string; choices: { key: StageKey; name: string; added: boolean }[] }[] = [];
+  for (const p of pipelines) {
+    const choices = cleanStageKeys(p.stages, own)
+      .filter((k) => !seen.has(k))
+      .map((k) => {
+        seen.add(k);
+        return { key: k, name: stageName(k, own, names), added: !isJobStage(k) };
+      });
+    if (choices.length) groups.push({ name: p.name, choices });
+  }
+  const rest = stageChoices(own, names).filter((c) => !seen.has(c.key));
+  if (rest.length) groups.push({ name: "Other stages", choices: rest });
+  return groups;
 }

@@ -68,7 +68,9 @@ export function loadContacts(opts: {
   return send<ContactsView>(`/api/design/marketing/contacts?${p}`, { cache: "no-store" });
 }
 
-export function changeContacts(body: Record<string, unknown>): Promise<Result<{ changed?: number; id?: string }>> {
+export function changeContacts(
+  body: Record<string, unknown>,
+): Promise<Result<{ changed?: number; id?: string; added?: number; already?: number; bad?: string[] }>> {
   return send(`/api/design/marketing/contacts`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -250,3 +252,18 @@ export function uploadMarketingImage(file: File, kind: "photo" | "logo" = "photo
   if (kind === "logo") form.set("kind", "logo");
   return send<{ id: string }>(`/api/design/marketing/images`, { method: "POST", body: form });
 }
+
+// ---- Reports ----
+
+export function loadMarketingReport(
+  days: number,
+): Promise<Result<{ report: import("@/lib/domain/marketing/analytics").MarketingOverview }>> {
+  return send(`/api/design/marketing/reports?days=${days}`, { cache: "no-store" });
+}
+
+export function loadCampaignReport(id: string): Promise<Result<{ report: import("@/lib/domain/marketing/analytics").CampaignAnalytics }>> {
+  return send(`/api/design/marketing/campaigns/${id}/report`, { cache: "no-store" });
+}
+
+/** Where the campaign's recipients download as a spreadsheet. */
+export const campaignCsvUrl = (id: string) => `/api/design/marketing/campaigns/${id}/report?csv=1`;

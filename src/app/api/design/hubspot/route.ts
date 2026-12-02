@@ -10,6 +10,7 @@ import {
 } from "@/lib/domain/design/hubspot-import";
 import { answer, readBody, requireMember } from "@/lib/server/design-context";
 import { loadPrefs } from "@/lib/server/design-after-sale-repo";
+import { listOwnStages } from "@/lib/server/design-crm-repo";
 import {
   HubSpotProblem,
   bringInHubSpotDeals,
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
           .filter((id): id is string => Boolean(id))
           .slice(0, HUBSPOT_CHECK_BATCH);
         if (!ids.length) return Response.json({ ok: false, message: "Nothing to check." }, { status: 400 });
-        const map = cleanHubSpotMap(read.body.map, fieldTargets((await loadPrefs(businessId)).dealFields));
+        const map = cleanHubSpotMap(read.body.map, fieldTargets((await loadPrefs(businessId)).dealFields), await listOwnStages(businessId));
         return Response.json({ ok: true, checks: await checkHubSpotDeals(businessId, key, ids, map) });
       }
       if (read.body.do === "bring") {
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
           .filter((id): id is string => Boolean(id))
           .slice(0, HUBSPOT_BATCH);
         if (!ids.length) return Response.json({ ok: false, message: "Nothing to bring in." }, { status: 400 });
-        const map = cleanHubSpotMap(read.body.map, fieldTargets((await loadPrefs(businessId)).dealFields));
+        const map = cleanHubSpotMap(read.body.map, fieldTargets((await loadPrefs(businessId)).dealFields), await listOwnStages(businessId));
         return Response.json({ ok: true, ...(await bringInHubSpotDeals(businessId, key, ids, map, email)) });
       }
       return Response.json({ ok: false, message: "Say what to do." }, { status: 400 });

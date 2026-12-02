@@ -137,6 +137,7 @@ import {
 import { recall, saveKnowledge } from "./design-sol-knowledge-repo";
 import { pageContextBlock, type PageContext } from "@/lib/domain/design/page-context";
 import { nameOf } from "@/lib/domain/design/team-chat";
+import { firstNameToSay } from "@/lib/domain/real-name";
 
 const STEPS = 6;
 /** Searches that end a step early (pause_turn) carry on; this many at most, so a long search can't loop. */
@@ -1264,7 +1265,7 @@ export async function solAnswersOnDeal(member: Member, jobId: string, asked: str
       [member.businessId, jobId],
     ),
   ]);
-  const first = customer.firstName || customer.name.split(/\s+/)[0] || "the customer";
+  const first = firstNameToSay(customer) || "the customer";
   const facts = [
     `Deal id ${job.id}: ${customer.name} · ${job.title}`,
     `Stage: ${job.stage}${job.value ? ` · value $${Math.round(job.value).toLocaleString("en-AU")}` : ""}${job.kw ? ` · ${job.kw} kW` : ""}`,

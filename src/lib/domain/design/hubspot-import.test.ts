@@ -7,6 +7,7 @@ import {
   fieldTargets,
   guessFields,
   guessStage,
+  guessStageKey,
   hsDay,
   hubspotProgress,
   isOldOpen,
@@ -244,6 +245,24 @@ describe("one deal", () => {
     })!;
     expect(d.customer.firstName).toBe("Jo Citizen - 6.6kW + battery");
     expect(d.wonOn).toBeNull();
+  });
+  it("comes across at a stage the business added, inside the stage it sits in", () => {
+    const own = [{ id: "st_0123456789abcdef", name: "New deal signed", base: "won" as const }];
+    const mine = cleanHubSpotMap({ stages: { closedwon: own[0]!.id, x: "st_ffffffffffffffff" } }, targets, own);
+    // Only the business's own stages are taken: an id it doesn't have is dropped.
+    expect(mine.stages).toEqual({ closedwon: own[0]!.id });
+    const d = dealFromHubSpot(deal, contact, { map: mine, targets, props, pipelines, owners, own })!;
+    expect(d.job).toMatchObject({ stage: "won", subStage: own[0]!.id });
+    expect(d.wonOn).toBe("2026-02-10");
+    expect(d.note).toContain("(now New deal signed)");
+  });
+  it("guesses a HubSpot stage of the same name as one the business added or renamed", () => {
+    const own = [{ id: "st_0123456789abcdef", name: "Rebirth", base: "lead" as const }];
+    expect(guessStageKey({ id: "a", label: "rebirth", closed: false, probability: 0.1 }, own)).toBe(own[0]!.id);
+    expect(guessStageKey({ id: "b", label: "Site visit", closed: false, probability: 0.2 }, own, { designed: "Site visit" })).toBe(
+      "designed",
+    );
+    expect(guessStageKey({ id: "c", label: "Closed won", closed: true, probability: 1 }, own)).toBe("won");
   });
 });
 

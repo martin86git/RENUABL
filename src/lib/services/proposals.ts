@@ -14,6 +14,7 @@ import type { BrandImage, BrandKit, ImageKind } from "@/lib/domain/design/brand"
 import type { Job } from "@/lib/domain/design/crm";
 import type { PaidWay, PublicDeposit } from "@/lib/domain/design/deposit";
 import type { ProposalChoice, ProposalState, ProposalStatus, ProposalView } from "@/lib/domain/design/proposal";
+import type { ProposalInsights } from "@/lib/domain/design/proposal-insights";
 
 export type Answer<T> = ({ ok: true } & T) | { ok: false; message: string; problems?: string[]; signedOut?: boolean };
 
@@ -211,3 +212,7 @@ export const proposalUrls = (token: string) => ({
   terms: `${link(token)}/terms`,
   datasheet: (id: string) => `${link(token)}/datasheet/${encodeURIComponent(id)}`,
 });
+
+/** What the customer did on this deal's proposal, configurator and order page (30 Nov 2026), read by rule. */
+export const loadProposalInsights = (jobId: string) =>
+  ask<{ insights: ProposalInsights }>(`/api/design/jobs/${encodeURIComponent(jobId)}/insights`);

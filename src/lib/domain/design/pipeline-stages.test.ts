@@ -28,6 +28,7 @@ import {
   stageChoices,
   type KeptPipeline,
   type OwnStage,
+  pipelineStageChoices,
 } from "./pipeline-stages";
 
 const visit: OwnStage = { id: "st_aaaaaaaa", name: "Site visit booked", base: "designed" };
@@ -90,7 +91,9 @@ describe("pipelines", () => {
   });
 
   it("reads as runs of the twelve for the feed", () => {
-    expect(pipelinesByStage(kept, own)[0].stages).toEqual(["lead", "designed", "proposal", "won"]);
+    // Won is Post sale's alone while a deal won leaves Sales, even in a Sales pipeline saved with it.
+    expect(pipelinesByStage(kept, own)[0].stages).toEqual(["lead", "designed", "proposal"]);
+    expect(pipelinesByStage(kept, own, setPipelines(false))[0].stages).toEqual(["lead", "designed", "proposal", "won"]);
   });
 
   it("hands a deal won on from Sales to Post sale, unless the business keeps Won in Sales", () => {
@@ -104,8 +107,8 @@ describe("pipelines", () => {
     const off = pipelinesFor([], own, setPipelines(false));
     expect(off[0].stages).toEqual(["lead", "designed", "proposal", "won"]);
     expect(off[0].next).toBeUndefined();
-    // A Sales pipeline the business changed keeps its stages: with Won in it, nothing is handed on.
-    expect(pipelinesFor(kept, own)[0].next).toBeUndefined();
+    // A Sales pipeline saved with Won loses it while the switch is on (2 Dec 2026, Martin), and hands won deals on.
+    expect(pipelinesFor(kept, own)[0].next).toEqual({ at: "won", to: "post-sale" });
     // With Won taken off it by hand, a deal won is handed on while the switch is on, and not while it is off.
     const noWon: KeptPipeline[] = [{ id: "pipe_9", name: "Selling", stages: ["lead", "proposal"], baseId: "sales" }];
     expect(pipelinesFor(noWon, own)[0].next).toEqual({ at: "won", to: "post-sale" });
@@ -215,5 +218,38 @@ describe("the business's names, everywhere a stage is named", () => {
     expect(stageChoicesText(names)).toContain("proposal: Quote sent");
     expect(actionDoneWords({ kind: "stage", stage: "won" } as ChatAction, names)).toBe("Marked Signed");
     expect(triggerWords({ kind: "stage", stage: "proposal" }, names)).toBe("A deal reaches Quote sent");
+  });
+});
+
+describe("stage choices by the business's pipelines", () => {
+  it("lists each pipeline's stages in its order, each stage once, then any no pipeline shows", () => {
+    const own = [
+      { id: "st_aaaaaaaa11111111", name: "New deal signed", base: "won" as const },
+      { id: "st_bbbbbbbb22222222", name: "Rebirth", base: "lead" as const },
+    ];
+    const shown = pipelinesFor(
+      [{ id: "k1", name: "Post sale pipeline", stages: ["won", own[0]!.id, "ordered"], baseId: "post-sale" }],
+      own,
+    );
+    const groups = pipelineStageChoices(shown, own);
+    const post = groups.find((g) => g.name === "Post sale pipeline")!;
+    expect(post.choices.map((c) => c.name)).toEqual(["Won", "New deal signed", "Stock ordered"]);
+    // Installed starts Post installation too, but is listed once.
+    expect(groups.flatMap((g) => g.choices).filter((c) => c.key === "installed")).toHaveLength(1);
+    // A stage the business added that no pipeline shows is still offered.
+    expect(groups.at(-1)?.name).toBe("Other stages");
+    expect(groups.at(-1)?.choices).toContainEqual({ key: own[1]!.id, name: "Rebirth", added: true });
+    // A built-in stage the business took off its pipelines is still offered there too.
+    expect(groups.at(-1)?.choices.map((c) => c.key)).toContain("scheduled");
+  });
+});
+
+describe("Won only in Post sale while a deal won leaves Sales", () => {
+  it("drops Won from a Sales pipeline saved with it, and keeps it when the hand-on is off", () => {
+    const kept: KeptPipeline[] = [{ id: "k1", name: "Sales pipeline", stages: ["lead", "designed", "proposal", "won"], baseId: "sales" }];
+    const on = pipelinesFor(kept, [], setPipelines(true));
+    expect(on.find((p) => p.id === "sales")).toMatchObject({ stages: ["lead", "designed", "proposal"], next: { at: "won" } });
+    expect(on.find((p) => p.id === "post-sale")?.stages[0]).toBe("won");
+    expect(pipelinesFor(kept, [], setPipelines(false)).find((p) => p.id === "sales")?.stages).toContain("won");
   });
 });

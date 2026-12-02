@@ -5,11 +5,11 @@ import clsx from "clsx";
 import { LINK_SENT } from "@/lib/domain/design/password";
 import { GOOGLE_SIGN_IN, requestSignInLink, signInWithPassword } from "@/lib/services/design-account";
 
-const input =
+export const input =
   "block min-h-11 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-forest disabled:bg-surface-2";
 
 /** Google's own "G", in its colours, as Google asks its sign-in buttons to show it. */
-function GoogleMark() {
+export function GoogleMark() {
   return (
     <svg viewBox="0 0 48 48" className="size-[18px]" aria-hidden>
       <path

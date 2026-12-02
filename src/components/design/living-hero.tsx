@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { ArrowUp } from "lucide-react";
@@ -391,12 +392,12 @@ export function LivingHero() {
         </div>
 
         <div className="relative z-[2] order-2 mt-7 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:col-start-1 lg:row-start-3 lg:mt-6 lg:justify-start lg:self-start lg:pt-0.5">
-          <a
-            href="#pricing"
+          <Link
+            href="/get-started"
             className="inline-flex h-12 items-center gap-2 rounded-full bg-sun-line px-7 text-[16px] font-semibold text-white shadow-lift hover:brightness-105"
           >
             {SALES_HERO.cta}
-          </a>
+          </Link>
           <DemoRequestButton auto />
         </div>
 

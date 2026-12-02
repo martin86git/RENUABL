@@ -18,6 +18,7 @@ const row = (first: string, email: string, stage: ImportRow["stage"]): ImportRow
   address: "",
   title: "Solar",
   stage,
+  subStage: "",
   stageWords: stage,
   value: null,
   kw: null,
@@ -63,5 +64,25 @@ describe.skipIf(!url)("Sol's contact counts (database)", () => {
     expect(c.sinceImport[0]).toMatchObject({ source: "sheet", people: 1 });
     const since = await contactCounts(a, "2000-01-01");
     expect(since.since).toMatchObject({ people: 3, customers: 1 });
+  });
+  it("puts an imported deal at a stage the business added", async () => {
+    const imp = await import("./design-crm-import");
+    const crm = await import("./design-crm-repo");
+    const made = await crm.addOwnStage(a, { name: "Awaiting action", base: "won" }, null, A);
+    if ("refused" in made) throw new Error(made.refused);
+    const [out] = await imp.bringInSheetRows(
+      a,
+      [{ ...row("Dee", "dee@x.test", "won"), subStage: made.stage.id }],
+      "deals",
+      "stages.csv",
+      A,
+    );
+    expect(out).toMatchObject({ result: "in", deal: true });
+    const job = (await crm.listJobs(a)).find((j) => j.title === "Solar" && j.subStage === made.stage.id);
+    expect(job?.stage).toBe("won");
+    // An added stage sent with a stage it does not sit in is dropped: the deal is at the stage alone.
+    await imp.bringInSheetRows(a, [{ ...row("Eve", "eve@x.test", "lead"), subStage: made.stage.id }], "deals", "stages.csv", A);
+    const eve = (await crm.listJobs(a)).filter((j) => j.stage === "lead" && j.subStage === made.stage.id);
+    expect(eve).toHaveLength(0);
   });
 });

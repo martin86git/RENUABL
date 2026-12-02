@@ -292,3 +292,43 @@ export const contactName = (c: Pick<ContactInput, "firstName" | "lastName" | "em
 
 /** Import limits: one sheet at a time. */
 export const IMPORT_LIMITS = { bytes: 4_000_000, rows: 20_000 } as const;
+
+/** Addresses typed or pasted at once: into a list (Add emails) and a campaign's test. */
+export const TYPED_LIMITS = { list: 200, test: 10 } as const;
+
+/**
+ * Email addresses typed or pasted as one text: split at commas, semicolons, spaces and new lines, with "Name
+ * <a@b.com>" and quote marks forgiven. Answers the good ones once each, in order, and what couldn't be read.
+ */
+export function emailsFrom(raw: unknown, max: number): { emails: string[]; bad: string[]; tooMany: boolean } {
+  const parts =
+    typeof raw === "string"
+      ? raw
+          .replace(/[<>"']/g, " ")
+          .split(/[\s,;]+/)
+          .filter(Boolean)
+      : [];
+  const emails: string[] = [];
+  const bad: string[] = [];
+  for (const p of parts) {
+    if (!p.includes("@")) continue; // a name pasted beside an address
+    const e = normaliseEmail(p.replace(/^mailto:/i, ""));
+    if (!e) bad.push(p.slice(0, 80));
+    else if (!emails.includes(e)) emails.push(e);
+  }
+  return { emails: emails.slice(0, max), bad: bad.slice(0, 20), tooMany: emails.length > max };
+}
+
+/** A contact from a typed address alone. */
+export const typedContact = (email: string): ContactInput => ({
+  email,
+  firstName: null,
+  lastName: null,
+  company: null,
+  mobile: null,
+  phone: null,
+  website: null,
+  state: null,
+  postcode: null,
+  role: null,
+});

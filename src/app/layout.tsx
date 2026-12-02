@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { publicSiteUrl, searchIndexing } from "@/lib/domain/site";
 import { AdTags } from "@/components/ad-tags";
+import { SiteAnalytics } from "@/components/site-analytics";
 import { googleAdsConfig } from "@/lib/domain/google-ads";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
@@ -80,17 +81,25 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+// Only on the signed-in product's pages (/design…); the shell keeps it in step from there (dark-mode.ts).
+const DARK_BOOT = `try{if(location.pathname.indexOf("/design")===0&&localStorage.getItem("renuabl.design.dark")==="1")document.documentElement.classList.add("studio-dark")}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en-AU"
       className={`${inter.variable} ${serif.variable} ${script.variable} ${mono.variable} ${proposalFaces} h-full antialiased`}
+      // The dark mode script below may add a class before React wakes (dark-mode.ts).
+      suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">
+        {/* Dark mode for RENUABL Business, put on before the first paint so a hard load never flashes light. */}
+        <script dangerouslySetInnerHTML={{ __html: DARK_BOOT }} />
         {children}
         {/* Google Ads IDs are public; read here so short Vercel names (GADS_*) work. */}
         <AdTags googleAds={googleAdsConfig(process.env)} />
         <Analytics />
+        <SiteAnalytics />
       </body>
     </html>
   );

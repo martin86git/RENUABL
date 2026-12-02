@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useVisitTracker } from "./proposal-tracker";
 import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -81,6 +82,8 @@ export function ConfiguratorPage(props: {
   const urls = useMemo(() => proposalUrls(token), [token]);
   const router = useRouter();
   useEffect(() => tellOpened(token), [token]);
+  // What they try and read, for the business's insights (30 Nov 2026).
+  useVisitTracker({ token, page: "configure" });
 
   const locked = props.state !== "live";
   // Where they start: what they ordered, else where they were, else the business's recommendation as designed.
@@ -995,8 +998,10 @@ function ChargerArt() {
  * distinguishable from their content"): an icon in a round, the title large and heavy, the options in white under it.
  */
 function Step({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+  // Its presses and time are counted for the business's insights by its key ("cfg-battery").
+  const key = `cfg-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
   return (
-    <section className="rounded-[28px] bg-canvas p-5 sm:p-6">
+    <section data-block={key} data-config-step={key} className="rounded-[28px] bg-canvas p-5 sm:p-6">
       <h2 className="mb-4 flex items-center gap-3 text-[22px] font-semibold leading-none tracking-tight text-ink [font-family:var(--proposal-heading)]">
         <span
           aria-hidden

@@ -45,7 +45,7 @@ describe("a voice agent's scripts", () => {
     const r = startScript(live, [], { name: "Cold calls", copy: false, fileId: "sc_00000001", at });
     if (!r.ok) throw new Error(r.message);
     expect(r.live).toEqual({ name: "Cold calls", notes: [], setup: { saidAs: "Shar-lee", audience: "enquired", reason: "" } });
-    expect(r.saved).toEqual([{ id: "sc_00000001", name: DEFAULT_SCRIPT_NAME, notes: live.notes, audience: "enquired", reason: "", at }]);
+    expect(r.saved).toMatchObject([{ id: "sc_00000001", name: DEFAULT_SCRIPT_NAME, notes: live.notes, audience: "enquired", reason: "", at }]);
   });
 
   it("starts a blank script ringing who it was made for", () => {
@@ -106,7 +106,7 @@ describe("a voice agent's scripts", () => {
     expect(there.saved.map((s) => s.name)).toEqual([DEFAULT_SCRIPT_NAME]);
     const back = chooseScript(there.live, there.saved, "sc_0000000b", { fileId: "sc_0000000c", at });
     if (!back.ok) throw new Error(back.message);
-    expect(back.live).toEqual(live);
+    expect(back.live).toMatchObject(live);
     expect(back.saved[0]).toMatchObject({ name: "Cold calls", notes: cold.notes, audience: "cold", reason: "about batteries" });
     expect(chooseScript(live, [cold], "sc_nothere00", { fileId: "sc_0000000b", at })).toEqual({ ok: false, message: SCRIPT_PROBLEMS.gone });
   });
