@@ -184,9 +184,12 @@ export function pipelinesFor(
   const baseOf = (k: StageKey) => (isJobStage(k) ? k : own.find((s) => s.id === k)?.base);
   const set = setOnes.map((p: Pipeline): ShownPipeline => {
     const row = kept.find((k) => k.baseId === p.id);
-    const tidied = row ? tidy(row.stages) : [...p.stages];
-    const stages = tidied.length ? tidied : [...p.stages];
     const next = p.next;
+    // While a deal won leaves Sales for Post sale, Sales never shows Won itself, even where it was saved with Won
+    // before the hand-on came in (2 Dec 2026, Martin: "NEW DEAL should ONLY be in POST SALE PIPELINE and not a
+    // duplicate in SALES PIPELINE"). With the hand-on switched off, `setPipelines` gives Sales no `next`, so Won stays.
+    const tidied = (row ? tidy(row.stages) : [...p.stages]).filter((k) => !next || k !== next.at);
+    const stages = tidied.length ? tidied : [...p.stages];
     return {
       id: p.id,
       name: row?.name || p.name,
@@ -327,12 +330,12 @@ export function moveTexts(stage: JobStage, own: readonly OwnStage[], names: Stag
 
 /**
  * The stage menu in the pipelines it belongs to (26 Nov 2026, Martin: the deal's stage menu "should be indicative of
- * the pipelines"): each of the twelve under one heading, the stages the business added under theirs. Won ends Sales
- * and Installed starts Post installation, so each stage is listed once.
+ * the pipelines"): each of the twelve under one heading, the stages the business added under theirs. Won starts Post
+ * sale (a deal won leaves Sales, 2 Dec 2026, Martin) and Installed starts Post installation, so each is listed once.
  */
 export const STAGE_GROUPS: readonly { name: string; stages: readonly JobStage[] }[] = [
-  { name: "Sales", stages: ["lead", "designed", "proposal", "won"] },
-  { name: "Post sale", stages: ["ordered", "scheduled"] },
+  { name: "Sales", stages: ["lead", "designed", "proposal"] },
+  { name: "Post sale", stages: ["won", "ordered", "scheduled"] },
   { name: "Post installation", stages: ["installed", "inspection", "coes", "grid", "claimed"] },
   { name: "Lost", stages: ["lost"] },
 ];

@@ -16,6 +16,11 @@ export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-02",
     area: "Deals",
+    words: "A won deal shows in the Post sale pipeline only, not in Sales as well.",
+  },
+  {
+    day: "2026-12-02",
+    area: "Deals",
     words: "Bringing deals in from HubSpot, every stage you have is offered, including ones you added, listed under your own pipelines.",
   },
   {

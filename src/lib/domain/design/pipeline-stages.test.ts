@@ -91,7 +91,9 @@ describe("pipelines", () => {
   });
 
   it("reads as runs of the twelve for the feed", () => {
-    expect(pipelinesByStage(kept, own)[0].stages).toEqual(["lead", "designed", "proposal", "won"]);
+    // Won is Post sale's alone while a deal won leaves Sales, even in a Sales pipeline saved with it.
+    expect(pipelinesByStage(kept, own)[0].stages).toEqual(["lead", "designed", "proposal"]);
+    expect(pipelinesByStage(kept, own, setPipelines(false))[0].stages).toEqual(["lead", "designed", "proposal", "won"]);
   });
 
   it("hands a deal won on from Sales to Post sale, unless the business keeps Won in Sales", () => {
@@ -105,8 +107,8 @@ describe("pipelines", () => {
     const off = pipelinesFor([], own, setPipelines(false));
     expect(off[0].stages).toEqual(["lead", "designed", "proposal", "won"]);
     expect(off[0].next).toBeUndefined();
-    // A Sales pipeline the business changed keeps its stages: with Won in it, nothing is handed on.
-    expect(pipelinesFor(kept, own)[0].next).toBeUndefined();
+    // A Sales pipeline saved with Won loses it while the switch is on (2 Dec 2026, Martin), and hands won deals on.
+    expect(pipelinesFor(kept, own)[0].next).toEqual({ at: "won", to: "post-sale" });
     // With Won taken off it by hand, a deal won is handed on while the switch is on, and not while it is off.
     const noWon: KeptPipeline[] = [{ id: "pipe_9", name: "Selling", stages: ["lead", "proposal"], baseId: "sales" }];
     expect(pipelinesFor(noWon, own)[0].next).toEqual({ at: "won", to: "post-sale" });
@@ -239,5 +241,15 @@ describe("stage choices by the business's pipelines", () => {
     expect(groups.at(-1)?.choices).toContainEqual({ key: own[1]!.id, name: "Rebirth", added: true });
     // A built-in stage the business took off its pipelines is still offered there too.
     expect(groups.at(-1)?.choices.map((c) => c.key)).toContain("scheduled");
+  });
+});
+
+describe("Won only in Post sale while a deal won leaves Sales", () => {
+  it("drops Won from a Sales pipeline saved with it, and keeps it when the hand-on is off", () => {
+    const kept: KeptPipeline[] = [{ id: "k1", name: "Sales pipeline", stages: ["lead", "designed", "proposal", "won"], baseId: "sales" }];
+    const on = pipelinesFor(kept, [], setPipelines(true));
+    expect(on.find((p) => p.id === "sales")).toMatchObject({ stages: ["lead", "designed", "proposal"], next: { at: "won" } });
+    expect(on.find((p) => p.id === "post-sale")?.stages[0]).toBe("won");
+    expect(pipelinesFor(kept, [], setPipelines(false)).find((p) => p.id === "sales")?.stages).toContain("won");
   });
 });
