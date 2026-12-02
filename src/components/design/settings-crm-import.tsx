@@ -5,7 +5,7 @@ import Link from "next/link";
 import clsx from "clsx";
 import { Check, CircleAlert, FileSpreadsheet } from "lucide-react";
 import type { StageNames } from "@/lib/domain/design/crm";
-import { groupedStageChoices, stageName, type OwnStage, type StageKey } from "@/lib/domain/design/pipeline-stages";
+import { pipelineStageChoices, pipelinesFor, stageName, type OwnStage, type StageKey } from "@/lib/domain/design/pipeline-stages";
 import {
   atStage,
   stageKeyFrom,
@@ -26,6 +26,7 @@ import {
   type ImportRow,
 } from "@/lib/domain/design/crm-import";
 import { readCsv } from "@/lib/domain/design/pylon-import";
+import { setPipelines } from "@/lib/domain/design/deal";
 import { listPipelines } from "@/lib/services/crm";
 import { bringSheetRows, readImportSheet } from "@/lib/services/crm-import";
 import { PATHS, ui } from "./design-shell";
@@ -54,6 +55,7 @@ export function CrmImportSettings() {
   const done = useRef(new Set<string>());
   // The business's stages, so deals can go in at any of them, its own included (2 Dec 2026, Martin).
   const [own, setOwn] = useState<OwnStage[]>([]);
+  const [pipes, setPipes] = useState<{ name: string; stages: string[] }[]>([]);
   const [names, setNames] = useState<StageNames>({});
   // Where deals with each stage word of the sheet go, as chosen here; a word not chosen goes where it reads as.
   const [stageFor, setStageFor] = useState<Record<string, StageKey>>({});
@@ -61,6 +63,7 @@ export function CrmImportSettings() {
     void listPipelines().then((res) => {
       if (!res.ok) return;
       setOwn(res.stages);
+      setPipes(pipelinesFor(res.pipelines, res.stages, setPipelines(res.wonLeavesSales ?? true)));
       setNames(res.names);
     });
   }, []);
@@ -137,7 +140,7 @@ export function CrmImportSettings() {
       mode === "deals" ? read.rows.map((r) => atStage(r, stageFor[wordOf(r)] ?? stageKeyFrom(r.stageWords, own, names), own)) : read.rows,
     [read.rows, mode, stageFor, own, names],
   );
-  const choices = useMemo(() => groupedStageChoices(own, names), [own, names]);
+  const choices = useMemo(() => pipelineStageChoices(pipes, own, names), [pipes, own, names]);
   const shownStage = (r: ImportRow) => stageName(r.subStage || r.stage, own, names);
 
   const setColumn = (field: ImportField, column: number) => {

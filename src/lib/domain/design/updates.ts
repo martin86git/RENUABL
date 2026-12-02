@@ -15,6 +15,11 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-02",
+    area: "Deals",
+    words: "Bringing deals in from HubSpot, every stage you have is offered, including ones you added, listed under your own pipelines.",
+  },
+  {
+    day: "2026-12-02",
     area: "CRM",
     words: "Lead inbox: connect another mailbox on the page, choose who each new deal goes to, and keep a customer's email on their deal.",
   },

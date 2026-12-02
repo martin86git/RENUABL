@@ -28,6 +28,7 @@ import {
   stageChoices,
   type KeptPipeline,
   type OwnStage,
+  pipelineStageChoices,
 } from "./pipeline-stages";
 
 const visit: OwnStage = { id: "st_aaaaaaaa", name: "Site visit booked", base: "designed" };
@@ -215,5 +216,28 @@ describe("the business's names, everywhere a stage is named", () => {
     expect(stageChoicesText(names)).toContain("proposal: Quote sent");
     expect(actionDoneWords({ kind: "stage", stage: "won" } as ChatAction, names)).toBe("Marked Signed");
     expect(triggerWords({ kind: "stage", stage: "proposal" }, names)).toBe("A deal reaches Quote sent");
+  });
+});
+
+describe("stage choices by the business's pipelines", () => {
+  it("lists each pipeline's stages in its order, each stage once, then any no pipeline shows", () => {
+    const own = [
+      { id: "st_aaaaaaaa11111111", name: "New deal signed", base: "won" as const },
+      { id: "st_bbbbbbbb22222222", name: "Rebirth", base: "lead" as const },
+    ];
+    const shown = pipelinesFor(
+      [{ id: "k1", name: "Post sale pipeline", stages: ["won", own[0]!.id, "ordered"], baseId: "post-sale" }],
+      own,
+    );
+    const groups = pipelineStageChoices(shown, own);
+    const post = groups.find((g) => g.name === "Post sale pipeline")!;
+    expect(post.choices.map((c) => c.name)).toEqual(["Won", "New deal signed", "Stock ordered"]);
+    // Installed starts Post installation too, but is listed once.
+    expect(groups.flatMap((g) => g.choices).filter((c) => c.key === "installed")).toHaveLength(1);
+    // A stage the business added that no pipeline shows is still offered.
+    expect(groups.at(-1)?.name).toBe("Other stages");
+    expect(groups.at(-1)?.choices).toContainEqual({ key: own[1]!.id, name: "Rebirth", added: true });
+    // A built-in stage the business took off its pipelines is still offered there too.
+    expect(groups.at(-1)?.choices.map((c) => c.key)).toContain("scheduled");
   });
 });

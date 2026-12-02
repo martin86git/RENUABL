@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { ArrowUpRight, Check, ChevronDown, CircleAlert, KeyRound, Loader2, SearchCheck } from "lucide-react";
-import { JOB_STAGES, STAGE_LABELS } from "@/lib/domain/design/crm";
+import type { StageNames } from "@/lib/domain/design/crm";
+import { pipelineStageChoices, pipelinesFor, type OwnStage } from "@/lib/domain/design/pipeline-stages";
 import {
   CHECK_LIST_MAX,
   HUBSPOT_BATCH,
@@ -22,6 +23,8 @@ import {
   type HubSpotMap,
   type StageChoice,
 } from "@/lib/domain/design/hubspot-import";
+import { setPipelines } from "@/lib/domain/design/deal";
+import { listPipelines } from "@/lib/services/crm";
 import { bringFromHubSpot, checkHubSpot, lookAtHubSpot, type HubSpotLookView } from "@/lib/services/hubspot-import";
 import { PATHS, ui } from "./design-shell";
 
@@ -103,6 +106,19 @@ export function HubSpotImportSettings() {
   const stop = useRef(false);
   const [checked, setChecked] = useState<Checked | null>(null);
   const stopCheck = useRef(false);
+  // Every stage the business has, its own included (2 Dec 2026, Martin: "new deal signed is missing").
+  const [own, setOwn] = useState<OwnStage[]>([]);
+  const [pipes, setPipes] = useState<{ name: string; stages: string[] }[]>([]);
+  const [names, setNames] = useState<StageNames>({});
+  useEffect(() => {
+    void listPipelines().then((res) => {
+      if (!res.ok) return;
+      setOwn(res.stages);
+      setPipes(pipelinesFor(res.pipelines, res.stages, setPipelines(res.wonLeavesSales ?? true)));
+      setNames(res.names);
+    });
+  }, []);
+  const stageGroups = useMemo(() => pipelineStageChoices(pipes, own, names), [pipes, own, names]);
 
   const check = async () => {
     setBusy(true);
@@ -348,10 +364,14 @@ export function HubSpotImportSettings() {
                                 onChange={(e) => setMap((m) => ({ ...m, stages: { ...m.stages, [s.id]: e.target.value as StageChoice } }))}
                                 className={ui.input}
                               >
-                                {JOB_STAGES.map((j) => (
-                                  <option key={j} value={j}>
-                                    {STAGE_LABELS[j]}
-                                  </option>
+                                {stageGroups.map((g) => (
+                                  <optgroup key={g.name} label={g.name}>
+                                    {g.choices.map((c) => (
+                                      <option key={c.key} value={c.key}>
+                                        {c.name}
+                                      </option>
+                                    ))}
+                                  </optgroup>
                                 ))}
                                 <option value="skip">Leave in HubSpot</option>
                               </select>

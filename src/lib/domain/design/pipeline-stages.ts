@@ -346,3 +346,30 @@ export function groupedStageChoices(
     (JOB_STAGES as readonly string[]).includes(key) ? (key as JobStage) : own.find((o) => o.id === key)?.base;
   return STAGE_GROUPS.map((g) => ({ name: g.name, choices: all.filter((c) => g.stages.includes(baseOf(c.key) as JobStage)) }));
 }
+
+/**
+ * Every stage a deal can be put at, under the business's own pipelines in their order (2 Dec 2026, Martin, matching
+ * HubSpot's stages on an import: "new deal signed is missing, which is from the post sale pipeline"): each pipeline's
+ * stages as it shows them, a stage listed once (under the first pipeline that shows it), then any stage no pipeline
+ * shows under "Other stages", so nothing the business has is left out.
+ */
+export function pipelineStageChoices(
+  pipelines: readonly { name: string; stages: readonly StageKey[] }[],
+  own: readonly OwnStage[],
+  names: StageNames = {},
+): { name: string; choices: { key: StageKey; name: string; added: boolean }[] }[] {
+  const seen = new Set<StageKey>();
+  const groups: { name: string; choices: { key: StageKey; name: string; added: boolean }[] }[] = [];
+  for (const p of pipelines) {
+    const choices = cleanStageKeys(p.stages, own)
+      .filter((k) => !seen.has(k))
+      .map((k) => {
+        seen.add(k);
+        return { key: k, name: stageName(k, own, names), added: !isJobStage(k) };
+      });
+    if (choices.length) groups.push({ name: p.name, choices });
+  }
+  const rest = stageChoices(own, names).filter((c) => !seen.has(c.key));
+  if (rest.length) groups.push({ name: "Other stages", choices: rest });
+  return groups;
+}
