@@ -6,6 +6,7 @@ import clsx from "clsx";
 import { ArrowRight, Check, Menu, MessagesSquare, PencilRuler, ReceiptText, X } from "lucide-react";
 import { BrandEyebrow, Sunrise } from "./business-brand";
 import { LivingHero } from "./living-hero";
+import { BrainSlide } from "./brain-slide";
 import { LiveSun } from "./live-sun";
 import { DesignerSlide } from "./designer-slide";
 import { InterfaceSlide } from "./interface-slide";
@@ -35,6 +36,7 @@ export function SalesPage({ notice, signedIn = false }: { notice?: string | null
           (their slides are kept). Don't add folds back without asking. */}
       <LivingHero />
       <WhatIs />
+      <BrainSlide />
       <DesignerSlide />
       <VoiceSlide signedIn={signedIn} />
       <InterfaceSlide />
@@ -107,6 +109,7 @@ const TEAM_ORDER = ["designer", "sol", "voice", "marketing", "payments"] as cons
 const PAGE_LINKS = [
   { href: "#start", label: "Overview" },
   { href: "#what", label: "What is RENUABL?" },
+  { href: "#brain", label: "A brain and a voice" },
   { href: "#designer", label: "AI-assisted design" },
   { href: "#voice", label: "Voice assistant" },
   { href: "#interface", label: "The interface" },

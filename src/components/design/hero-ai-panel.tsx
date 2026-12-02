@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { BookOpenCheck, PencilRuler } from "lucide-react";
+import { BookOpenCheck, Megaphone, PencilRuler } from "lucide-react";
 import { HERO_AI } from "@/lib/domain/design/sales-page";
 import { SolBadge } from "./sol-sun";
 import { Ray } from "./rays";
@@ -12,13 +12,15 @@ type Key = (typeof HERO_AI.rows)[number]["key"];
 /**
  * The hero's panel of AI switches (2 Dec 2026, Martin: "a 'snapshot' from the website which would be a menu with
  * toggles to the right of each one… more direct in communicating its value"). Drawn in the product's own look: each
- * switch works, and one that is on shows an example of what it does under it. While nobody has touched it, the two that
- * start off switch on by themselves a moment apart, so the panel shows it is alive (not with reduced motion).
+ * switch works, and the one last switched on shows an example of what it does under it (one at a time, so five rows
+ * stay short). While nobody has touched it, the ones that start off switch on by themselves a moment apart, so the panel
+ * shows it is alive (not with reduced motion).
  */
 export function HeroAiPanel({ live }: { live: boolean }) {
   const [on, setOn] = useState<Record<Key, boolean>>(
     () => Object.fromEntries(HERO_AI.rows.map((r) => [r.key, r.on])) as Record<Key, boolean>,
   );
+  const [shown, setShown] = useState<Key | null>(HERO_AI.rows[0].key);
   const touched = useRef(false);
 
   useEffect(() => {
@@ -27,9 +29,11 @@ export function HeroAiPanel({ live }: { live: boolean }) {
     const timers = later.map((r, i) =>
       window.setTimeout(
         () => {
-          if (!touched.current) setOn((o) => ({ ...o, [r.key]: true }));
+          if (touched.current) return;
+          setOn((o) => ({ ...o, [r.key]: true }));
+          setShown(r.key);
         },
-        1800 + i * 1700,
+        1600 + i * 2200,
       ),
     );
     return () => timers.forEach((t) => window.clearTimeout(t));
@@ -37,7 +41,9 @@ export function HeroAiPanel({ live }: { live: boolean }) {
 
   const flip = (key: Key) => {
     touched.current = true;
-    setOn((o) => ({ ...o, [key]: !o[key] }));
+    const next = !on[key];
+    setOn((o) => ({ ...o, [key]: next }));
+    setShown(next ? key : shown === key ? null : shown);
   };
 
   return (
@@ -49,6 +55,7 @@ export function HeroAiPanel({ live }: { live: boolean }) {
       <ul className="grid gap-1.5">
         {HERO_AI.rows.map((r) => {
           const lit = on[r.key];
+          const open = lit && shown === r.key;
           return (
             <li
               key={r.key}
@@ -60,9 +67,14 @@ export function HeroAiPanel({ live }: { live: boolean }) {
               <div className="flex items-center gap-3">
                 <Mark k={r.key} lit={lit} live={live} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[15px] font-semibold leading-tight tracking-[-0.01em]">
+                  <p className="flex flex-wrap items-baseline gap-x-1.5 text-[15px] font-semibold leading-tight tracking-[-0.01em]">
                     {r.name}
-                    {"who" in r && <span className="ml-1.5 text-[12px] font-normal text-muted">{r.who}</span>}
+                    {"who" in r && <span className="text-[12px] font-normal text-muted">{r.who}</span>}
+                    {"addOn" in r && r.addOn && (
+                      <span className="rounded-full bg-ink/[0.06] px-1.5 py-px text-[10px] font-medium uppercase tracking-wide text-muted">
+                        {HERO_AI.addOn}
+                      </span>
+                    )}
                   </p>
                   <p className="mt-0.5 text-[13px] leading-snug text-muted">{r.line}</p>
                 </div>
@@ -85,11 +97,11 @@ export function HeroAiPanel({ live }: { live: boolean }) {
                   />
                 </button>
               </div>
-              {/* What it does, shown while it is on. */}
+              {/* What it does, under the one last switched on. */}
               <div
                 className={clsx(
                   "grid transition-[grid-template-rows,opacity] duration-500",
-                  lit ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+                  open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
                 )}
               >
                 <div className="overflow-hidden">
@@ -111,20 +123,16 @@ export function HeroAiPanel({ live }: { live: boolean }) {
 
 function Mark({ k, lit, live }: { k: Key; lit: boolean; live: boolean }) {
   const dim = clsx("transition-opacity duration-300", !lit && "opacity-45");
-  if (k === "assistant") return <SolBadge className={clsx("size-10 shrink-0", dim)} />;
-  if (k === "receptionist")
+  if (k === "admin") return <SolBadge className={clsx("size-10 shrink-0", dim)} />;
+  if (k === "voice")
     return (
       <span className={clsx("shrink-0", dim)}>
         <Ray i={1} size={40} live={live && lit} />
       </span>
     );
-  const Icon = k === "design" ? PencilRuler : BookOpenCheck;
+  const Icon = k === "design" ? PencilRuler : k === "marketing" ? Megaphone : BookOpenCheck;
   return (
-    <span
-      aria-hidden
-
-      className={clsx("grid size-10 shrink-0 place-items-center rounded-full bg-primary text-sun-line", dim)}
-    >
+    <span aria-hidden className={clsx("grid size-10 shrink-0 place-items-center rounded-full bg-primary text-sun-line", dim)}>
       <Icon className="size-5" />
     </span>
   );

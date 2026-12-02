@@ -1219,28 +1219,44 @@ export const HERO_AI = {
   title: "Your AI",
   note: "Switch on what you need",
   example: "Example",
+  addOn: "Add-on",
+  /**
+   * 2 Dec 2026, Martin's second list ("marketing ai… System Designer AI… Admin. ai (your receptionist / office admin
+   * handles emails)… admin voice ai (your receptions handles calls)"), Technical kept. Worded to be true: Admin AI reads
+   * the inbox for leads and drafts replies and follow-ups (it sends Sol's follow-ups only where a business switches them
+   * on); voice and marketing are paid add-ons and say so.
+   */
   rows: [
     {
       key: "design",
-      name: "Design AI",
+      name: "System Designer AI",
       line: "Prices the system as you draw",
       on: true,
       shows: "14 panels on the north face · 6.65 kW · priced as you draw",
     },
     {
-      key: "assistant",
-      name: "Assistant AI",
+      key: "admin",
+      name: "Admin AI",
       who: "Sol, your AI assistant",
-      line: "Answers your questions, drafts your follow-ups, readies your paperwork",
+      line: "Reads your inbox for new leads, drafts your replies and follow-ups",
       on: true,
-      shows: "Adam opened his proposal twice. A follow-up is drafted for you to send.",
+      shows: "New enquiry from Jo in Rowville, added as a lead. A reply is drafted for you.",
     },
     {
-      key: "receptionist",
-      name: "Receptionist AI",
-      line: "Answers your calls and books call-backs",
+      key: "voice",
+      name: "Admin Voice AI",
+      line: "Your receptionist: answers your calls and books call-backs",
       on: false,
+      addOn: true,
       shows: "Call from 0491 570 156 · call-back booked for Thursday at 2 pm",
+    },
+    {
+      key: "marketing",
+      name: "Marketing AI",
+      line: "Custom proposals and marketing emails, written with you",
+      on: false,
+      addOn: true,
+      shows: "Battery offer email drafted for 412 past customers, ready for you to check",
     },
     {
       key: "technical",
@@ -1252,10 +1268,16 @@ export const HERO_AI = {
   ],
 } as const;
 
+/** The supporting fold after What is RENUABL? (2 Dec 2026, Martin: "Imagine giving your business a brain and a voice"). */
+export const BRAIN = {
+  headline: ["Imagine giving your business", "a brain", "…and a voice."],
+  sub: "Sol thinks alongside you, and your voice assistants take the admin calls off your plate.",
+} as const;
+
 /** Every line of copy on the page, for the test that checks it. */
 /** The bar that follows you down the page once the hero has gone (18 Nov 2026, Martin: it was "lack luster"). */
 export const STICKY = {
-  line: "The intelligent way to run your solar business. Powered by AI.",
+  line: "Run your solar business, powered by AI.",
   offer: `${PLAN_WORDS.firstMonth}. Cancel any time.`,
   close: "Put the sign-up bar away",
 } as const;
@@ -1269,6 +1291,9 @@ export function salesCopy(): string[] {
     ...Object.values(SALES_HERO).flat(),
     HERO_AI.title,
     HERO_AI.note,
+    HERO_AI.addOn,
+    ...BRAIN.headline,
+    BRAIN.sub,
     ...HERO_AI.rows.flatMap((r) => [r.name, r.line, r.shows, "who" in r ? r.who : ""]),
     WHAT_IS.headline,
     WHAT_IS.body,
