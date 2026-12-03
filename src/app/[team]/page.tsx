@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { SignInForm } from "@/components/design/sign-in-form";
 import { RememberTeamPage } from "@/components/design/remember-team-page";
 import { SIGN_IN_PAGE_WORDS, readSignInSegment } from "@/lib/domain/design/sign-in-page";
-import { currentSession } from "@/lib/server/accounts";
+import { designAccess } from "@/lib/server/design-context";
 import { dbConfigured } from "@/lib/server/db";
 import { signInPageFor } from "@/lib/server/design-sign-in-page";
 
@@ -23,8 +23,10 @@ export default async function TeamSignInPage({ params }: PageProps<"/[team]">) {
   if (!read || !dbConfigured()) notFound();
   const page = await signInPageFor(read.slug, read.key).catch(() => null);
   if (!page) notFound();
-  const session = await currentSession().catch(() => null);
-  if (session?.role === "business") redirect("/design");
+  // Signed in for real goes in. Read as /design reads it (designAccess), so a session it treats as signed out (an old
+  // demo account's, 3 Dec 2026) stays here instead of bouncing between the two pages for ever.
+  const access = await designAccess().catch(() => null);
+  if (access && access.state !== "signed-out") redirect("/design");
 
   return (
     <div className="theme-studio flex min-h-dvh flex-col bg-canvas">
