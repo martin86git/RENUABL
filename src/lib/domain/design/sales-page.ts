@@ -1254,6 +1254,20 @@ export const ON_THE_GO = {
       shot: "/design/landing/phone-lay.webp",
       alt: "Panels being laid on a roof on a phone, with a magnified loupe and a panel counter",
     },
+    {
+      key: "shade",
+      title: "Check the shade",
+      body: "Each panel shows its share of the year's sun, worked out from the heights round the roof. An estimate, checked on site.",
+      shot: "/design/landing/phone-shade.webp",
+      alt: "Shade analysis on a phone: each panel coloured with its share of the year's sun",
+    },
+    {
+      key: "battery",
+      title: "Add a battery",
+      body: "Sol suggests the inverter and battery, then asks about the extras one at a time: a bollard, fire sheeting, the switchboard.",
+      shot: "/design/landing/phone-battery.webp",
+      alt: "A battery added to a design on a phone, with Sol asking whether it needs a protective bollard",
+    },
   ],
 } as const;
 
