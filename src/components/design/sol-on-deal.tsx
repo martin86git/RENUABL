@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import Link from "next/link";
-import { ArrowUp, Handshake, Loader2, Mail } from "lucide-react";
+import { ArrowUp, Handshake, Loader2, Mail, X } from "lucide-react";
 import type { FeedDeal, MoveKind } from "@/lib/domain/design/deal-feed";
 import { boxMove } from "@/lib/domain/design/deal-box";
 import { callBackAsked } from "@/lib/domain/design/deal-feed";
@@ -76,7 +76,37 @@ export function SolOnDealCard(props: {
   if (!deal) return null;
   // Keyed by what Sol is putting to you (not the clock), so a new proposal starts afresh: typed again, its draft read again.
   const key = `${solProposes(deal, now).yes?.kind ?? "none"}|${deal.sol?.id ?? ""}|${deal.sol?.subject ?? ""}`;
-  return <SolTerminal key={key} {...props} deal={deal} now={now} onRead={() => void read()} />;
+  return (
+    <Closable jobId={props.jobId} what={key}>
+      {(close) => <SolTerminal key={key} {...props} deal={deal} now={now} onRead={() => void read()} onClose={close} />}
+    </Closable>
+  );
+}
+
+/**
+ * Sol's card on a deal can be put away (3 Dec 2026, Martin: "a small x… so i can remove it when i dont want to engage
+ * with him anymore. this allows more space on the page"). Put away for this deal on this device until Sol has something
+ * new to put to you (`what` changes), so nothing new is missed.
+ */
+function Closable({ jobId, what, children }: { jobId: string; what: string; children: (close: () => void) => React.ReactNode }) {
+  const keyName = `renuabl.design.sol-card-closed.${jobId}`;
+  // Read as it first shows, which is only ever in the browser (the card waits for the deal to load).
+  const [closed, setClosed] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(keyName);
+    } catch {
+      return null; // Private window: shown.
+    }
+  });
+  if (closed === what) return null;
+  return children(() => {
+    setClosed(what);
+    try {
+      localStorage.setItem(keyName, what);
+    } catch {
+      // Private window: put away for this look only.
+    }
+  });
 }
 
 export function SolTerminal(props: {
@@ -92,6 +122,8 @@ export function SolTerminal(props: {
   openDeal?: string;
   /** Starts the note-taker for this deal, for a call made on your own phone. */
   onNotes?: () => void;
+  /** Puts the card away (the deal's page): a small cross in its top right corner. */
+  onClose?: () => void;
 }) {
   const { deal, now } = props;
   // Who makes the call (19 Nov 2026, Martin: "clicking call michelle back isnt giving me the options of selecting a
@@ -340,7 +372,18 @@ export function SolTerminal(props: {
   );
 
   return (
-    <section aria-label="Sol" className="sol-say @container overflow-hidden rounded-2xl">
+    <section aria-label="Sol" className="sol-say @container relative overflow-hidden rounded-2xl">
+      {props.onClose && (
+        <button
+          type="button"
+          onClick={props.onClose}
+          title="Put Sol's card away"
+          aria-label="Put Sol's card away"
+          className="absolute right-2 top-2 z-[1] flex size-7 items-center justify-center rounded-full text-muted hover:bg-black/5 hover:text-ink"
+        >
+          <X className="size-4" aria-hidden />
+        </button>
+      )}
       {calling && (
         <CallChooser
           jobId={props.jobId}
@@ -366,7 +409,8 @@ export function SolTerminal(props: {
               <p
                 className={clsx(
                   "sol-line min-h-[1.5em] font-normal leading-snug tracking-[-0.01em] text-ink",
-                  props.inCard ? "text-[14.5px] max-sm:text-[13.5px]" : "text-[18px] max-sm:text-[15px]",
+                  props.inCard ? "text-[14.5px] max-sm:text-[13.5px]" : "text-[16px] max-sm:text-[15px]",
+                  props.onClose && "pr-7",
                 )}
                 aria-live="polite"
               >
