@@ -7,7 +7,7 @@ import { ArrowRight, BookOpenCheck, Menu, MessagesSquare, MonitorSmartphone, Pen
 import { Sunrise } from "./business-brand";
 import { LivingHero } from "./living-hero";
 import { AiSwitches } from "./hero-ai-panel";
-import { LiveSun } from "./live-sun";
+import { SolMarkFlat } from "./sol-icon";
 import { InterfaceSlide } from "./interface-slide";
 import { DemoRequestButton } from "./demo-request";
 import { VoiceSlide } from "./voice-slide";
@@ -363,9 +363,7 @@ function StickySignUp() {
           a fine orange line along its foot. */}
       <div className="relative flex w-full max-w-[36rem] items-center gap-3 rounded-full bg-[#0b0b0c]/80 py-2 pl-3.5 pr-2 text-white shadow-[0_24px_60px_-18px_rgba(11,11,12,0.7),inset_0_1px_0_rgba(255,255,255,0.08)] ring-1 ring-white/10 backdrop-blur-xl backdrop-saturate-150">
         <span className="relative grid size-9 shrink-0 place-items-center" aria-hidden>
-          <span className="absolute -inset-1/2">
-            <LiveSun live={show} />
-          </span>
+          <SolMarkFlat className="size-full" />
         </span>
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block truncate text-[15px] font-semibold tracking-[-0.01em]">
