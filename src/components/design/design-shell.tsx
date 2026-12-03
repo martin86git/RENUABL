@@ -394,7 +394,6 @@ function Shell({
   const kind: BusinessKind = cleanKind(account?.signedIn ? account.business?.kind : undefined);
   const retail = on && kind === "retailer";
   // RENUABL staff in their own account (not the demo or a sample): the admin skin and its own tools.
-  const admin = Boolean(account?.signedIn && account.staff && !account.staffViewing);
   // Marketing beside Customers only where the business has it (domain/marketing/access.ts).
   const sections = withMarketing(KIND_SECTIONS[kind], Boolean(account?.signedIn && account.business));
   // How many of the customers' messages nobody has seen, the service cases to put right, and this member's unread mentions.
@@ -501,8 +500,9 @@ function Shell({
     if (away) router.replace("/design");
   }, [away, router]);
   // Dark mode, each person's own choice on the device (dark-mode.ts).
-  useApplyDarkMode();
-  const dark = useDarkMode();
+  const admin = Boolean(account?.signedIn && account.staff && !account.staffViewing);
+  useApplyDarkMode(admin);
+  const dark = useDarkMode(admin);
   const [searching, setSearching] = useState(false);
   // Once the pad's top has scrolled under the top bar, the gap behind the lowered menu is filled with the pad's own
   // ground, so the page never shows through around it (14 Nov 2026, Martin).
@@ -724,7 +724,7 @@ function Shell({
     <div className="theme-studio studio-frame min-h-dvh pb-24 lg:pb-0">
       {/* RENUABL staff in their own account, on any page: the dark admin skin (globals.css, 30 Nov 2026, Martin:
           "everything when in admin, should be black mode"). The demo account stays light. */}
-      {admin && <span hidden data-admin-skin />}
+      {admin && dark && <span hidden data-admin-skin />}
       {/* The screen lock: covers the page after a while unused, until Face ID, the PIN or signing in again. */}
       <ScreenLock />
       {/* The design tool slides over whatever page this is, never a page of its own. */}
@@ -1007,6 +1007,7 @@ function Shell({
                 unseen={updates}
                 onSetup={retail && !account.demo ? openSetup : undefined}
                 staff={account.staff ? { demo: !!account.staffViewing, hq: HQ_PATH } : undefined}
+                adminSkin={admin}
                 usage={kind !== "inspector" ? `${PATHS.settings}/usage` : undefined}
                 analytics={account.staff ? "/design/analytics" : undefined}
                 addOns={retail && !account.demo}
@@ -1230,7 +1231,7 @@ function Shell({
               type="button"
               role="switch"
               aria-checked={dark}
-              onClick={() => setDarkMode(!dark)}
+              onClick={() => setDarkMode(!dark, admin)}
               className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-base font-medium text-ink"
             >
               <span className="flex-1">Dark mode</span>

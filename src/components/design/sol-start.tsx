@@ -58,7 +58,7 @@ export function SolStart({
       {children}
       <div className="mt-auto space-y-3">
         {list && (
-          <div className="rounded-2xl bg-white px-4 py-3 ring-1 ring-line" aria-label={topic ? topic.label : "Suggested"}>
+          <div className="rounded-2xl bg-surface px-4 py-3 ring-1 ring-line" aria-label={topic ? topic.label : "Suggested"}>
             <div className="mb-1.5 flex items-center gap-2">
               <span className="inline-flex size-6 items-center justify-center rounded-full bg-primary">
                 <TopicIcon className="size-3.5 text-sun-line" strokeWidth={1.8} aria-hidden />
@@ -103,7 +103,7 @@ export function SolStart({
                   type="button"
                   onClick={() => setOpen(t.id)}
                   className={clsx(
-                    "group flex flex-col items-start rounded-2xl bg-white text-left text-ink ring-1 ring-line transition hover:ring-sun-line/60",
+                    "group flex flex-col items-start rounded-2xl bg-surface text-left text-ink ring-1 ring-line transition hover:ring-sun-line/60",
                     compact ? "gap-3 px-3 py-3 text-[13px]" : "gap-4 px-4 py-3.5 text-[13.5px]",
                   )}
                 >
