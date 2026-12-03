@@ -96,6 +96,7 @@ import { EXAMPLE_SOURCE } from "@/lib/domain/design/example-deals";
 import { DealProposal } from "./design-proposal";
 import { PATHS, ui } from "./design-shell";
 import { DealInstallerInvoice } from "./deal-installer-invoice";
+import { GridConnectionCard, PreApprovalCard } from "./sol-portal-card";
 import { DealFiles } from "./deal-pulse";
 import { DealSol } from "./deal-sol";
 import { hasPulse, type DealPulse } from "@/lib/domain/design/deal-heat";
@@ -445,6 +446,16 @@ export function DealPage({ id }: { id: string }) {
     // The page's data comes from the server once it is in the browser.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
+  }, [load]);
+  // A pre-approval or grid connection card saved something: the fields follow.
+  useEffect(() => {
+    const read = () => void load();
+    window.addEventListener("renuabl:approvals", read);
+    window.addEventListener("renuabl:grid", read);
+    return () => {
+      window.removeEventListener("renuabl:approvals", read);
+      window.removeEventListener("renuabl:grid", read);
+    };
   }, [load]);
 
   const patch = async (change: Parameters<typeof saveJob>[1]) => {
@@ -1006,6 +1017,18 @@ export function DealPage({ id }: { id: string }) {
                       })}
                     </div>
                     {shownTab?.id === "installation" && <DealInstallerInvoice jobId={job.id} />}
+                    {/* The network's pre-approval, then the grid connection once installed, worked through on the deal
+                        (2 Dec 2026, Martin): the same cards as Pre-approvals, Grid connections and Sol's answer. Keyed on
+                        the fields they read, so a change typed above shows in them. */}
+                    {shownTab?.id === "network" && job.stage !== "lost" && (
+                      <div className="mt-5 border-t border-line pt-5">
+                        {INSTALLED_STAGES.includes(job.stage) ? (
+                          <GridConnectionCard key={networkKey(job)} jobId={job.id} onDeal />
+                        ) : (
+                          <PreApprovalCard key={networkKey(job)} jobId={job.id} onDeal />
+                        )}
+                      </div>
+                    )}
                     <Link
                       href={`${PATHS.settings}/deal-fields`}
                       className="mt-4 block text-xs text-muted underline underline-offset-4 hover:text-ink"
@@ -1850,4 +1873,26 @@ function cleanPriceTyping(typed: string): string {
  */
 function dealName(title: string, customer: string, address: string): string {
   return interestsOf(title) !== null ? customer.trim() || address || title : title;
+}
+
+/** What the network cards read from the deal, so they are read again when one of these changes on the page. */
+function networkKey(job: { stage: string; installDate: string | null; details?: Record<string, string> | null }): string {
+  const d = job.details ?? {};
+  return [
+    job.stage,
+    job.installDate ?? "",
+    ...[
+      "nmi",
+      "distributor",
+      "retailer",
+      "meterNo",
+      "preApproval",
+      "preApprovalRef",
+      "exportLimiting",
+      "exportLimit",
+      "gridConnection",
+      "gridConnectionRef",
+      "coes",
+    ].map((k) => d[k] ?? ""),
+  ].join("|");
 }

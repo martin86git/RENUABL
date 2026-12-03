@@ -67,9 +67,11 @@ describe.skipIf(!url)("the lead inbox (database)", () => {
   });
 
   it("only lets a business choose a mailbox connected in it", async () => {
-    expect((await li.saveLeadInbox(b, { on: true, owner: A, address: BOX, label: null }, B)).ok).toBe(false);
-    expect((await li.saveLeadInbox(a, { on: true, owner: null, address: null, label: null }, A)).ok).toBe(false);
-    expect((await li.saveLeadInbox(a, { on: true, owner: A, address: BOX, label: null }, A)).ok).toBe(true);
+    expect((await li.saveLeadInbox(b, { on: true, owner: A, address: BOX, label: null, giveTo: null, known: "skip" }, B)).ok).toBe(false);
+    expect((await li.saveLeadInbox(a, { on: true, owner: null, address: null, label: null, giveTo: null, known: "skip" }, A)).ok).toBe(
+      false,
+    );
+    expect((await li.saveLeadInbox(a, { on: true, owner: A, address: BOX, label: null, giveTo: null, known: "skip" }, A)).ok).toBe(true);
     const s = (await li.leadInboxOf(a)).settings;
     expect(s.on).toBe(true);
     expect(s.onAt).toBeTruthy();
@@ -204,8 +206,122 @@ describe.skipIf(!url)("the lead inbox (database)", () => {
     expect(pat?.email).toBe("");
   });
 
+  it("gives a new deal to whoever was chosen, and puts a customer's email on their open deal", async () => {
+    const base = { on: true, owner: A, address: BOX, label: null };
+    // Only someone in the business can be given the deals.
+    expect((await li.saveLeadInbox(a, { ...base, giveTo: B, known: "note" }, A)).ok).toBe(false);
+    expect((await li.saveLeadInbox(a, { ...base, giveTo: A, known: "note" }, A)).ok).toBe(true);
+    expect((await li.leadInboxOf(a)).settings).toMatchObject({ giveTo: A, known: "note" });
+    expect((await li.leadInboxPeople(a)).map((p) => p.email)).toEqual([A]);
+
+    const kim = await db.query<{ id: string }>(
+      `select j.id from design_jobs j join design_customers c on c.business_id = j.business_id and c.id = j.customer_id
+        where j.business_id = $1 and lower(c.email) = 'kim@example.com'`,
+      [a],
+    );
+    const notesBefore = await db.query(`select 1 from design_activity where business_id = $1 and job_id = $2`, [a, kim[0].id]);
+    const run = await li.syncLeadInbox(a, {
+      fetch: async () => [
+        mail("own-1", "Kim Known <kim@example.com>", "Re: my quote", "Can you call me about the battery?"),
+        mail("own-2", "Noel New <noel@example.com>", "Solar quote please", "Please quote me for solar."),
+      ],
+      read: async () => reading({ firstName: "Noel", lastName: "New" }),
+      place: async () => null,
+    });
+    expect(run).toMatchObject({ taken: 1, skipped: 1 });
+
+    const noel = await db.query<{ owner: string | null }>(
+      `select j.owner_email as owner from design_jobs j join design_customers c on c.business_id = j.business_id and c.id = j.customer_id
+        where j.business_id = $1 and lower(c.email) = 'noel@example.com'`,
+      [a],
+    );
+    expect(noel).toEqual([{ owner: A }]);
+
+    // Kim's email is on her own deal as a note, and she still has the one deal.
+    expect(kim).toHaveLength(1);
+    const notes = await db.query<{ text: string }>(
+      `select text from design_activity where business_id = $1 and job_id = $2 order by at desc`,
+      [a, kim[0].id],
+    );
+    expect(notes.length).toBe(notesBefore.length + 1);
+    expect(notes.some((n) => n.text.includes("Can you call me about the battery?"))).toBe(true);
+    const recent = await li.recentLeadEmails(a);
+    expect(recent.find((r) => r.id === "own-1")).toMatchObject({ outcome: "skipped", jobId: kim[0].id });
+  });
+
+  it("reads a lead provider's no-reply email as a lead with its source, and passes listed senders over unread", async () => {
+    const base = { on: true, owner: A, address: BOX, label: null, giveTo: null, known: "skip" as const };
+    expect(
+      (
+        await li.saveLeadInbox(
+          a,
+          {
+            ...base,
+            leadSenders: [{ match: "solarquotes.com.au", source: "SolarQuotes" }],
+            ignoreSenders: ["rexel.com.au"],
+            leadSubjects: [],
+            onlyListed: false,
+          },
+          A,
+        )
+      ).ok,
+    ).toBe(true);
+    expect((await li.leadInboxOf(a)).settings).toMatchObject({
+      leadSenders: [{ match: "solarquotes.com.au", source: "SolarQuotes" }],
+      ignoreSenders: ["rexel.com.au"],
+    });
+    let read = 0;
+    const run = await li.syncLeadInbox(a, {
+      fetch: async () => [
+        mail(
+          "sq-1",
+          "SolarQuotes <noreply@solarquotes.com.au>",
+          "Liam Gibson in Pakenham wants a quote and wants to pay with cash",
+          "The following lead was generated for Alpha Solar. Name: Liam Gibson. Email: liam@example.com. Phone: 0400 000 001.",
+        ),
+        mail("rx-1", "Rexel <accounts@rexel.com.au>", "Your invoice", "Invoice attached."),
+      ],
+      read: async () => {
+        read++;
+        return reading({ firstName: "Liam", lastName: "Gibson", email: "liam@example.com" });
+      },
+      place: async () => null,
+    });
+    expect(run).toMatchObject({ taken: 1, skipped: 1 });
+    // Only the provider's email was read by Sol: the supplier's was passed over by rule.
+    expect(read).toBe(1);
+    const liam = await db.query<{ source: string }>(
+      `select source from design_customers where business_id = $1 and lower(email) = 'liam@example.com'`,
+      [a],
+    );
+    expect(liam).toEqual([{ source: "SolarQuotes" }]);
+
+    // Reading only the lists: anything else is passed over unread.
+    await li.saveLeadInbox(a, { ...base, leadSenders: [{ match: "solarquotes.com.au", source: "SolarQuotes" }], onlyListed: true }, A);
+    read = 0;
+    const only = await li.syncLeadInbox(a, {
+      fetch: async () => [mail("ol-1", "Olive Other <olive@example.com>", "Hello", "Can you quote me for solar?")],
+      read: async () => {
+        read++;
+        return reading({ firstName: "Olive" });
+      },
+      place: async () => null,
+    });
+    expect(only).toMatchObject({ taken: 0, skipped: 1 });
+    expect(read).toBe(0);
+  });
+
+  it("is due a check twice a day, not on every run of the cron", async () => {
+    // Checked just now: not due again until the next check time.
+    await db.query(`update design_lead_inbox set is_on = true, last_run_at = now() where business_id = $1`, [a]);
+    const now = new Date();
+    const next = await li.leadInboxBusinesses(new Date(now.getTime() + 60_000));
+    expect(next).not.toContain(a);
+    expect(await li.leadInboxBusinesses(new Date(now.getTime() + 25 * 3_600_000))).toContain(a);
+  });
+
   it("says when it is switched off", async () => {
-    await li.saveLeadInbox(a, { on: false, owner: A, address: BOX, label: null }, A);
+    await li.saveLeadInbox(a, { on: false, owner: A, address: BOX, label: null, giveTo: null, known: "skip" }, A);
     expect((await li.syncLeadInbox(a, { fetch: async () => [] })).problem).toMatch(/switched off/);
   });
 });

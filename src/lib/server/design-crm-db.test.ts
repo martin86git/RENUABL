@@ -346,7 +346,7 @@ describe.skipIf(!url)("roof designer CRM (database)", () => {
     // Added to the Sales pipeline after Designed: the set pipeline is now the business's stand-in.
     const made = await crm.addOwnStage(a, { name: "Site visit booked", base: "designed" }, { pipelineId: "sales", after: 1 }, A);
     if ("refused" in made) throw new Error(made.refused);
-    expect(made.pipeline).toMatchObject({ baseId: "sales", stages: ["lead", "designed", made.stage.id, "proposal", "won"] });
+    expect(made.pipeline).toMatchObject({ baseId: "sales", stages: ["lead", "designed", made.stage.id, "proposal"] });
     expect(await crm.addOwnStage(a, { name: "site visit booked", base: "lead" }, null, A)).toEqual({ refused: STAGE_NAME_TAKEN });
     expect(await crm.listOwnStages(b)).toEqual([]);
 
@@ -373,7 +373,7 @@ describe.skipIf(!url)("roof designer CRM (database)", () => {
     expect(await crm.deleteOwnStage(b, made.stage.id)).toBe(false);
     expect(await crm.deleteOwnStage(a, made.stage.id)).toBe(true);
     expect((await crm.jobById(a, who.job!.id))?.job.subStage).toBeNull();
-    expect((await crm.listPipelines(a)).find((p) => p.baseId === "sales")?.stages).toEqual(["lead", "designed", "proposal", "won"]);
+    expect((await crm.listPipelines(a)).find((p) => p.baseId === "sales")?.stages).toEqual(["lead", "designed", "proposal"]);
 
     // One of the twelve renamed for the business alone: the record names it so, and a blank name puts ours back.
     expect(await crm.renameBuiltinStage(a, "proposal", "Quote sent")).toEqual({ proposal: "Quote sent" });

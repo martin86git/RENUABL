@@ -14,6 +14,8 @@ import {
   rowFromCells,
   rowRef,
   stageFrom,
+  stageKeyFrom,
+  atStage,
 } from "./crm-import";
 
 describe("guessing a sheet's columns", () => {
@@ -214,5 +216,28 @@ describe("what a run came to", () => {
     expect(importSummary({ in: 12, already: 3, failed: 1, mode: "contacts" })).toBe(
       "12 contacts brought in. 3 already here, left as they were. 1 couldn't be brought in.",
     );
+  });
+});
+
+describe("putting imported deals at any stage", () => {
+  const own = [{ id: "st_abcdef01", name: "Awaiting action", base: "won" as const }];
+  const row = rowFromCells(["Jo Smith", "jo@example.com", "Awaiting Action"], { ...guessImportColumns(["Name", "Email", "Stage"]) })!;
+
+  it("matches a sheet stage to the business's own stage or renamed stage by name", () => {
+    expect(stageKeyFrom("awaiting action", own)).toBe("st_abcdef01");
+    expect(stageKeyFrom("Site booked", own, { designed: "Site booked" })).toBe("designed");
+    expect(stageKeyFrom("Closed Won", own)).toBe("won");
+  });
+
+  it("puts a row at an added stage inside the stage it reads as", () => {
+    const at = atStage(row, "st_abcdef01", own);
+    expect(at.stage).toBe("won");
+    expect(at.subStage).toBe("st_abcdef01");
+    expect(atStage(row, "proposal", own)).toMatchObject({ stage: "proposal", subStage: "" });
+  });
+
+  it("keeps an added stage's id through the server's reading, and drops anything else", () => {
+    expect(cleanImportRow({ ...row, stage: "won", subStage: "st_abcdef01" })?.subStage).toBe("st_abcdef01");
+    expect(cleanImportRow({ ...row, subStage: "nope" })?.subStage).toBe("");
   });
 });

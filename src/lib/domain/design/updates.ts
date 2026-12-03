@@ -14,6 +14,58 @@ export interface Update {
 
 export const UPDATES: readonly Update[] = [
   {
+    day: "2026-12-02",
+    area: "CRM",
+    words: "Lead inbox: list senders that are always leads, ones that never are, and subject words. It checks twice a day.",
+  },
+  {
+    day: "2026-12-02",
+    area: "CRM",
+    words: "Bringing deals in: a stage two pipelines share, such as Installed, is offered under each of them.",
+  },
+  {
+    day: "2026-12-02",
+    area: "Deals",
+    words:
+      "A deal's Network tab now works through the pre-approval, then the grid connection once installed, with the network's portal a press away.",
+  },
+  {
+    day: "2026-12-02",
+    area: "Marketing",
+    words: "Marketing lists are now filed in a column beside your contacts, with imported sheets under them, and a list can be renamed.",
+  },
+  {
+    day: "2026-12-02",
+    area: "Deals",
+    words: "A won deal shows in the Post sale pipeline only, not in Sales as well.",
+  },
+  {
+    day: "2026-12-02",
+    area: "Deals",
+    words: "Bringing deals in from HubSpot, every stage you have is offered, including ones you added, listed under your own pipelines.",
+  },
+  {
+    day: "2026-12-02",
+    area: "CRM",
+    words: "Bring in from HubSpot: old deals still open come in as Lost, and one button moves old leads already in to Lost.",
+  },
+  {
+    day: "2026-12-02",
+    area: "Deals",
+    words: "Deals can be filtered by the year they were made.",
+  },
+  {
+    day: "2026-12-02",
+    area: "CRM",
+    words: "Lead inbox: connect another mailbox on the page, choose who each new deal goes to, and keep a customer's email on their deal.",
+  },
+  {
+    day: "2026-12-02",
+    area: "Deals",
+    words:
+      "Adding a stage asks only its name and where it goes. Bringing deals in from a sheet, you choose which of your stages each lands in.",
+  },
+  {
     day: "2026-12-01",
     area: "Everywhere",
     words: "Dark mode, under the cog: switch it on and RENUABL turns dark on this device.",
