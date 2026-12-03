@@ -160,6 +160,8 @@ export function DesignQuote(props: {
   onProceed?: () => void;
   /** What came of pressing Proceed, when it didn't go on (a save refused, no deal). */
   proceedSaid?: string | null;
+  /** Which of the roof's designs go on the proposal, chosen here beside Proceed (3 Dec 2026, Martin). */
+  lineup?: React.ReactNode;
   /** The workspace once a price list or a price is kept from the cart, so the quote is costed with it at once. */
   onWorkspace?: (next: Workspace) => void;
 }) {
@@ -264,6 +266,7 @@ export function DesignQuote(props: {
   };
   const proceedBox = props.onProceed && !empty && (
     <div className="mt-3 border-t border-line pt-3">
+      {props.lineup}
       {underFloor && (
         <p className="mb-2 rounded-md bg-warning-soft px-2.5 py-1.5 text-center text-xs text-warning" role="status">
           {underFloor.text} You can still go ahead.

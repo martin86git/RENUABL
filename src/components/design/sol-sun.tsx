@@ -249,6 +249,19 @@ export function SolBadge({ className }: { className?: string }) {
   );
 }
 
+/**
+ * Sol as the live sun with its brain, for the landing page only (3 Dec 2026, Martin: "actually leave the sunbrain on the
+ * home landing page"); everywhere in the product he is the spark (`SolMark`, `SolBadge`).
+ */
+export function SolSun({ className, glow = true }: { className?: string; glow?: boolean }) {
+  return <LiveMark className={className} glow={glow} flat={<SolMarkFlat className="size-full" />} />;
+}
+
+/** The landing page's small live sun, the disc filling more of its box (as `SolBadge` was). */
+export function SolSunBadge({ className }: { className?: string }) {
+  return <LiveMark className={className} glow tight flat={<SolBadgeFlat className="size-full" />} />;
+}
+
 export function LiveMark({
   className,
   glow,

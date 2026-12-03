@@ -6,10 +6,8 @@ import clsx from "clsx";
 import { ArrowRight, BookOpenCheck, Menu, MessagesSquare, MonitorSmartphone, PencilRuler, PlugZap, X } from "lucide-react";
 import { Sunrise } from "./business-brand";
 import { LivingHero } from "./living-hero";
-import { BrainSlide } from "./brain-slide";
 import { AiSwitches } from "./hero-ai-panel";
-import { SolMarkFlat } from "./sol-icon";
-import { DesignerSlide } from "./designer-slide";
+import { LiveSun } from "./live-sun";
 import { InterfaceSlide } from "./interface-slide";
 import { DemoRequestButton } from "./demo-request";
 import { VoiceSlide } from "./voice-slide";
@@ -36,8 +34,8 @@ export function SalesPage({ notice, signedIn = false }: { notice?: string | null
       <WhatIs />
       <AiSwitches />
       <OnTheGo />
-      <BrainSlide />
-      <DesignerSlide />
+      {/* 3 Dec 2026, Martin: the brain and the designer slides are off the page (the phone designer covers design); the
+          voice slide takes the brain's place, its mobile box the hero. */}
       <VoiceSlide signedIn={signedIn} />
       <InterfaceSlide />
       <Faq />
@@ -146,9 +144,7 @@ const PAGE_LINKS = [
   { href: "#what", label: "The all-in-one platform" },
   { href: "#switches", label: "Switch on the AI you need" },
   { href: "#go", label: "Manage on the go" },
-  { href: "#brain", label: "A brain and a voice" },
-  { href: "#designer", label: "AI-assisted design" },
-  { href: "#voice", label: "Voice assistant" },
+  { href: "#voice", label: "Try a test call" },
   { href: "#interface", label: "The interface" },
   { href: "/sol", label: "Setting up Sol" },
 ] as const;
@@ -367,7 +363,9 @@ function StickySignUp() {
           a fine orange line along its foot. */}
       <div className="relative flex w-full max-w-[36rem] items-center gap-3 rounded-full bg-[#0b0b0c]/80 py-2 pl-3.5 pr-2 text-white shadow-[0_24px_60px_-18px_rgba(11,11,12,0.7),inset_0_1px_0_rgba(255,255,255,0.08)] ring-1 ring-white/10 backdrop-blur-xl backdrop-saturate-150">
         <span className="relative grid size-9 shrink-0 place-items-center" aria-hidden>
-          <SolMarkFlat className="size-full" />
+          <span className="absolute -inset-1/2">
+            <LiveSun live={show} />
+          </span>
         </span>
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block truncate text-[15px] font-semibold tracking-[-0.01em]">

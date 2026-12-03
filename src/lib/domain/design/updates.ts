@@ -20,6 +20,11 @@ export const UPDATES: readonly Update[] = [
   },
   {
     day: "2026-12-03",
+    area: "Designer",
+    words: "Proceed to proposal opens the proposal from any roof, and the quote now lists which designs go on it.",
+  },
+  {
+    day: "2026-12-03",
     area: "Deals",
     words: "A deal shows the roof on the right and keeps the name in view as you scroll. Sol's card there has an X.",
   },

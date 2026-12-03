@@ -78,10 +78,9 @@ export function SiteCallBox({ onCalling, onAgent }: { onCalling: (on: boolean) =
     );
 
   return (
-    <form onSubmit={call} className="mx-auto mt-9 w-full max-w-md text-left" aria-label={SITE_CALL_WORDS.title(agent)}>
-      <p className="text-center text-[15px] font-semibold text-white">{SITE_CALL_WORDS.title(agent)}</p>
-      <p className="mt-1 text-center text-[13px] text-white/55">{SITE_CALL_WORDS.sub(agent)}</p>
-      <div className="mt-4 flex gap-2 rounded-full bg-white/[0.07] p-1.5 ring-1 ring-white/15 focus-within:ring-sun-line/70">
+    <form onSubmit={call} className="mx-auto mt-10 w-full max-w-xl text-left" aria-label={SITE_CALL_WORDS.title(agent)}>
+      {/* The hero of the slide (3 Dec 2026, Martin): no title or line over it, just the mobile and Try a test call. */}
+      <div className="flex gap-2 rounded-full bg-white/[0.08] p-2 shadow-[0_0_60px_rgba(255,90,31,0.18)] ring-1 ring-white/20 focus-within:ring-2 focus-within:ring-sun-line/80">
         <label htmlFor="site-call-mobile" className="sr-only">
           Your mobile
         </label>
@@ -93,18 +92,18 @@ export function SiteCallBox({ onCalling, onAgent }: { onCalling: (on: boolean) =
           value={mobile}
           onChange={(e) => setMobile(e.target.value)}
           placeholder={SITE_CALL_WORDS.placeholder}
-          className="min-w-0 flex-1 bg-transparent px-4 text-[16px] text-white outline-none placeholder:text-white/35"
+          className="min-w-0 flex-1 bg-transparent px-4 text-[18px] text-white outline-none placeholder:text-white/40 sm:px-5 sm:text-[20px]"
         />
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-sun-line px-5 py-2.5 text-[15px] font-semibold text-white disabled:bg-[#7a4a36]"
+          className="inline-flex shrink-0 items-center gap-2 rounded-full bg-sun-line px-5 py-3.5 text-[16px] font-semibold text-white disabled:bg-[#7a4a36] sm:px-7 sm:py-4 sm:text-[17px]"
         >
-          <Phone className="size-4" aria-hidden />
+          <Phone className="size-[18px]" aria-hidden />
           {busy ? "Calling…" : SITE_CALL_WORDS.button}
         </button>
       </div>
-      <label className="mt-3 flex items-start gap-2.5 px-2 text-[12px] leading-snug text-white/50">
+      <label className="mt-4 flex items-start gap-2.5 px-2 text-[12px] leading-snug text-white/50">
         <input
           type="checkbox"
           checked={agree}
