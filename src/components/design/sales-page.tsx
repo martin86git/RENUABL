@@ -229,7 +229,7 @@ function Header({ signedIn }: { signedIn: boolean }) {
                 tabIndex={pastFold ? undefined : -1}
                 className="inline-flex h-8 items-center whitespace-nowrap rounded-full bg-sun-line px-3 text-[12px] font-semibold text-white hover:brightness-105 sm:h-9 sm:px-4 sm:text-[13px]"
               >
-                {SALES_HERO.cta}
+                {SALES_HERO.ctaShort}
               </Link>
             )}
           </div>
