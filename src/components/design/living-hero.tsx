@@ -7,8 +7,8 @@ import { ArrowUp } from "lucide-react";
 import { HERO_LIVE, SALES_HERO } from "@/lib/domain/design/sales-page";
 
 import { Sunrise } from "./business-brand";
-import { SolMark } from "./sol-sun";
-import { SolMarkFlat } from "./sol-icon";
+import { SolSun } from "./sol-sun";
+import { LiveSun } from "./live-sun";
 import { RayStyles } from "./rays";
 import { DemoRequestButton } from "./demo-request";
 
@@ -118,16 +118,11 @@ export function BigSol({
       className={clsx("relative grid place-items-center transition-transform duration-700 ease-out", className)}
       style={{ transform: `translate(${lean.x}px, ${lean.y}px)` }}
     >
-      {/* Sol's spark in its graphite round, as everywhere in the product (3 Dec 2026, Martin: "use the spark on the
-          business page hero too"); a soft orange ring breathes round him while he talks or thinks. */}
-      <span
-        aria-hidden
-        className={clsx(
-          "pointer-events-none absolute -inset-2 rounded-full ring-2 ring-sun-line/50 transition-opacity duration-500 motion-safe:animate-pulse",
-          busy ? "opacity-100" : "opacity-0",
-        )}
-      />
-      <SolMarkFlat className="relative size-full drop-shadow-[0_10px_24px_rgba(11,11,12,0.25)]" />
+      {/* The live sun (18 Nov 2026, Martin: the glossy orb read as an entry-level tool): its canvas twice the disc, for the
+          corona round it. */}
+      <span aria-hidden className="pointer-events-none absolute -inset-1/2">
+        <LiveSun energy={busy ? 1 : 0} />
+      </span>
     </span>
   );
 }
@@ -230,7 +225,7 @@ export function AskBox({ onAsk, asked }: { onAsk: (q: string) => void; asked: bo
           setInput("");
         }}
       >
-        <SolMark className="size-5 shrink-0" />
+        <SolSun className="size-5 shrink-0" />
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -382,8 +377,7 @@ function HeroSol({ live }: { live: boolean }) {
           <Bubble who="sol" text={sol.shown} busy={live} tail="down" />
         </div>
         <BigSol busy={sol.busy} lean={lean} className="mx-auto size-32 sm:size-40" />
-        {/* The spark sits on the horizon, not half behind it (3 Dec 2026, with the spark in place of the sun). */}
-        <Horizon solid className="top-[97%] w-[420vw]" />
+        <Horizon solid className="top-[80%] w-[420vw]" />
       </div>
     </div>
   );
