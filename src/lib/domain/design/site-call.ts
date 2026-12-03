@@ -34,7 +34,7 @@ export const SITE_CALL_WORDS = {
   title: (agent: string) => `Let ${agent} call you`,
   sub: (agent: string) => `Enter your mobile and ${agent} will ring you in a few seconds.`,
   placeholder: "Your mobile, 04…",
-  button: "Call me",
+  button: "Try a test call",
   consent:
     "One automated call to this number, now, of up to two minutes. It's an AI, not a person. We keep no recording; we keep your number only to stop repeat calls, and your details only if you ask for a demo.",
   calling: (agent: string) => `${agent} is calling you now. It may take a few seconds to ring.`,
