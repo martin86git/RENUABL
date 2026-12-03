@@ -8,15 +8,15 @@ import Image from "next/image";
  */
 export function HeroRoof() {
   return (
-    <div className="relative mx-auto mt-8 w-full max-w-[22rem] sm:mt-10 sm:max-w-[26rem]">
+    <div className="relative mx-auto mt-8 w-full max-w-[20rem] sm:mt-10 sm:max-w-[24rem]">
       <div className="overflow-hidden rounded-[1.75rem] bg-primary p-1.5 shadow-lift ring-1 ring-ink/10">
         <Image
           src="/design/landing/hero-roof.webp"
           alt="The RENUABL designer on a phone: panels being laid on a roof, with the panel counter and the tool dock"
           width={720}
-          height={795}
+          height={536}
           priority
-          sizes="(min-width: 640px) 26rem, 22rem"
+          sizes="(min-width: 640px) 24rem, 20rem"
           className="block h-auto w-full rounded-[1.4rem]"
         />
       </div>

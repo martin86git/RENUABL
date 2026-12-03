@@ -211,8 +211,8 @@ function Header({ signedIn }: { signedIn: boolean }) {
   return (
     <header
       className={clsx(
-        "sticky top-0 z-40 transition-[background-color,backdrop-filter,box-shadow] duration-300 sm:pb-2",
-        scrolled ? "bg-canvas/75 shadow-[0_10px_30px_-24px_rgba(0,0,0,0.35)] backdrop-blur-xl backdrop-saturate-150" : "bg-transparent",
+        "sticky top-0 z-40 transition-[background-color,backdrop-filter] duration-300 sm:pb-2",
+        scrolled ? "bg-canvas/75 backdrop-blur-xl backdrop-saturate-150" : "bg-transparent",
       )}
     >
       {!signedIn && <OfferStrip hidden={pastFold} />}

@@ -322,7 +322,7 @@ export function LivingHero() {
   return (
     <section
       id="start"
-      className="relative isolate overflow-hidden px-5 pb-10 pt-14 snap-start lg:flex lg:min-h-[calc(100dvh-4rem)] lg:flex-col lg:justify-center lg:pt-10"
+      className="relative isolate overflow-hidden px-5 pb-10 pt-20 snap-start sm:pt-14 lg:flex lg:min-h-[calc(100dvh-4rem)] lg:flex-col lg:justify-center lg:pt-10"
       aria-labelledby="hero"
     >
       <RayStyles />
