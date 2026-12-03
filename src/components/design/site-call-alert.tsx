@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Bell, BellOff, ChevronDown, ChevronUp, PhoneCall, X } from "lucide-react";
+import { Bell, BellOff, CalendarCheck, ChevronDown, ChevronUp, PhoneCall, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -10,7 +10,9 @@ import {
   callNumberWords,
   endedWords,
   isLive,
+  KEEP_BOOKING_MINUTES,
   siteCallState,
+  type HqBooking,
   type HqSiteCall,
 } from "@/lib/domain/design/hq";
 import { clockWords } from "@/lib/domain/live-call";
@@ -78,6 +80,7 @@ const closedIds = (): string[] => {
  */
 export function SiteCallAlert() {
   const [calls, setCalls] = useState<HqSiteCall[]>([]);
+  const [bookings, setBookings] = useState<HqBooking[]>([]);
   const [closed, setClosed] = useState<string[]>([]);
   const [folded, setFolded] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -99,7 +102,11 @@ export function SiteCallAlert() {
     let gone = false;
     const read = () => {
       if (document.visibilityState !== "visible") return;
-      void loadSiteCalls().then((res) => !gone && res.ok && setCalls(res.calls));
+      void loadSiteCalls().then((res) => {
+        if (gone || !res.ok) return;
+        setCalls(res.calls);
+        setBookings(res.bookings ?? []);
+      });
     };
     read();
     const every = window.setInterval(read, EVERY_MS);
@@ -125,8 +132,14 @@ export function SiteCallAlert() {
       rung.current.add(c.id);
       if (at.getTime() - new Date(c.at).getTime() < RING_WITHIN_MS) ring = true;
     }
+    // And once for each demo booked while the page is open.
+    for (const b of bookings) {
+      if (rung.current.has(b.id)) continue;
+      rung.current.add(b.id);
+      if (at.getTime() - new Date(b.at).getTime() < RING_WITHIN_MS) ring = true;
+    }
     if (ring && !quiet) chime();
-  }, [calls, quiet]);
+  }, [calls, bookings, quiet]);
 
   const at = new Date(now);
   // The newest call that is on, else one that ended in the last two minutes; never one closed this visit.
@@ -143,7 +156,17 @@ export function SiteCallAlert() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [lineCount, call?.partial?.text]);
 
-  if (!call) return null;
+  const closeId = (id: string) => {
+    const next = [...closed, id].slice(-50);
+    setClosed(next);
+    sessionStorage.setItem(CLOSED_KEY, JSON.stringify(next));
+  };
+  // Demos booked in the last ten minutes, not closed, as boxes above the call's.
+  const booked = bookings
+    .filter((b) => !closed.includes(b.id) && now - new Date(b.at).getTime() < KEEP_BOOKING_MINUTES * 60_000)
+    .slice(0, 3)
+    .map((b) => <BookingBox key={b.id} booking={b} onClose={() => closeId(b.id)} />);
+  if (!call) return booked.length ? <div className={STACK}>{booked}</div> : null;
   const state = siteCallState(call, at);
   const live = isLive(state);
   const clock =
@@ -152,106 +175,166 @@ export function SiteCallAlert() {
       : !live
         ? callLengthWords(call.seconds)
         : "";
-  const close = () => {
-    const next = [...closed, call.id].slice(-50);
-    setClosed(next);
-    sessionStorage.setItem(CLOSED_KEY, JSON.stringify(next));
-  };
+  const close = () => closeId(call.id);
   const ended = endedWords(call.endedReason);
 
+  return (
+    <div className={STACK}>
+      {booked}
+      <div
+        role="status"
+        aria-live="polite"
+        className={clsx(
+          "w-full overflow-hidden rounded-2xl bg-surface shadow-[0_18px_48px_-12px_rgba(11,11,12,0.45)] ring-1",
+          live ? "ring-2 ring-positive" : "ring-line",
+        )}
+      >
+        <div className={clsx("flex items-center gap-3 px-4 py-3", live ? "bg-positive/10" : "bg-surface-2")}>
+          <span
+            className={clsx(
+              "relative grid size-9 shrink-0 place-items-center rounded-full",
+              live ? "bg-positive text-white" : "bg-primary text-white",
+            )}
+          >
+            <PhoneCall className="size-4" aria-hidden />
+            {live && <span className="absolute inset-0 animate-ping rounded-full bg-positive/40" aria-hidden />}
+          </span>
+          <div className="min-w-0 flex-1 leading-tight">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Test call · homepage</p>
+            <p className="truncate font-semibold tabular-nums text-ink">{callNumberWords(call)}</p>
+            <p className="text-xs text-ink-2">
+              <span className={clsx("font-medium", live && "text-positive")}>{SITE_CALL_STATE_WORDS[state]}</span>
+              {clock && <span className="tabular-nums"> · {clock}</span>}
+              {call.agent && <span> · {call.agent}</span>}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const next = !quiet;
+              setQuiet(next);
+              localStorage.setItem(QUIET_KEY, next ? "1" : "0");
+            }}
+            className="grid size-7 place-items-center rounded-full text-ink-2 hover:bg-canvas hover:text-ink"
+            aria-label={quiet ? "Turn the call sound on" : "Mute the call sound"}
+            title={quiet ? "Sound off" : "Sound on"}
+            aria-pressed={!quiet}
+          >
+            {quiet ? <BellOff className="size-4" aria-hidden /> : <Bell className="size-4" aria-hidden />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setFolded((f) => !f)}
+            className="grid size-7 place-items-center rounded-full text-ink-2 hover:bg-canvas hover:text-ink"
+            aria-label={folded ? "Show the call" : "Fold the call"}
+          >
+            {folded ? <ChevronUp className="size-4" aria-hidden /> : <ChevronDown className="size-4" aria-hidden />}
+          </button>
+          <button
+            type="button"
+            onClick={close}
+            className="grid size-7 place-items-center rounded-full text-ink-2 hover:bg-canvas hover:text-ink"
+            aria-label="Close"
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+        {!folded && (
+          <div className="px-4 pb-3">
+            {call.lines.length || call.partial ? (
+              <div ref={words} className="mt-3 max-h-60 space-y-1.5 overflow-y-auto pr-1">
+                {[...call.lines, ...(call.partial ? [call.partial] : [])].map((l, i, all) => (
+                  <p
+                    key={i}
+                    className={clsx(
+                      "max-w-[85%] rounded-2xl px-3 py-1.5 text-[13px] leading-snug",
+                      l.role === "assistant" ? "bg-canvas text-ink" : "ml-auto bg-primary text-white",
+                      call.partial && i === all.length - 1 && "opacity-60",
+                    )}
+                  >
+                    {l.text}
+                  </p>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-[13px] text-ink-2">{live ? "Waiting for them to answer…" : "Nothing was said on the call."}</p>
+            )}
+            {!live && (ended || call.summary) && (
+              <div className="mt-3 border-t border-line pt-2 text-[13px] text-ink-2">
+                {ended && <p className="font-medium text-ink">{ended}</p>}
+                {call.summary && <p className="mt-1">{call.summary}</p>}
+              </div>
+            )}
+            <Link
+              href="/design/hq?tab=calls"
+              className="mt-3 inline-block text-xs font-medium text-ink-2 underline underline-offset-4 hover:text-ink"
+            >
+              Open in admin
+            </Link>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Where the boxes stand: bottom right, the newest booking on top and the call's box at the foot. */
+const STACK = "fixed bottom-4 right-4 z-[60] flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2";
+
+const atWords = (iso: string) =>
+  new Date(iso).toLocaleTimeString("en-AU", { timeZone: "Australia/Melbourne", hour: "numeric", minute: "2-digit" });
+
+/**
+ * A demo booked, in a box like a test call's (3 Dec 2026, Martin: "show the call box for demo bookings too"): who and
+ * their business, how to reach them, what they asked for, with Open in admin. It goes by itself after ten minutes.
+ */
+function BookingBox({ booking: b, onClose }: { booking: HqBooking; onClose: () => void }) {
+  const who = [b.name, b.business].filter(Boolean).join(" · ") || b.email || "Someone";
   return (
     <div
       role="status"
       aria-live="polite"
-      className={clsx(
-        "fixed bottom-4 right-4 z-[60] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl bg-surface shadow-[0_18px_48px_-12px_rgba(11,11,12,0.45)] ring-1",
-        live ? "ring-2 ring-positive" : "ring-line",
-      )}
+      className="overflow-hidden rounded-2xl bg-surface shadow-[0_18px_48px_-12px_rgba(11,11,12,0.45)] ring-2 ring-sun-line"
     >
-      <div className={clsx("flex items-center gap-3 px-4 py-3", live ? "bg-positive/10" : "bg-surface-2")}>
-        <span
-          className={clsx(
-            "relative grid size-9 shrink-0 place-items-center rounded-full",
-            live ? "bg-positive text-white" : "bg-primary text-white",
-          )}
-        >
-          <PhoneCall className="size-4" aria-hidden />
-          {live && <span className="absolute inset-0 animate-ping rounded-full bg-positive/40" aria-hidden />}
+      <div className="flex items-center gap-3 bg-sun-line/10 px-4 py-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sun-line text-white">
+          <CalendarCheck className="size-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Test call · homepage</p>
-          <p className="truncate font-semibold tabular-nums text-ink">{callNumberWords(call)}</p>
-          <p className="text-xs text-ink-2">
-            <span className={clsx("font-medium", live && "text-positive")}>{SITE_CALL_STATE_WORDS[state]}</span>
-            {clock && <span className="tabular-nums"> · {clock}</span>}
-            {call.agent && <span> · {call.agent}</span>}
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Demo booked · {atWords(b.at)}</p>
+          <p className="truncate font-semibold text-ink">{who}</p>
+          <p className="truncate text-xs text-ink-2">
+            {b.mobile && (
+              <a href={`tel:${b.mobile.replace(/\s/g, "")}`} className="hover:text-ink">
+                {b.mobile}
+              </a>
+            )}
+            {b.mobile && b.email && " · "}
+            {b.email && (
+              <a href={`mailto:${b.email}`} className="hover:text-ink">
+                {b.email}
+              </a>
+            )}
           </p>
         </div>
         <button
           type="button"
-          onClick={() => {
-            const next = !quiet;
-            setQuiet(next);
-            localStorage.setItem(QUIET_KEY, next ? "1" : "0");
-          }}
-          className="grid size-7 place-items-center rounded-full text-ink-2 hover:bg-canvas hover:text-ink"
-          aria-label={quiet ? "Turn the call sound on" : "Mute the call sound"}
-          title={quiet ? "Sound off" : "Sound on"}
-          aria-pressed={!quiet}
-        >
-          {quiet ? <BellOff className="size-4" aria-hidden /> : <Bell className="size-4" aria-hidden />}
-        </button>
-        <button
-          type="button"
-          onClick={() => setFolded((f) => !f)}
-          className="grid size-7 place-items-center rounded-full text-ink-2 hover:bg-canvas hover:text-ink"
-          aria-label={folded ? "Show the call" : "Fold the call"}
-        >
-          {folded ? <ChevronUp className="size-4" aria-hidden /> : <ChevronDown className="size-4" aria-hidden />}
-        </button>
-        <button
-          type="button"
-          onClick={close}
+          onClick={onClose}
           className="grid size-7 place-items-center rounded-full text-ink-2 hover:bg-canvas hover:text-ink"
           aria-label="Close"
         >
           <X className="size-4" aria-hidden />
         </button>
       </div>
-      {!folded && (
-        <div className="px-4 pb-3">
-          {call.lines.length || call.partial ? (
-            <div ref={words} className="mt-3 max-h-60 space-y-1.5 overflow-y-auto pr-1">
-              {[...call.lines, ...(call.partial ? [call.partial] : [])].map((l, i, all) => (
-                <p
-                  key={i}
-                  className={clsx(
-                    "max-w-[85%] rounded-2xl px-3 py-1.5 text-[13px] leading-snug",
-                    l.role === "assistant" ? "bg-canvas text-ink" : "ml-auto bg-primary text-white",
-                    call.partial && i === all.length - 1 && "opacity-60",
-                  )}
-                >
-                  {l.text}
-                </p>
-              ))}
-            </div>
-          ) : (
-            <p className="mt-3 text-[13px] text-ink-2">{live ? "Waiting for them to answer…" : "Nothing was said on the call."}</p>
-          )}
-          {!live && (ended || call.summary) && (
-            <div className="mt-3 border-t border-line pt-2 text-[13px] text-ink-2">
-              {ended && <p className="font-medium text-ink">{ended}</p>}
-              {call.summary && <p className="mt-1">{call.summary}</p>}
-            </div>
-          )}
-          <Link
-            href="/design/hq?tab=calls"
-            className="mt-3 inline-block text-xs font-medium text-ink-2 underline underline-offset-4 hover:text-ink"
-          >
-            Open in admin
-          </Link>
-        </div>
-      )}
+      <div className="px-4 pb-3">
+        {b.note && <p className="mt-3 line-clamp-4 whitespace-pre-line text-[13px] text-ink-2">{b.note}</p>}
+        <Link
+          href="/design/hq?tab=enquiries"
+          className="mt-3 inline-block text-xs font-medium text-ink-2 underline underline-offset-4 hover:text-ink"
+        >
+          Open in admin
+        </Link>
+      </div>
     </div>
   );
 }

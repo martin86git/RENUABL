@@ -3,7 +3,7 @@ import { cleanTicketWords } from "@/lib/domain/design/support";
 import { listDesignBusinesses } from "@/lib/server/design-admin-repo";
 import { answer, readBody } from "@/lib/server/design-context";
 import { deleteCustomer, listCustomers } from "@/lib/server/design-crm-repo";
-import { hqLeads, hqSiteCalls } from "@/lib/server/design-hq";
+import { hqLeads, hqRecentBookings, hqSiteCalls } from "@/lib/server/design-hq";
 import { memberByEmail } from "@/lib/server/design-repo";
 import { bringLeadsIntoCrm } from "@/lib/server/renuabl-leads";
 import { staffBehind } from "@/lib/server/design-staff-view";
@@ -39,7 +39,12 @@ export async function GET(request: Request) {
     if (!staff) return nothing();
     // ?calls=1: only the homepage's test calls, asked every few seconds while the page is open, so a call shows at once.
     if (new URL(request.url).searchParams.get("calls") === "1")
-      return Response.json({ ok: true, calls: await hqSiteCalls().catch(() => []) });
+      return Response.json({
+        ok: true,
+        calls: await hqSiteCalls().catch(() => []),
+        // And demos booked, for the same box (3 Dec 2026, Martin: "show the call box for demo bookings too").
+        bookings: await hqRecentBookings().catch(() => []),
+      });
     await bringLeadsIntoCrm().catch(() => 0);
     const [leads, tickets, businesses, own, calls] = await Promise.all([
       hqLeads(),

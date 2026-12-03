@@ -189,3 +189,12 @@ export function callLengthWords(seconds: number | null): string {
 /** Calls in the last day: the tab's count. */
 export const callsToday = (calls: readonly Pick<HqSiteCall, "at">[], now: Date) =>
   calls.filter((c) => now.getTime() - new Date(c.at).getTime() < 86_400_000).length;
+
+/**
+ * A demo booked (a "Book a demo" lead: the business page's form, the voice agent on a test call, the leads page), as
+ * the box staff see bottom right shows it (3 Dec 2026, Martin: "show the call box for demo bookings too").
+ */
+export type HqBooking = Pick<HqLead, "id" | "name" | "business" | "email" | "mobile" | "note" | "at">;
+
+/** How long a booking's box stays after it came in, unless closed first. */
+export const KEEP_BOOKING_MINUTES = 10;
