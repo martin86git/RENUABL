@@ -8,7 +8,7 @@ import { isPracticeRef } from "@/lib/domain/design/practice-call";
 import { keepPracticeLive, lockInFromTraining, practiceBusiness, writeUpTraining } from "@/lib/server/design-practice-call";
 import { TRAINING_TOOL } from "@/lib/domain/design/training-call";
 import { isSiteCallRef } from "@/lib/domain/design/site-call";
-import { siteCallEnded, siteCallTool } from "@/lib/server/site-call";
+import { keepSiteLive, siteCallEnded, siteCallTool } from "@/lib/server/site-call";
 
 function sameSecret(given: string | null, expected: string): boolean {
   if (!given) return false;
@@ -41,6 +41,12 @@ export async function POST(request: Request) {
 
   // A call asked for on the business page (site-call.ts): its one tool books a demo; nothing reaches a deal.
   if (isSiteCallRef(ref)) {
+    // Where it stands and what is said, for staff's box as it happens.
+    const live = readLiveEvent(body);
+    if (live) {
+      await keepSiteLive(ref, live);
+      return Response.json({});
+    }
     if (event.type === "tool-calls") {
       const results = [];
       for (const t of event.toolCalls) {

@@ -2,7 +2,7 @@
  * Server only, for RENUABL's staff alone (domain/design/hq.ts): the people who asked about RENUABL Business. Like
  * design-admin-repo.ts it reads across businesses, so it is never called from a business's own routes.
  */
-import type { HqLead, HqSiteCall } from "@/lib/domain/design/hq";
+import { cleanSiteLine, cleanSiteLines, type HqLead, type HqSiteCall } from "@/lib/domain/design/hq";
 import { query } from "./db";
 
 /** The latest enquiries: demos booked, details given in a demo account, Talk to sales, and the Marketplace waiting list. */
@@ -35,8 +35,13 @@ export async function hqSiteCalls(): Promise<HqSiteCall[]> {
     summary: string | null;
     transcript: string | null;
     booked_at: Date | string | null;
+    live_status: string | null;
+    started_at: Date | string | null;
+    lines: unknown;
+    partial: unknown;
   }>(
-    `select id, created_at, mobile, mobile_tail, agent, ended_at, seconds, ended_reason, summary, transcript, booked_at
+    `select id, created_at, mobile, mobile_tail, agent, ended_at, seconds, ended_reason, summary, transcript, booked_at,
+            live_status, started_at, lines, partial
        from site_calls order by created_at desc limit 200`,
   );
   return rows.map((r) => ({
@@ -51,5 +56,9 @@ export async function hqSiteCalls(): Promise<HqSiteCall[]> {
     summary: r.summary,
     transcript: r.transcript,
     booked: !!r.booked_at,
+    liveStatus: r.live_status,
+    startedAt: r.started_at ? new Date(r.started_at).toISOString() : null,
+    lines: cleanSiteLines(r.lines),
+    partial: cleanSiteLine(r.partial),
   }));
 }
