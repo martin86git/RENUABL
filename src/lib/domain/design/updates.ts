@@ -25,6 +25,11 @@ export const UPDATES: readonly Update[] = [
   },
   {
     day: "2026-12-03",
+    area: "Voice agents",
+    words: "Voice agents: Making calls and Answering calls each have their own settings, with a first question and objective for calls in.",
+  },
+  {
+    day: "2026-12-03",
     area: "Settings",
     words: "Add-ons in the settings menu: switch on Sol AI, Voice AI or Marketing to see their plans.",
   },
