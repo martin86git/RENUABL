@@ -473,7 +473,13 @@ function Closing() {
         <h2 id="closing" className="text-[clamp(40px,6.5vw,84px)] font-semibold leading-[0.98] tracking-[-0.04em]">
           {CLOSING.headline}
         </h2>
-        <p className="mt-6 text-[18px] text-white/70">{CLOSING.sub}</p>
+        <p className="mt-6 text-[18px] leading-relaxed text-white/70">
+          {CLOSING.sub.map((line) => (
+            <span key={line} className="block">
+              {line}
+            </span>
+          ))}
+        </p>
         <div className="mt-10">
           <SignUpLink dark />
         </div>
