@@ -2,7 +2,7 @@
  * Server only, for RENUABL's staff alone (domain/design/hq.ts): the people who asked about RENUABL Business. Like
  * design-admin-repo.ts it reads across businesses, so it is never called from a business's own routes.
  */
-import type { HqLead } from "@/lib/domain/design/hq";
+import type { HqLead, HqSiteCall } from "@/lib/domain/design/hq";
 import { query } from "./db";
 
 /** The latest enquiries: demos booked, details given in a demo account, Talk to sales, and the Marketplace waiting list. */
@@ -19,4 +19,37 @@ export async function hqLeads(): Promise<HqLead[]> {
     at: Date | string;
   }>(`select id, kind, email, name, business, mobile, users, note, at from design_leads order by at desc limit 300`);
   return rows.map((r) => ({ ...r, at: new Date(r.at).toISOString() }));
+}
+
+/** The homepage's test calls, newest first (site-call.ts): RENUABL admin's Test calls tab. */
+export async function hqSiteCalls(): Promise<HqSiteCall[]> {
+  const rows = await query<{
+    id: string;
+    created_at: Date | string;
+    mobile: string | null;
+    mobile_tail: string | null;
+    agent: string | null;
+    ended_at: Date | string | null;
+    seconds: number | null;
+    ended_reason: string | null;
+    summary: string | null;
+    transcript: string | null;
+    booked_at: Date | string | null;
+  }>(
+    `select id, created_at, mobile, mobile_tail, agent, ended_at, seconds, ended_reason, summary, transcript, booked_at
+       from site_calls order by created_at desc limit 200`,
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    at: new Date(r.created_at).toISOString(),
+    mobile: r.mobile,
+    tail: r.mobile_tail,
+    agent: r.agent,
+    endedAt: r.ended_at ? new Date(r.ended_at).toISOString() : null,
+    seconds: r.seconds,
+    endedReason: r.ended_reason,
+    summary: r.summary,
+    transcript: r.transcript,
+    booked: !!r.booked_at,
+  }));
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { Building2, ChartLine, Eraser, LifeBuoy, Mail, MonitorPlay, UserRoundSearch, type LucideIcon } from "lucide-react";
+import { Building2, ChartLine, Eraser, LifeBuoy, Mail, MonitorPlay, PhoneCall, UserRoundSearch, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -20,7 +20,9 @@ import {
   type OwnCustomer,
 } from "@/lib/domain/design/hq";
 import { STAFF_STATE_WORDS } from "@/lib/domain/design/support";
-import { answerTicket, loadHq, removeOwnCustomers, type HqView } from "@/lib/services/hq";
+import { answerTicket, loadHq, loadSiteCalls, removeOwnCustomers, type HqView } from "@/lib/services/hq";
+import { SiteCalls } from "./hq-site-calls";
+import { callsToday, siteCallState } from "@/lib/domain/design/hq";
 import { useDesignAccount } from "./design-account";
 import { PageHead, ui } from "./design-shell";
 import { InboxPage } from "./inbox";
@@ -43,11 +45,15 @@ const when = (at: string) =>
 
 const TAB_ICONS: Record<HqTab, LucideIcon> = {
   enquiries: UserRoundSearch,
+  calls: PhoneCall,
   tickets: LifeBuoy,
   emails: Mail,
   businesses: Building2,
   deals: Eraser,
 };
+
+/** How often the test calls are asked for while the page is open. */
+const CALLS_EVERY_MS = 5_000;
 
 export function RenuablHq() {
   const [account] = useDesignAccount();
@@ -65,7 +71,7 @@ export function RenuablHq() {
     const res = await loadHq();
     if (res.ok) {
       setProblem(null);
-      setView({ leads: res.leads, tickets: res.tickets, businesses: res.businesses, own: res.own ?? [] });
+      setView({ leads: res.leads, tickets: res.tickets, businesses: res.businesses, own: res.own ?? [], calls: res.calls ?? [] });
     } else setProblem(res.message);
   }, []);
   useEffect(() => {
@@ -73,11 +79,27 @@ export function RenuablHq() {
     let gone = false;
     void loadHq().then((res) => {
       if (gone) return;
-      if (res.ok) setView({ leads: res.leads, tickets: res.tickets, businesses: res.businesses, own: res.own ?? [] });
+      if (res.ok)
+        setView({ leads: res.leads, tickets: res.tickets, businesses: res.businesses, own: res.own ?? [], calls: res.calls ?? [] });
       else setProblem(res.message);
     });
     return () => {
       gone = true;
+    };
+  }, [staff]);
+
+  // The homepage's test calls, asked every few seconds while the page is open and in view, so one shows as it starts.
+  useEffect(() => {
+    if (!staff) return;
+    const read = () => {
+      if (document.visibilityState !== "visible") return;
+      void loadSiteCalls().then((res) => res.ok && setView((v) => (v ? { ...v, calls: res.calls } : v)));
+    };
+    const every = window.setInterval(read, CALLS_EVERY_MS);
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      window.clearInterval(every);
+      document.removeEventListener("visibilitychange", read);
     };
   }, [staff]);
 
@@ -104,6 +126,7 @@ export function RenuablHq() {
   const toAnswer = (view?.tickets ?? []).filter((t) => t.state === "open").length;
   const counts: Record<HqTab, number> = {
     enquiries: view ? recentLeads(view.leads, new Date()) : 0,
+    calls: view ? callsToday(view.calls, new Date()) : 0,
     tickets: toAnswer,
     emails: 0,
     businesses: 0,
@@ -146,6 +169,7 @@ export function RenuablHq() {
         {HQ_TABS.map((t) => {
           const Icon = TAB_ICONS[t.id];
           const on = t.id === tab;
+          const live = t.id === "calls" && !!view?.calls.some((c) => siteCallState(c, new Date()) === "calling");
           return (
             <button
               key={t.id}
@@ -159,6 +183,7 @@ export function RenuablHq() {
               )}
             >
               <Icon className="size-4" aria-hidden /> {t.label}
+              {live && <span className="size-2 animate-pulse rounded-full bg-positive" aria-label="A call is on now" />}
               {counts[t.id] > 0 && (
                 <span
                   className={clsx(
@@ -193,6 +218,8 @@ export function RenuablHq() {
           !problem && <p className="animate-pulse text-sm text-muted">Looking…</p>
         ) : tab === "enquiries" ? (
           <Enquiries leads={view.leads} />
+        ) : tab === "calls" ? (
+          <SiteCalls calls={view.calls} />
         ) : tab === "tickets" ? (
           <Tickets tickets={view.tickets} onChange={load} />
         ) : tab === "deals" ? (

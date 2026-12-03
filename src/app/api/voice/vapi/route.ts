@@ -52,7 +52,7 @@ export async function POST(request: Request) {
       }
       return Response.json({ results });
     }
-    if (event.type === "end-of-call-report") after(() => siteCallEnded(ref));
+    if (event.type === "end-of-call-report") after(() => siteCallEnded(ref, event));
     return Response.json({});
   }
 

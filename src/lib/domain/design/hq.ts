@@ -7,6 +7,7 @@ export const HQ_PATH = "/design/hq";
 
 export const HQ_TABS = [
   { id: "enquiries", label: "Enquiries" },
+  { id: "calls", label: "Test calls" },
   { id: "tickets", label: "Support tickets" },
   { id: "emails", label: "Emails" },
   { id: "businesses", label: "Businesses" },
@@ -79,3 +80,77 @@ export function recentLeads(leads: readonly Pick<HqLead, "at">[], now: Date, day
 /** A made-up business: a demo someone opened, or a sample staff look through. Never counted as signed up. */
 export const isMadeUpOwner = (owner: string | null) => !!owner && owner.toLowerCase().endsWith(".example");
 export const isDemoOwner = (owner: string | null) => !!owner && owner.toLowerCase().endsWith("@demo.renuabl.example");
+
+/**
+ * A test call asked for on the homepage (site-call.ts), as RENUABL admin lists it (3 Dec 2026, Martin: "test calls from
+ * the renuabl.com.au homepage should appear immediately in the admin login"). The number is whole only while the call is
+ * on, or when a demo was booked on it; after that only its last three digits are kept.
+ */
+export interface HqSiteCall {
+  id: string;
+  at: string;
+  mobile: string | null;
+  tail: string | null;
+  agent: string | null;
+  endedAt: string | null;
+  seconds: number | null;
+  endedReason: string | null;
+  summary: string | null;
+  transcript: string | null;
+  booked: boolean;
+}
+
+/** How long after it was placed a call with no report is still counted as on (the call's own cap, and some room). */
+export const CALL_ON_MINUTES = 6;
+
+export type SiteCallState = "calling" | "booked" | "ended" | "unknown";
+
+export function siteCallState(c: Pick<HqSiteCall, "at" | "endedAt" | "booked">, now: Date): SiteCallState {
+  if (c.booked) return "booked";
+  if (c.endedAt) return "ended";
+  return now.getTime() - new Date(c.at).getTime() < CALL_ON_MINUTES * 60_000 ? "calling" : "unknown";
+}
+
+export const SITE_CALL_STATE_WORDS: Record<SiteCallState, string> = {
+  calling: "Calling now",
+  booked: "Booked a demo",
+  ended: "Ended",
+  unknown: "No report from the call",
+};
+
+const ENDED: Record<string, string> = {
+  "customer-ended-call": "They hung up",
+  "assistant-ended-call": "The agent ended it",
+  "customer-did-not-answer": "No answer",
+  "customer-busy": "Line busy",
+  voicemail: "Went to voicemail",
+  "exceeded-max-duration": "Reached the time limit",
+  "silence-timed-out": "Went quiet",
+};
+
+/** How a call ended, in words: Vapi's reason read, else its own words with the dashes taken out. */
+export function endedWords(reason: string | null): string {
+  if (!reason) return "";
+  return ENDED[reason] ?? reason.replace(/[-_.]+/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+}
+
+/** The number as shown: whole while it is kept, else its last three digits. */
+export function callNumberWords(c: Pick<HqSiteCall, "mobile" | "tail">): string {
+  if (c.mobile) {
+    const local = c.mobile.replace(/^\+61/, "0").replace(/\D/g, "");
+    return local.length === 10 ? `${local.slice(0, 4)} ${local.slice(4, 7)} ${local.slice(7)}` : c.mobile;
+  }
+  return c.tail ? `•••• ••• ${c.tail}` : "Number not kept";
+}
+
+/** A call's length as "1 min 20 s" or "45 s". */
+export function callLengthWords(seconds: number | null): string {
+  if (seconds === null || seconds < 0) return "";
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return m ? `${m} min${s ? ` ${s} s` : ""}` : `${s} s`;
+}
+
+/** Calls in the last day: the tab's count. */
+export const callsToday = (calls: readonly Pick<HqSiteCall, "at">[], now: Date) =>
+  calls.filter((c) => now.getTime() - new Date(c.at).getTime() < 86_400_000).length;

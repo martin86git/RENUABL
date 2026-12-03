@@ -2142,6 +2142,13 @@ create table if not exists site_calls (
 );
 create index if not exists site_calls_mobile on site_calls (mobile_hash, created_at);
 create index if not exists site_calls_at on site_calls (created_at);
+alter table site_calls add column if not exists mobile_tail text;
+alter table site_calls add column if not exists agent text;
+alter table site_calls add column if not exists ended_at timestamptz;
+alter table site_calls add column if not exists seconds integer;
+alter table site_calls add column if not exists ended_reason text;
+alter table site_calls add column if not exists summary text;
+alter table site_calls add column if not exists transcript text;
 `;
 
 async function ensureSchema() {
