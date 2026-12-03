@@ -230,16 +230,36 @@ function LiveCanvas({ disc, className }: { disc: boolean; className?: string }) 
  * Sol himself, the same live sun as the homepage's at any size. The box it is given is his round: the disc fills
  * most of it and his glow spills softly past its edge. `glow={false}` keeps only the disc, for tight places.
  */
-export function SolMark({ className, glow = true }: { className?: string; glow?: boolean }) {
-  return <LiveMark className={className} glow={glow} flat={<SolMarkFlat className="size-full" glow={glow} />} />;
+export function SolMark({ className }: { className?: string; glow?: boolean }) {
+  // The spark in its graphite round everywhere (3 Dec 2026, Martin: "use the spark everywhere"); the live sun is the
+  // marketing site's alone now (`LiveMark`).
+  return (
+    <span className={`sol-sun relative inline-block shrink-0 ${className ?? ""}`} aria-hidden>
+      <SolMarkFlat className="size-full" />
+    </span>
+  );
 }
 
 /** Sol at small sizes, in a line of words or a box: the same live sun, the disc filling more of its box. */
 export function SolBadge({ className }: { className?: string }) {
-  return <LiveMark className={className} glow tight flat={<SolBadgeFlat className="size-full" />} />;
+  return (
+    <span className={`sol-sun relative inline-block shrink-0 ${className ?? ""}`} aria-hidden>
+      <SolBadgeFlat className="size-full" />
+    </span>
+  );
 }
 
-function LiveMark({ className, glow, tight = false, flat }: { className?: string; glow: boolean; tight?: boolean; flat: ReactNode }) {
+export function LiveMark({
+  className,
+  glow,
+  tight = false,
+  flat,
+}: {
+  className?: string;
+  glow: boolean;
+  tight?: boolean;
+  flat: ReactNode;
+}) {
   // Where WebGL can't run, the flat drawing stands in (asked after the page is up: the server can't know).
   const [broken, setBroken] = useState(false);
   useEffect(() => {

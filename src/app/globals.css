@@ -717,7 +717,8 @@ button.team-flash:not([aria-pressed="true"]) {
    instead of the bar being white it should be black/graphite like B"). A sheen across its top, a fine light rim. */
 .glass-rail {
   isolation: isolate;
-  background: linear-gradient(180deg, #3a3d43 0%, #2c2e33 55%, #26282c 100%);
+  /* A lighter graphite (3 Dec 2026, Martin: not enough contrast with the dark rounds on it). */
+  background: linear-gradient(180deg, #6a6e76 0%, #5d6168 55%, #555960 100%);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.16),
     inset 0 0 0 1px rgb(255 255 255 / 0.06),
@@ -1043,12 +1044,12 @@ button.team-flash:not([aria-pressed="true"]) {
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 3px 6px rgb(255 90 31 / 0.28));
+  filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.22));
   transition: filter 0.3s ease;
 }
 .sol-orb:hover .sol-sun,
 .sol-orb:focus-visible .sol-sun {
-  filter: drop-shadow(0 4px 12px rgb(255 90 31 / 0.5));
+  filter: drop-shadow(0 3px 9px rgb(0 0 0 / 0.3));
 }
 /* His orbit turns slowly round him. */
 @keyframes sol-orbit {
