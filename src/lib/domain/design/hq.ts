@@ -105,10 +105,13 @@ export interface HqSiteCall {
   /** What is said, line by line, as it is said; `partial` is a line still being said. */
   lines: SiteCallLine[];
   partial: SiteCallLine | null;
+  /** Staff can tell the agent something now: the call is on and Vapi gave a control address (never sent here). */
+  canSteer: boolean;
 }
 
+/** The two speakers, and what staff told the agent mid-call: a note (`team`) or words to say as written (`team-say`). */
 export interface SiteCallLine {
-  role: "assistant" | "customer";
+  role: "assistant" | "customer" | "team" | "team-say";
   text: string;
 }
 
@@ -121,10 +124,13 @@ export function cleanSiteLines(raw: unknown): SiteCallLine[] {
   });
 }
 
+const SITE_LINE_ROLES: readonly SiteCallLine["role"][] = ["assistant", "customer", "team", "team-say"];
+
 export function cleanSiteLine(raw: unknown): SiteCallLine | null {
   const l = raw as { role?: unknown; text?: unknown } | null;
-  if (!l || (l.role !== "assistant" && l.role !== "customer") || typeof l.text !== "string" || !l.text.trim()) return null;
-  return { role: l.role, text: l.text.trim().slice(0, 1000) };
+  const role = l?.role as SiteCallLine["role"];
+  if (!l || !SITE_LINE_ROLES.includes(role) || typeof l.text !== "string" || !l.text.trim()) return null;
+  return { role, text: l.text.trim().slice(0, 1000) };
 }
 
 /** How long after it was placed a call with no report is still counted as on (the call's own cap, and some room). */
@@ -198,3 +204,27 @@ export type HqBooking = Pick<HqLead, "id" | "name" | "business" | "email" | "mob
 
 /** How long a booking's box stays after it came in, unless closed first. */
 export const KEEP_BOOKING_MINUTES = 10;
+
+/**
+ * The live test call's box, in pixels (3 Dec 2026, Martin: "the live call should by default open up a little larger.
+ * and i should also be able to resize it"): its size to start, the least it may be, and never past the window less a
+ * margin. Kept on the device once dragged.
+ */
+export const CALL_BOX = { width: 720, height: 440, minWidth: 420, minHeight: 260, margin: 32 } as const;
+
+export function callBoxSize(raw: unknown, viewport: { width: number; height: number }): { width: number; height: number } {
+  const r = (raw && typeof raw === "object" ? raw : {}) as { width?: unknown; height?: unknown };
+  const fit = (v: unknown, start: number, min: number, room: number) => {
+    const n = typeof v === "number" && Number.isFinite(v) ? v : start;
+    const max = Math.max(min, room - CALL_BOX.margin);
+    return Math.round(Math.min(Math.max(n, min), max));
+  };
+  return {
+    width: fit(r.width, CALL_BOX.width, CALL_BOX.minWidth, viewport.width),
+    height: fit(r.height, CALL_BOX.height, CALL_BOX.minHeight, viewport.height - 120),
+  };
+}
+
+/** What staff told the agent, as the box shows it. */
+export const teamLineWords = (l: SiteCallLine, agent: string | null): string =>
+  l.role === "team-say" ? `You had ${agent || "it"} say: ${l.text}` : `You told ${agent || "it"}: ${l.text}`;

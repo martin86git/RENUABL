@@ -21,7 +21,7 @@ import {
   siteCallPrompt,
   type SiteCallRefusal,
 } from "@/lib/domain/design/site-call";
-import type { LiveEvent } from "@/lib/domain/live-call";
+import { cleanTeamNote, teamCommand, type LiveEvent } from "@/lib/domain/live-call";
 import { fastVoice, HELLO_AFTER_SECONDS, NO_AUDIO, transcriberFor, VOICE_SECRET_HEADER } from "@/lib/domain/voice-agent";
 import { modelOfBrain, type CallerBrain } from "@/lib/domain/design/caller";
 import { dbConfigured, newId, query } from "./db";
@@ -126,6 +126,8 @@ export async function startSiteCall(mobile: string): Promise<{ ok: true; agent: 
     maxDurationSeconds: SITE_CALL_SECONDS,
     // Its status and words too, for staff's box as the call happens (3 Dec 2026, Martin).
     serverMessages: ["tool-calls", "end-of-call-report", "status-update", "transcript"],
+    // Staff can tell the agent something mid-call (3 Dec 2026, Martin): Vapi gives a control address on status updates.
+    monitorPlan: { controlEnabled: true },
     server: { url: `${s.site}/api/voice/vapi?ref=${encodeURIComponent(id)}`, headers: { [VOICE_SECRET_HEADER]: s.secret } },
   };
   try {
@@ -214,12 +216,12 @@ export async function keepSiteLive(ref: string, e: LiveEvent): Promise<void> {
   try {
     if (e.kind === "status") {
       await query(
-        `update site_calls set live_status = $2,
+        `update site_calls set live_status = $2, control_url = coalesce($3, control_url),
            started_at = case when $2 = 'in-progress' then coalesce(started_at, now()) else started_at end,
            ended_at = case when $2 = 'ended' then coalesce(ended_at, now()) else ended_at end,
            partial = case when $2 = 'ended' then null else partial end
          where id = $1`,
-        [ref, e.status],
+        [ref, e.status, e.controlUrl],
       );
       return;
     }
@@ -236,5 +238,40 @@ export async function keepSiteLive(ref: string, e: LiveEvent): Promise<void> {
     );
   } catch (err) {
     console.error("website call not kept live", err instanceof Error ? err.message : err);
+  }
+}
+
+/**
+ * RENUABL's staff tell the agent something on a test call while it's on (3 Dec 2026, Martin: "a chat box to the left
+ * hand side, so that i can provide instructions to the voice ai to mention on the call"): by default a note it works in
+ * in its own words under every rule it was given, or with `say`, words it says as written. Kept on the call as the
+ * team's line. Only through the control address Vapi gave for that call, never one from a browser.
+ */
+export async function steerSiteCall(id: string, o: { text: unknown; say: boolean }): Promise<"sent" | "not-on" | "failed" | "empty"> {
+  const text = cleanTeamNote(o.text);
+  if (!text) return "empty";
+  const rows = await query<{ control_url: string | null; live_status: string | null; ended_at: Date | null }>(
+    `select control_url, live_status, ended_at from site_calls where id = $1`,
+    [id],
+  );
+  const r = rows[0];
+  if (!r?.control_url || r.live_status !== "in-progress" || r.ended_at) return "not-on";
+  try {
+    const res = await fetch(r.control_url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(teamCommand({ text, say: o.say, business: "RENUABL" })),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) return res.status === 400 ? "not-on" : "failed";
+    await query(`update site_calls set lines = lines || jsonb_build_array($2::jsonb) where id = $1 and jsonb_array_length(lines) < $3`, [
+      id,
+      JSON.stringify({ role: o.say ? "team-say" : "team", text }),
+      MAX_SITE_LINES + 20,
+    ]);
+    return "sent";
+  } catch (e) {
+    console.error("website call note not sent", e instanceof Error ? e.message : e);
+    return "failed";
   }
 }

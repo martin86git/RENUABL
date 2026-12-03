@@ -1,5 +1,6 @@
 import { cleanRemoveIds, type OwnCustomer } from "@/lib/domain/design/hq";
 import { cleanTicketWords } from "@/lib/domain/design/support";
+import { steerSiteCall } from "@/lib/server/site-call";
 import { listDesignBusinesses } from "@/lib/server/design-admin-repo";
 import { answer, readBody } from "@/lib/server/design-context";
 import { deleteCustomer, listCustomers } from "@/lib/server/design-crm-repo";
@@ -77,6 +78,20 @@ export async function POST(request: Request) {
       let removed = 0;
       for (const cid of ids) if (await deleteCustomer(me.businessId, cid)) removed += 1;
       return Response.json({ ok: true, removed });
+    }
+    // Telling the agent something on a homepage test call that's on (3 Dec 2026, Martin).
+    if (body.do === "steer") {
+      const call = typeof body.call === "string" && /^sc_[0-9a-f]{24}$/.test(body.call) ? body.call : null;
+      if (!call) return Response.json({ ok: false, message: "Which call?" }, { status: 400 });
+      const done = await steerSiteCall(call, { text: body.text, say: body.say === true });
+      if (done === "sent") return Response.json({ ok: true });
+      const message =
+        done === "empty"
+          ? "Write what to tell it first."
+          : done === "not-on"
+            ? "The call isn't on any more."
+            : "It didn't reach the call. Try again.";
+      return Response.json({ ok: false, message }, { status: done === "failed" ? 502 : 409 });
     }
     const id = typeof body.id === "string" && /^st_[0-9a-f]{20}$/.test(body.id) ? body.id : null;
     if (!id) return Response.json({ ok: false, message: "Which ticket?" }, { status: 400 });
