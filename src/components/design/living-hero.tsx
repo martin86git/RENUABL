@@ -336,16 +336,6 @@ export function LivingHero() {
       {/* The AI switches are their own fold now, the third (3 Dec 2026, Martin), so the hero is centred with Sol under it. */}
       <div className="relative z-[2] mx-auto w-full max-w-[60rem]">
         <div className="text-center">
-          {SALES_HERO.offer.length > 0 && (
-            <p className="mb-6 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-1.5 text-[13px] font-semibold text-white shadow-lift sm:text-[14px]">
-              <span className="rounded-full bg-sun-line px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em]">Offer</span>
-              <span>{SALES_HERO.offer[0]}</span>
-              <span aria-hidden className="text-white/40">
-                ·
-              </span>
-              <span className="text-white/80">{SALES_HERO.offer[1]}</span>
-            </p>
-          )}
           <h1 id="hero" className="text-balance text-[clamp(36px,4.4vw,76px)] font-semibold leading-[1.02] tracking-[-0.04em]">
             <span className="block">{SALES_HERO.headline[0]}</span>
             <span className="mt-1 block text-sun-line">{SALES_HERO.headline[1]}</span>
