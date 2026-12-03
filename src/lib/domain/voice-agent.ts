@@ -2,6 +2,8 @@ import { buildCallAvailability, formatCallTime, isBookableCallSlot } from "./boo
 import {
   briefBlock,
   briefEmpty,
+  cleanAnswerAsk,
+  USUAL_ANSWER_ASK,
   objectiveLine,
   reasonWords,
   sayName,
@@ -315,6 +317,10 @@ export interface CallBrief {
   objective?: CallObjective | null;
   /** The script in fields (call-setup.ts `ScriptBrief`): objective, intro, dos, don'ts, close. */
   brief?: ScriptBrief | null;
+  /** A call coming in: the business's question after who it is (call-setup.ts `Answering`); unset is "How can I help?". */
+  answerAsk?: string | null;
+  /** A call coming in: what it works towards; unset or "none" is as calls were. */
+  answerObjective?: CallObjective | null;
 }
 
 /**
@@ -411,7 +417,7 @@ function openingWords(b: CallBrief): string {
   const name = customerName(b.firstName);
   if (b.mode === "install") return installFirstMessage(b);
   if (b.inbound)
-    return `Hi${name ? ` ${name}` : ""}, thanks for calling ${spoken(b.business) || "us"}. It's ${sayName(b)}, the automated assistant. How can I help?`;
+    return `Hi${name ? ` ${name}` : ""}, thanks for calling ${spoken(b.business) || "us"}. It's ${sayName(b)}, the automated assistant. ${cleanAnswerAsk(b.answerAsk) || USUAL_ANSWER_ASK}`;
   if (b.teamAsk) return `${hiIsThat(name)} ${who(b)}, calling back with one quick question from the team. Have you got a minute?`;
   if (b.teamAbout) return `${hiIsThat(name)} ${who(b)}, following up for the team. Have you got a minute?`;
   if (b.mode === "proposal" && b.asked)
@@ -614,7 +620,19 @@ export function voiceSystemPrompt(b: CallBrief, slots: VoiceSlot[], o: { canTran
           `they'll be sent a proposal to look over and sign online when they're happy. ${b.canBook ? "Then book them a free 15-minute call with the team from the times below." : "Then offer a call back from the team at a time that suits them."}`);
 
   // The business's objective for its own calls (26 Nov 2026, Martin), after the job: it steers the call, no rule gives way.
-  const aim = ownReason(b) ? objectiveLine(b.objective, { canBook: Boolean(b.canBook), business }) : "";
+  const aim = ownReason(b)
+    ? objectiveLine(b.objective, { canBook: Boolean(b.canBook), business })
+    : b.inbound
+      ? [
+          // Its own question for a call coming in (3 Dec 2026, Martin): an unknown caller is asked who first, then this.
+          cleanAnswerAsk(b.answerAsk) && !name
+            ? `Once you know who you're speaking with, ask: "${cleanAnswerAsk(b.answerAsk).replace(/"/g, "'")}"`
+            : "",
+          objectiveLine(b.answerObjective, { canBook: Boolean(b.canBook), business }),
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : "";
   // The script in fields (30 Nov 2026, Martin), after the objective: the business's own plan for the call.
   const plan = ownReason(b) && !briefEmpty(b.brief) ? briefBlock(b.brief, business) : "";
   const tools = [

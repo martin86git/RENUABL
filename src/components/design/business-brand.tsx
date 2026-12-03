@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import clsx from "clsx";
 import { AI_TEAM } from "@/lib/domain/design/sales-page";
-import { SolMark } from "./sol-sun";
+import { SolSun } from "./sol-sun";
 
 /**
  * RENUABL Business's brand on its own page (16 Nov 2026, Martin: "it feels very much like a brand… renuabl business
@@ -24,7 +24,7 @@ export function BrandEyebrow({ children, dark, className }: { children: React.Re
     >
       <span className="relative grid size-4 shrink-0 place-items-center">
         <span className="absolute inset-0 rounded-full bg-sun-line/40 blur-[5px]" aria-hidden />
-        <SolMark className="relative size-4" />
+        <SolSun className="relative size-4" />
       </span>
       {children}
     </p>
@@ -72,7 +72,7 @@ function Face({ k }: { k: string }) {
     return (
       <span className="relative grid size-16 place-items-center">
         <span className="absolute inset-0 rounded-full bg-sun-line/40 blur-xl" aria-hidden />
-        <SolMark className="relative size-16" />
+        <SolSun className="relative size-16" />
       </span>
     );
   const tint = k === "charlie" ? "#ff5a1f" : "#2bb5a0";

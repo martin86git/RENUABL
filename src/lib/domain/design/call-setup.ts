@@ -75,6 +75,61 @@ export interface CallSetup {
   objective?: CallObjective;
   /** The script in fields (30 Nov 2026): what it's for, how it opens, dos, don'ts and how it closes. Unset: none. */
   brief?: ScriptBrief;
+  /** How it answers a call coming in (3 Dec 2026); unset is the calls as they were. */
+  answering?: Answering;
+}
+
+/**
+ * Making calls or answering them (3 Dec 2026, Martin: "change the 'Who it rings' to: When it calls / when it answers…
+ * then everything below changes in response to when its receiving a call, making a call"). The settings card shows one
+ * at a time; nothing is kept about which was on show.
+ */
+export const CALL_DIRECTIONS = ["calling", "answering"] as const;
+export type CallDirection = (typeof CALL_DIRECTIONS)[number];
+
+export const DIRECTION_WORDS: Record<CallDirection, { label: string; hint: string }> = {
+  calling: { label: "Making calls", hint: "Calls it places: who it rings, why, and what it works towards." },
+  answering: { label: "Answering calls", hint: "When someone rings your business number: how it answers and what it works towards." },
+};
+
+/** How a call coming in is answered. Its thanks, name and that it's automated are always said first, whatever is set. */
+export interface Answering {
+  /** The question it asks after saying who it is; "" is "How can I help?". */
+  ask: string;
+  /** What a call coming in works towards; unset is none. */
+  objective?: CallObjective;
+}
+
+export const ANSWER_ASK_MAX = 160;
+export const USUAL_ANSWER_ASK = "How can I help?";
+
+/** The question as typed: one plain line, ending as a question. */
+export function cleanAnswerAsk(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  let t = raw
+    .replace(/[^\p{L}\p{M}\p{N} ,'&()$%/?.!-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, ANSWER_ASK_MAX)
+    .trim();
+  if (t.length < 3) return "";
+  t = t.charAt(0).toUpperCase() + t.slice(1);
+  return /[?.!]$/.test(t) ? t : `${t}?`;
+}
+
+/** The answering settings as kept on a setup: present only when something is set. */
+export const withAnswering = (raw: unknown): { answering?: Answering } => {
+  const a = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const ask = cleanAnswerAsk(a.ask);
+  const aim = withObjective(a.objective);
+  return ask || aim.objective ? { answering: { ask, ...aim } } : {};
+};
+
+/** How a call coming in opens, for the settings' preview: the same words the call is given (voice-agent.ts). */
+export function answerPreview(o: { name: string; saidAs: string; business: string; ask: string }): string {
+  const who = sayName({ assistant: o.name, assistantSaid: o.saidAs });
+  const business = o.business.trim() || "us";
+  return `Hi, thanks for calling ${business}. It's ${who}, the automated assistant. ${cleanAnswerAsk(o.ask) || USUAL_ANSWER_ASK}`;
 }
 
 /**
@@ -217,6 +272,7 @@ export function cleanCallSetup(raw: unknown): CallSetup {
     reason: cleanReason(s.reason),
     ...withObjective(s.objective),
     ...withBrief(s.brief),
+    ...withAnswering(s.answering),
   };
 }
 
@@ -225,7 +281,8 @@ export const sameCallSetup = (a: CallSetup, b: CallSetup): boolean =>
   a.audience === b.audience &&
   a.reason === b.reason &&
   cleanObjective(a.objective) === cleanObjective(b.objective) &&
-  sameBrief(a.brief, b.brief);
+  sameBrief(a.brief, b.brief) &&
+  JSON.stringify(withAnswering(a.answering)) === JSON.stringify(withAnswering(b.answering));
 
 /** The words after "calling" on this agent's calls. */
 /** Who is rung and why, as a call or the settings hold it (either may be unset). */
@@ -291,6 +348,13 @@ export const CALL_SETUP_COPY = {
   saidAs: "Said as",
   saidAsHint: "Only if the voice says the name wrong: write it the way it sounds, like Shar-lee.",
   audience: "Who it rings",
+  direction: "When it",
+  answerAsk: "What it asks first",
+  answerAskHint: "After thanking them and saying who it is. Leave it blank for “How can I help?”.",
+  answerObjective: "Objective when someone rings",
+  answerOpening: "How it answers",
+  answerWho: "Calls to your business number are answered by the agent whose script takes calls coming in.",
+  answerNumber: "It answers only once your business has its own number with Calls & Texts.",
   audiences: {
     enquired: ["People who enquired", "They left their details and agreed to be contacted."],
     cold: ["Cold calls", "They haven't been in touch with you and aren't expecting the call."],

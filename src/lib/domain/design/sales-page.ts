@@ -9,6 +9,7 @@ import {
   COMMIT_MONTHS,
   COMMIT_SEAT_CENTS,
   ENTERPRISE_FROM,
+  FIRST_MONTH_CENTS,
   PLAN_WORDS,
   SEAT_MONTHLY_CENTS,
   TOKEN_CENTS,
@@ -65,7 +66,18 @@ export const SALES_HERO = {
   sub: "Switch on the AI you need. For solar retailers and installers.",
   /** Sol and the voice agents both named (17 Nov 2026, Martin: the home page shouldn't only be about Sol). */
   line: "Lay the system on today's roof photo and it's priced as you draw. Sol checks the strings and the rules, and a voice assistant takes the admin calls off your plate, so you spend your time with customers.",
-  cta: "Get started",
+  /**
+   * 3 Dec 2026, Martin: "Start FREE today", an offer people react to (Xero was promoting 90% off three months). While
+   * the first month is free; at any other price the button goes back to Get started. `ctaShort` is the top bar's.
+   */
+  cta: FIRST_MONTH_CENTS === 0 ? "Start FREE today" : "Get started",
+  ctaShort: FIRST_MONTH_CENTS === 0 ? "Start free" : "Get started",
+  /** The offer over the headline and the small print under the buttons. A card is taken, so never "no card needed". */
+  offer: FIRST_MONTH_CENTS === 0 ? ["Your first month FREE", "Cancel anytime"] : [],
+  offerSmall:
+    FIRST_MONTH_CENTS === 0
+      ? `$0 for your first month, then ${dollars(SEAT_MONTHLY_CENTS)} a user a month. Cancel before it ends and you pay nothing.`
+      : "",
   /**
    * Beside Get started in a white pill, so it doesn't compete (21 Nov 2026, Martin). Book a demo since 27 Nov 2026
    * (Martin: no self-serve demo, "you either have to sign up, or book a demo in"): every demo button on the page opens
@@ -1221,8 +1233,9 @@ export const FILM = {
 } as const;
 
 export const CLOSING = {
-  headline: "Built for retailers and installers. Your move.",
-  sub: "Up and running today. Bring the whole team. Cancel any time.",
+  headline: "Built for retailers and installers.",
+  /** Each on a line of its own (3 Dec 2026, Martin: "Remove - Your move… each should be on its own line"). */
+  sub: ["Up and running today.", "Bring the whole team.", "Cancel any time."],
 } as const;
 
 /**
@@ -1313,7 +1326,7 @@ export const STICKY = {
   offer: `${PLAN_WORDS.firstMonth}. Cancel any time.`,
   /** On a phone the bar has room for a few words only (2 Dec 2026: the full lines were cut off there). */
   lineShort: "Powered by AI.",
-  offerShort: `First month ${firstMonthWords}`,
+  offerShort: FIRST_MONTH_CENTS === 0 ? "First month FREE" : `First month ${firstMonthWords}`,
   close: "Put the sign-up bar away",
 } as const;
 
@@ -1462,6 +1475,6 @@ export function salesCopy(): string[] {
     FILM.marketplace.line,
     FILM.marketplace.soon,
     CLOSING.headline,
-    CLOSING.sub,
+    ...CLOSING.sub,
   ];
 }

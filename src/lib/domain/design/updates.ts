@@ -20,8 +20,28 @@ export const UPDATES: readonly Update[] = [
   },
   {
     day: "2026-12-03",
+    area: "RENUABL admin",
+    words: "Test calls from the homepage show on their own tab as they ring, with how each ended, its summary and what was said.",
+  },
+  {
+    day: "2026-12-03",
+    area: "CRM",
+    words: "Zapier: a private address for your Zaps or website form. Each lead posted becomes a deal at once.",
+  },
+  {
+    day: "2026-12-03",
+    area: "Voice agents",
+    words: "Voice agents: Making calls and Answering calls each have their own settings, with a first question and objective for calls in.",
+  },
+  {
+    day: "2026-12-03",
     area: "Settings",
     words: "Add-ons in the settings menu: switch on Sol AI, Voice AI or Marketing to see their plans.",
+  },
+  {
+    day: "2026-12-03",
+    area: "Designer",
+    words: "Proceed to proposal opens the proposal from any roof, and the quote now lists which designs go on it.",
   },
   {
     day: "2026-12-03",

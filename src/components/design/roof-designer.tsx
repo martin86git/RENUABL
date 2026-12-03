@@ -5218,9 +5218,16 @@ export function RoofDesigner(props: {
           : "The design couldn't be saved. Try again in a moment.",
       );
     }
-    setProceedSaid(null);
-    if (window.parent !== window) window.parent.postMessage({ renuablDesign: { proposal: true } }, window.location.origin);
-    else router.push(`/design/deals/${encodeURIComponent(props.jobId)}/proposal`);
+    const proposal = `/design/deals/${encodeURIComponent(props.jobId)}/proposal`;
+    if (window.parent === window) {
+      setProceedSaid(null);
+      return router.push(proposal);
+    }
+    // In the pop-up: the window round it opens the proposal, told which deal (it may not know it). Should nothing come
+    // of it, the proposal opens in this window instead, never a press that does nothing (3 Dec 2026, Martin).
+    setProceedSaid("Opening the proposal…");
+    window.parent.postMessage({ renuablDesign: { proposal: props.jobId } }, window.location.origin);
+    window.setTimeout(() => router.push(proposal), 2500);
   };
   const actOnNudge = (nudge: Nudge, action: NudgeAction, count?: number) => {
     setResumeSaid(true);
@@ -13586,6 +13593,18 @@ export function RoofDesigner(props: {
                 homeless
                 onProceed={props.sitesOnly ? undefined : () => void toProposal()}
                 proceedSaid={proceedSaid}
+                lineup={
+                  designs.length > 1 ? (
+                    <ProposalLineupPicker
+                      designs={everyDesign()}
+                      primary={primary}
+                      lineup={lineup}
+                      full={lineupFull}
+                      onToggle={setOnProposal}
+                      onRecommend={recommend}
+                    />
+                  ) : undefined
+                }
               />
             </div>
             <div className={clsx("space-y-3", shown !== "proposal" && "hidden")}>
@@ -13641,6 +13660,81 @@ function Loupe(props: { artId: string; at: Point; per: number; u: number; left: 
           <line x1={x} x2={x} y1={y - arm} y2={y + arm} />
         </g>
       </svg>
+    </div>
+  );
+}
+
+/**
+ * Which of the roof's designs go on the proposal, on the quote above Proceed to proposal (3 Dec 2026, Martin: "I'm also
+ * not able to select which design I do and don't want on the proposal": the switches were only in the designs list).
+ * The leading design is always on; the others are ticked on or off, and one of those on is recommended.
+ */
+function ProposalLineupPicker({
+  designs,
+  primary,
+  lineup,
+  full,
+  onToggle,
+  onRecommend,
+}: {
+  designs: RoofDesign[];
+  primary: number;
+  lineup: { on: number[]; recommended: number | null };
+  full: boolean;
+  onToggle: (index: number, on: boolean) => void;
+  onRecommend: (index: number) => void;
+}) {
+  return (
+    <div className="mb-3" data-proposal-lineup>
+      <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">On the proposal</p>
+      <ul className="mt-1.5 space-y-1">
+        {designs.map((d, i) => {
+          const sum = designSummary(d);
+          const on = lineup.on.includes(i);
+          return (
+            <li key={i} className="flex items-center gap-2 rounded-md border border-line px-2 py-1.5">
+              <label className={clsx("flex min-w-0 flex-1 items-center gap-2", i === primary ? "cursor-default" : "cursor-pointer")}>
+                <input
+                  type="checkbox"
+                  className="size-4 shrink-0 accent-[var(--sun-line)]"
+                  checked={on}
+                  disabled={i === primary}
+                  onChange={(e) => onToggle(i, e.target.checked)}
+                  aria-label={`Design ${i + 1} on the proposal`}
+                />
+                <span className="min-w-0">
+                  <span className="block truncate text-[13px] font-medium text-ink">
+                    Design {i + 1}
+                    {d.label ? <span className="font-normal text-ink-2"> · {d.label}</span> : null}
+                  </span>
+                  <span className="block truncate text-[11px] tabular-nums text-muted">
+                    {sum.kw.toFixed(2)} kW
+                    {d.battery ? ` · ${(d.battery.kwh * d.battery.qty).toFixed(1)} kWh battery` : ""}
+                    {i === primary ? " · leading, always on" : ""}
+                  </span>
+                </span>
+              </label>
+              {on && lineup.on.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => onRecommend(i)}
+                  disabled={lineup.recommended === i}
+                  aria-pressed={lineup.recommended === i}
+                  title={lineup.recommended === i ? "Recommended to the customer" : "Recommend this one"}
+                  className={clsx(
+                    "inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold",
+                    lineup.recommended === i ? "bg-ink text-canvas" : "text-muted ring-1 ring-line hover:text-ink",
+                  )}
+                >
+                  <ThumbsUp className={clsx("size-3", lineup.recommended === i && "fill-current")} aria-hidden />
+                  {lineup.recommended === i ? "Recommended" : "Recommend"}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {full && <p className="mt-1 text-[11px] text-warning">A proposal holds {MAX_PROPOSAL_OPTIONS} designs at most.</p>}
     </div>
   );
 }

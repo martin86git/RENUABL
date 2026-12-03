@@ -77,15 +77,9 @@ function Head({ inBusiness, line, action }: { inBusiness: boolean; line: ReactNo
   );
 }
 
-/** Inside RENUABL Business the page takes RENUABL admin's room and dark look (data-admin-skin, globals.css). */
+/** Inside RENUABL Business the page takes RENUABL admin's room; its dark look is the shell's (data-admin-skin), so it follows admin's Dark mode switch. */
 function Frame({ inBusiness, children }: { inBusiness: boolean; children: ReactNode }) {
-  return inBusiness ? (
-    <div className="mx-auto w-full max-w-6xl" data-admin-skin>
-      {children}
-    </div>
-  ) : (
-    <>{children}</>
-  );
+  return inBusiness ? <div className="mx-auto w-full max-w-6xl">{children}</div> : <>{children}</>;
 }
 
 /** Sessions a day as one series of bars, each with its figures on hover. */

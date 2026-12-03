@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { BookOpenCheck, Megaphone, PencilRuler } from "lucide-react";
 import { HERO_AI } from "@/lib/domain/design/sales-page";
-import { SolBadge } from "./sol-sun";
+import { SolSunBadge } from "./sol-sun";
 import { Ray } from "./rays";
 
 type Key = (typeof HERO_AI.rows)[number]["key"];
@@ -123,7 +123,7 @@ function HeroAiPanel({ live }: { live: boolean }) {
 
 function Mark({ k, lit, live }: { k: Key; lit: boolean; live: boolean }) {
   const dim = clsx("transition-opacity duration-300", !lit && "opacity-45");
-  if (k === "admin") return <SolBadge className={clsx("size-10 shrink-0 max-sm:size-8", dim)} />;
+  if (k === "admin") return <SolSunBadge className={clsx("size-10 shrink-0 max-sm:size-8", dim)} />;
   if (k === "voice")
     return (
       <span className={clsx("shrink-0", dim)}>

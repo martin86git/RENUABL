@@ -126,7 +126,7 @@ export async function leadInboxPeople(businessId: string): Promise<{ email: stri
   return rows.map((r) => ({ email: r.email, name: [r.first, r.last].filter(Boolean).join(" ").trim() || r.email.split("@")[0] }));
 }
 
-const isMember = async (businessId: string, email: string) =>
+export const isMember = async (businessId: string, email: string) =>
   (await query(`select 1 from business_members where business_id = $1 and lower(email) = $2`, [businessId, email.toLowerCase()])).length >
   0;
 
@@ -229,7 +229,7 @@ const letGo = (businessId: string, id: string) =>
   query(`delete from design_lead_inbox_emails where business_id = $1 and message_id = $2 and outcome = 'working'`, [businessId, id]);
 
 /** The customer with this email, else this mobile, with whether they have a deal that isn't lost. */
-async function knownCustomer(
+export async function knownCustomer(
   businessId: string,
   email: string | null,
   mobile: string | null,
@@ -250,7 +250,7 @@ async function knownCustomer(
 }
 
 /** The address found on the map (Google Places), for Sol · Leads' hello; null when there's no key or no match. */
-async function placeOf(address: string): Promise<{ address: string; lat: number; lng: number } | null> {
+export async function placeOf(address: string): Promise<{ address: string; lat: number; lng: number } | null> {
   const key = process.env.GOOGLE_MAPS_API_KEY?.trim();
   if (!key || address.length < 8) return null;
   try {
@@ -356,7 +356,7 @@ async function takeLead(
 }
 
 /** The newest deal that isn't lost of the customer with this email (else this customer id). */
-async function openDealOf(
+export async function openDealOf(
   businessId: string,
   who: { email?: string | null; customerId?: string },
 ): Promise<{ customerId: string; jobId: string } | null> {
