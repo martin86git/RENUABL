@@ -82,7 +82,16 @@ export function openDesigner(href: string, router: { push: (href: string) => voi
 }
 
 /** The drawer is told by the designer inside it (same site only). */
-type News = { saved?: boolean; unsaved?: boolean; fold?: boolean; go?: string; proposal?: boolean; job?: string; presenting?: boolean };
+/** `proposal` may carry the deal's id, for a designer that found its deal by the roof (no `job=` in its address). */
+type News = {
+  saved?: boolean;
+  unsaved?: boolean;
+  fold?: boolean;
+  go?: string;
+  proposal?: boolean | string;
+  job?: string;
+  presenting?: boolean;
+};
 function tell(news: News) {
   if (inDrawer()) window.parent.postMessage({ renuablDesign: news }, window.location.origin);
 }
@@ -127,7 +136,15 @@ export function DesignDrawer(props: {
     srcNow.current = src;
   });
   // The designer's "Proceed to proposal" (15 Nov 2026, Martin): it saves, then asks for the deal's proposal in this window.
-  const onProposal = dealJob && onSwitch ? () => onSwitch(proposalHref(dealJob!)) : undefined;
+  // The deal is the one the designer names when this window wasn't told it (3 Dec 2026, Martin: "won't proceed to
+  // proposal. won't tell me why": a roof opened from its address found its deal itself, and this window, knowing none,
+  // did nothing). With nowhere to switch to, the proposal opens as its own page.
+  const onProposal = (named?: string) => {
+    const job = named ?? dealJob;
+    if (!job) return;
+    if (onSwitch) onSwitch(proposalHref(job));
+    else window.location.assign(proposalHref(job));
+  };
   const heard = useRef({ onSaved, onFold, onGo, onProposal });
   useEffect(() => {
     heard.current = { onSaved, onFold, onGo, onProposal };
@@ -150,7 +167,10 @@ export function DesignDrawer(props: {
       const news = (e.data as { renuablDesign?: News } | null)?.renuablDesign;
       if (!news) return;
       if (news.fold) heard.current.onFold();
-      if (news.proposal) heard.current.onProposal?.();
+      if (news.proposal) {
+        const named = typeof news.proposal === "string" && /^[\w-]{1,80}$/.test(news.proposal) ? news.proposal : undefined;
+        heard.current.onProposal(named);
+      }
       if (typeof news.go === "string" && news.go.startsWith("/")) {
         heard.current.onFold();
         heard.current.onGo?.(news.go);
