@@ -72,12 +72,8 @@ export const SALES_HERO = {
    */
   cta: FIRST_MONTH_CENTS === 0 ? "Start FREE today" : "Get started",
   ctaShort: FIRST_MONTH_CENTS === 0 ? "Start free" : "Get started",
-  /** The offer over the headline and the small print under the buttons. A card is taken, so never "no card needed". */
+  /** The offer over the headline. A card is taken, so never "no card needed". */
   offer: FIRST_MONTH_CENTS === 0 ? ["Your first month FREE", "Cancel anytime"] : [],
-  offerSmall:
-    FIRST_MONTH_CENTS === 0
-      ? `$0 for your first month, then ${dollars(SEAT_MONTHLY_CENTS)} a user a month. Cancel before it ends and you pay nothing.`
-      : "",
   /**
    * Beside Get started in a white pill, so it doesn't compete (21 Nov 2026, Martin). Book a demo since 27 Nov 2026
    * (Martin: no self-serve demo, "you either have to sign up, or book a demo in"): every demo button on the page opens
