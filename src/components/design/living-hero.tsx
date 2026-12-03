@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { ArrowUp } from "lucide-react";
+import { ArrowRight, ArrowUp } from "lucide-react";
 import { HERO_LIVE, SALES_HERO } from "@/lib/domain/design/sales-page";
 
 import { Sunrise } from "./business-brand";
@@ -350,9 +350,11 @@ export function LivingHero() {
               className="inline-flex h-12 items-center gap-2 rounded-full bg-sun-line px-7 text-[16px] font-semibold text-white shadow-lift hover:brightness-105"
             >
               {SALES_HERO.cta}
+              <ArrowRight className="size-4" aria-hidden />
             </Link>
             <DemoRequestButton auto />
           </div>
+          {SALES_HERO.offerSmall && <p className="mx-auto mt-3 max-w-md text-balance text-[13px] text-muted">{SALES_HERO.offerSmall}</p>}
           <HeroSol live={live} />
         </div>
       </div>

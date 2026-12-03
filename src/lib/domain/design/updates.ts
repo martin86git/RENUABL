@@ -15,6 +15,11 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-03",
+    area: "RENUABL admin",
+    words: "Test calls from the homepage show on their own tab as they ring, with how each ended, its summary and what was said.",
+  },
+  {
+    day: "2026-12-03",
     area: "Settings",
     words: "Add-ons in the settings menu: switch on Sol AI, Voice AI or Marketing to see their plans.",
   },

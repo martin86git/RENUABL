@@ -78,7 +78,14 @@ export async function startSiteCall(mobile: string): Promise<{ ok: true; agent: 
 
   const agent = await siteAgent();
   const id = newId("sc");
-  await query(`insert into site_calls (id, mobile_hash, mobile) values ($1, $2, $3)`, [id, hash, mobile]);
+  // The last three digits are kept for RENUABL admin's list (3 Dec 2026): enough to tell calls apart, never the number.
+  await query(`insert into site_calls (id, mobile_hash, mobile, mobile_tail, agent) values ($1, $2, $3, $4, $5)`, [
+    id,
+    hash,
+    mobile,
+    mobile.replace(/\D/g, "").slice(-3),
+    agent.name,
+  ]);
   const assistant = {
     name: agent.name,
     // The other end speaks first, so a phone's call screening is answered for what it is (as every call we place).
@@ -176,7 +183,24 @@ export async function siteCallTool(ref: string, name: string, args: unknown): Pr
     : "It didn't go through. Tell them sorry, and to book on the website instead.";
 }
 
-/** From the webhook: the call is over, so the number is let go unless a demo was booked on it. */
-export async function siteCallEnded(ref: string): Promise<void> {
-  await query(`update site_calls set mobile = null where id = $1 and booked_at is null`, [ref]).catch(() => {});
+/**
+ * From the webhook: the call is over, so the number is let go unless a demo was booked on it, and what it came to is
+ * kept for RENUABL admin's Test calls (3 Dec 2026, Martin: "test calls from the renuabl.com.au homepage should appear
+ * immediately in the admin login").
+ */
+export async function siteCallEnded(
+  ref: string,
+  report: { durationSeconds?: number | null; endedReason?: string; summary?: string; transcript?: string } = {},
+): Promise<void> {
+  await query(
+    `update site_calls set mobile = case when booked_at is null then null else mobile end, ended_at = coalesce(ended_at, now()),
+       seconds = $2, ended_reason = nullif($3, ''), summary = nullif($4, ''), transcript = nullif($5, '') where id = $1`,
+    [
+      ref,
+      typeof report.durationSeconds === "number" ? Math.round(report.durationSeconds) : null,
+      (report.endedReason ?? "").slice(0, 120),
+      (report.summary ?? "").slice(0, 1000),
+      (report.transcript ?? "").slice(0, 12000),
+    ],
+  ).catch(() => {});
 }

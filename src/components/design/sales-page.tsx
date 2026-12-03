@@ -150,6 +150,35 @@ const PAGE_LINKS = [
 ] as const;
 
 /**
+ * The free-month offer across the very top, above the wordmark (3 Dec 2026, Martin). It is the top bar's own first row (the page snaps to the hero, so a strip above the bar scrolled out of sight); it folds away once
+ * the first screen has scrolled by, when the top bar's own Get started comes in. The whole strip starts the sign-up. Gone when the first month isn't free, and for someone signed in.
+ */
+function OfferStrip({ hidden }: { hidden: boolean }) {
+  if (SALES_HERO.offer.length === 0) return null;
+  return (
+    <Link
+      href="/get-started"
+      tabIndex={hidden ? -1 : undefined}
+      aria-hidden={hidden || undefined}
+      className={clsx(
+        "group flex overflow-hidden transition-[max-height,opacity] duration-300",
+        hidden ? "max-h-0 opacity-0" : "max-h-12 opacity-100",
+      )}
+    >
+      <span className="flex w-full items-center justify-center gap-2 bg-ink px-4 py-2 text-[12.5px] font-semibold text-white sm:text-[13.5px]">
+        <span className="rounded-full bg-sun-line px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-[0.08em]">Offer</span>
+        <span>{SALES_HERO.offer[0]}</span>
+        <span aria-hidden className="text-white/40">
+          ·
+        </span>
+        <span className="text-white/80">{SALES_HERO.offer[1]}</span>
+        <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
+      </span>
+    </Link>
+  );
+}
+
+/**
  * The top bar (30 Nov 2026, Martin, from Harvey's: "On first fold landing I want the Renuabl logo on its own on the left
  * and the menu on the right… remove the delineation line… an opaque effect upon scroll"). The wordmark alone on the left
  * and the menu on the right; Sign in and Get started (and Book a demo from sm) come in beside the menu only once the
@@ -186,6 +215,7 @@ function Header({ signedIn }: { signedIn: boolean }) {
         scrolled ? "bg-canvas/75 shadow-[0_10px_30px_-24px_rgba(0,0,0,0.35)] backdrop-blur-xl backdrop-saturate-150" : "bg-transparent",
       )}
     >
+      {!signedIn && <OfferStrip hidden={pastFold} />}
       {/* RENUABL Business: the network's side for retailers and installers (the front page since 19 Nov 2026; the homeowner homepage is kept at /homeowners). */}
       <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-2 px-5 lg:px-8">
         <Link href="/" aria-label="RENUABL Business" className="shrink-0">
@@ -225,7 +255,7 @@ function Header({ signedIn }: { signedIn: boolean }) {
                 tabIndex={pastFold ? undefined : -1}
                 className="inline-flex h-8 items-center whitespace-nowrap rounded-full bg-sun-line px-3 text-[12px] font-semibold text-white hover:brightness-105 sm:h-9 sm:px-4 sm:text-[13px]"
               >
-                {SALES_HERO.cta}
+                {SALES_HERO.ctaShort}
               </Link>
             )}
           </div>
