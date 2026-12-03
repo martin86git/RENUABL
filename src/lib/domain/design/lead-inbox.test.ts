@@ -14,6 +14,13 @@ import {
   runWords,
   skipByRule,
   type LeadEmail,
+  checkDue,
+  cleanLeadSenders,
+  cleanIgnoreSenders,
+  cleanLeadSubjects,
+  leadSenderOf,
+  leadPrompt as promptFor,
+  skipByRule as ruleFor,
 } from "./lead-inbox";
 
 const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64url");
@@ -150,6 +157,10 @@ describe("settings and the search", () => {
       label: "Leads",
       giveTo: null,
       known: "skip",
+      leadSenders: [],
+      ignoreSenders: [],
+      leadSubjects: [],
+      onlyListed: false,
     });
     expect(cleanLeadInboxInput({ giveTo: " Jo@X.example ", known: "note" })).toMatchObject({ giveTo: "jo@x.example", known: "note" });
     expect(cleanLeadInboxInput({ giveTo: "not an email", known: "anything" })).toMatchObject({ giveTo: null, known: "skip" });
@@ -171,5 +182,64 @@ describe("settings and the search", () => {
     expect(runWords({ looked: 4, taken: 1, skipped: 2, waiting: 1, problem: null })).toBe(
       "1 new lead · 2 passed over · 1 to read on the next check",
     );
+  });
+});
+
+describe("lead senders, never-a-lead senders and subject words (2 Dec 2026, Martin)", () => {
+  // A provider's lead as SolarQuotes sends it: from a no-reply address with no person to reply to.
+  const sq = {
+    id: "m1",
+    threadId: "t1",
+    from: { name: "SolarQuotes", email: "noreply@leads.solarquotes.com.au" },
+    replyTo: null,
+    subject: "Liam Gibson in Pakenham wants a quote and wants to pay with cash",
+    at: "2026-12-02T00:55:00.000Z",
+    words: "Dear Martin, The following lead was generated for Primero Electric and Solar from the SolarQuotes.com.au website.",
+  };
+  const ctx = { ownAddresses: ["sales@x.example"], openDealFor: () => false, labelled: false };
+
+  it("cleans the lists", () => {
+    expect(
+      cleanLeadSenders([{ match: "@SolarQuotes.com.au", source: " SolarQuotes " }, { match: "solarquotes.com.au" }, { match: "nope" }]),
+    ).toEqual([{ match: "solarquotes.com.au", source: "SolarQuotes" }]);
+    expect(cleanIgnoreSenders(["Accounts@Rexel.com.au", "rexel.com.au", "x"])).toEqual(["accounts@rexel.com.au", "rexel.com.au"]);
+    expect(cleanLeadSubjects(["Quote request", "quote REQUEST", "ab"])).toEqual(["Quote request"]);
+  });
+
+  it("matches a lead sender by its domain, a domain under it, or the very address", () => {
+    expect(leadSenderOf(sq, [{ match: "solarquotes.com.au", source: "SolarQuotes" }])?.source).toBe("SolarQuotes");
+    expect(leadSenderOf(sq, [{ match: "noreply@leads.solarquotes.com.au", source: "" }])).not.toBeNull();
+    expect(leadSenderOf(sq, [{ match: "quotes.com.au", source: "" }])).toBeNull();
+  });
+
+  it("reads a provider's no-reply lead once it is on the list, and passes it over as automated before", () => {
+    expect(ruleFor(sq, ctx)).toBe("automated");
+    expect(ruleFor(sq, { ...ctx, leadSenders: [{ match: "solarquotes.com.au", source: "SolarQuotes" }] })).toBeNull();
+    expect(ruleFor(sq, { ...ctx, leadSubjects: ["wants a quote"] })).toBeNull();
+  });
+
+  it("passes over a never-a-lead sender, and anything unlisted when only the lists are read", () => {
+    const supplier = { ...sq, from: { name: "Rexel", email: "accounts@rexel.com.au" }, subject: "Your invoice" };
+    expect(ruleFor(supplier, { ...ctx, ignoreSenders: ["rexel.com.au"] })).toBe("ignored");
+    expect(ruleFor(supplier, { ...ctx, onlyListed: true, leadSubjects: ["quote request"] })).toBe("unlisted");
+    expect(ruleFor(sq, { ...ctx, onlyListed: true, leadSenders: [{ match: "solarquotes.com.au", source: "" }] })).toBeNull();
+  });
+
+  it("tells Sol a listed sender's emails are leads, about the person not the provider", () => {
+    expect(promptFor(sq, "Primero", { match: "solarquotes.com.au", source: "SolarQuotes" })).toContain(
+      "leads from this sender (SolarQuotes)",
+    );
+    expect(promptFor(sq, "Primero")).not.toContain("leads from this sender");
+  });
+
+  it("checks twice a day, at the check times in the market's hours", () => {
+    // A stand-in for the market's clock: UTC as written.
+    const at = (d: Date) => ({ day: d.toISOString().slice(0, 10), hour: d.getUTCHours() });
+    const t = (iso: string) => new Date(iso);
+    expect(checkDue(null, t("2026-12-02T09:00:00Z"), at)).toBe(true);
+    expect(checkDue("2026-12-02T08:05:00Z", t("2026-12-02T12:00:00Z"), at)).toBe(false);
+    expect(checkDue("2026-12-02T08:05:00Z", t("2026-12-02T13:10:00Z"), at)).toBe(true);
+    expect(checkDue("2026-12-02T13:10:00Z", t("2026-12-03T07:00:00Z"), at)).toBe(false);
+    expect(checkDue("2026-12-02T09:00:00Z", t("2026-12-03T07:00:00Z"), at)).toBe(true);
   });
 });

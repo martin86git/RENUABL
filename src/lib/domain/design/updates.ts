@@ -16,6 +16,11 @@ export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-02",
     area: "CRM",
+    words: "Lead inbox: list senders that are always leads, ones that never are, and subject words. It checks twice a day.",
+  },
+  {
+    day: "2026-12-02",
+    area: "CRM",
     words: "Bringing deals in: a stage two pipelines share, such as Installed, is offered under each of them.",
   },
   {

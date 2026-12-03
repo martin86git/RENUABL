@@ -4,10 +4,24 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { ArrowRight, CircleAlert, Inbox, Plus, RefreshCw } from "lucide-react";
-import { KNOWN_CHOICES, KNOWN_WORDS, LOOKBACK_DAYS, runWords, type KnownChoice, type LeadInboxEntry } from "@/lib/domain/design/lead-inbox";
+import {
+  CHECK_TIMES_WORDS,
+  KNOWN_CHOICES,
+  KNOWN_WORDS,
+  LOOKBACK_DAYS,
+  runWords,
+  type KnownChoice,
+  type LeadInboxEntry,
+} from "@/lib/domain/design/lead-inbox";
 import { connectGmailHere } from "@/lib/services/inbox";
 import { checkLeadInbox, loadLeadInbox, saveLeadInbox, type LeadInboxView } from "@/lib/services/lead-inbox";
 import { ui } from "./design-shell";
+import { LeadSourcesFields, type LeadSources } from "./settings-lead-sources";
+
+const NO_SOURCES: LeadSources = { leadSenders: [], ignoreSenders: [], leadSubjects: [], onlyListed: false };
+const sameSources = (a: LeadSources, b: LeadSources) =>
+  JSON.stringify([a.leadSenders, a.ignoreSenders, a.leadSubjects, a.onlyListed]) ===
+  JSON.stringify([b.leadSenders, b.ignoreSenders, b.leadSubjects, b.onlyListed]);
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-AU", {
@@ -31,6 +45,7 @@ export function LeadInboxSettings() {
   const [label, setLabel] = useState("");
   const [giveTo, setGiveTo] = useState("");
   const [known, setKnown] = useState<KnownChoice>("skip");
+  const [sources, setSources] = useState<LeadSources>(NO_SOURCES);
   const [busy, setBusy] = useState<"save" | "check" | "connect" | null>(null);
   const [said, setSaid] = useState<string | null>(null);
 
@@ -48,6 +63,12 @@ export function LeadInboxSettings() {
       setLabel(res.settings.label ?? "");
       setGiveTo(res.settings.giveTo ?? "");
       setKnown(res.settings.known);
+      setSources({
+        leadSenders: res.settings.leadSenders ?? [],
+        ignoreSenders: res.settings.ignoreSenders ?? [],
+        leadSubjects: res.settings.leadSubjects ?? [],
+        onlyListed: res.settings.onlyListed ?? false,
+      });
     });
   }, []);
 
@@ -64,11 +85,14 @@ export function LeadInboxSettings() {
       label: label.trim() || null,
       giveTo: giveTo || null,
       known,
+      ...sources,
     });
     setBusy(null);
     if (!res.ok) return setProblem(res.message);
     setView((v) => (v ? { ...v, settings: res.settings, lastRunAt: res.lastRunAt, lastRun: res.lastRun } : v));
-    setSaid(on && !was ? "Switched on. It checks every ten minutes." : !on && was ? "Switched off." : "Saved.");
+    setSaid(
+      on && !was ? `Switched on. It checks at ${CHECK_TIMES_WORDS} each day, or press Check now.` : !on && was ? "Switched off." : "Saved.",
+    );
   };
 
   /** Connects another Gmail in a small window over the page, then offers it here, chosen. */
@@ -110,16 +134,22 @@ export function LeadInboxSettings() {
     ((s.address !== null && box !== `${s.owner}|${s.address}`) ||
       (label.trim() || null) !== s.label ||
       (giveTo || null) !== s.giveTo ||
-      known !== s.known);
+      known !== s.known ||
+      !sameSources(sources, {
+        leadSenders: s.leadSenders ?? [],
+        ignoreSenders: s.ignoreSenders ?? [],
+        leadSubjects: s.leadSubjects ?? [],
+        onlyListed: s.onlyListed ?? false,
+      }));
 
   return (
     <div className={clsx(ui.page, "max-w-3xl")}>
       <p className={ui.eyebrow}>Settings · CRM</p>
       <h1 className="mt-2 text-[28px] leading-tight tracking-tight text-ink">Lead inbox</h1>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">
-        Choose the mailbox your enquiries arrive in. Every ten minutes Sol reads what&rsquo;s new there and turns each lead into a customer
-        and a deal at Lead, with the email on the deal. He passes over automated emails, your own and spam. An existing customer is never
-        changed.
+        Choose the mailbox your enquiries arrive in. Twice a day, at {CHECK_TIMES_WORDS}, Sol reads what&rsquo;s new there and turns each
+        lead into a customer and a deal at Lead, with the email on the deal. He passes over automated emails, your own and spam. An existing
+        customer is never changed.
       </p>
 
       {!view && !problem && <p className="mt-6 text-sm text-muted">Loading…</p>}
@@ -194,6 +224,7 @@ export function LeadInboxSettings() {
               <p className="mt-1.5 text-xs text-muted">
                 Leave it blank to read everything coming into the inbox. With a label, automated form emails with it are read too.
               </p>
+              <LeadSourcesFields value={sources} onChange={setSources} />
               <div className="mt-5 border-t border-line pt-4" data-lead-happens>
                 <p className="text-[15px] font-medium text-ink">What happens to a lead</p>
                 <p className="mt-2 flex flex-wrap items-center gap-1.5 text-sm text-ink-2">

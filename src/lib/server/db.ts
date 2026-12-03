@@ -1299,6 +1299,11 @@ create index if not exists design_lead_inbox_emails_recent on design_lead_inbox_
 -- What happens to a lead (2 Dec 2026): who each new deal is given to, and an email from someone with an open deal.
 alter table design_lead_inbox add column if not exists give_to text;
 alter table design_lead_inbox add column if not exists when_known text not null default 'skip';
+-- Senders whose emails are leads, each with its lead source, and senders that never are (2 Dec 2026, Martin).
+alter table design_lead_inbox add column if not exists lead_senders jsonb not null default '[]'::jsonb;
+alter table design_lead_inbox add column if not exists ignore_senders jsonb not null default '[]'::jsonb;
+alter table design_lead_inbox add column if not exists lead_subjects jsonb not null default '[]'::jsonb;
+alter table design_lead_inbox add column if not exists only_listed boolean not null default false;
 -- Routines a business builds itself (domain/design/custom-routines.ts), and each one's run on a deal, once a deal.
 create table if not exists design_routines (
   business_id text not null references businesses(id) on delete cascade,

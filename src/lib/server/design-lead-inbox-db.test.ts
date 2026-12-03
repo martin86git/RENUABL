@@ -249,6 +249,77 @@ describe.skipIf(!url)("the lead inbox (database)", () => {
     expect(recent.find((r) => r.id === "own-1")).toMatchObject({ outcome: "skipped", jobId: kim[0].id });
   });
 
+  it("reads a lead provider's no-reply email as a lead with its source, and passes listed senders over unread", async () => {
+    const base = { on: true, owner: A, address: BOX, label: null, giveTo: null, known: "skip" as const };
+    expect(
+      (
+        await li.saveLeadInbox(
+          a,
+          {
+            ...base,
+            leadSenders: [{ match: "solarquotes.com.au", source: "SolarQuotes" }],
+            ignoreSenders: ["rexel.com.au"],
+            leadSubjects: [],
+            onlyListed: false,
+          },
+          A,
+        )
+      ).ok,
+    ).toBe(true);
+    expect((await li.leadInboxOf(a)).settings).toMatchObject({
+      leadSenders: [{ match: "solarquotes.com.au", source: "SolarQuotes" }],
+      ignoreSenders: ["rexel.com.au"],
+    });
+    let read = 0;
+    const run = await li.syncLeadInbox(a, {
+      fetch: async () => [
+        mail(
+          "sq-1",
+          "SolarQuotes <noreply@solarquotes.com.au>",
+          "Liam Gibson in Pakenham wants a quote and wants to pay with cash",
+          "The following lead was generated for Alpha Solar. Name: Liam Gibson. Email: liam@example.com. Phone: 0400 000 001.",
+        ),
+        mail("rx-1", "Rexel <accounts@rexel.com.au>", "Your invoice", "Invoice attached."),
+      ],
+      read: async () => {
+        read++;
+        return reading({ firstName: "Liam", lastName: "Gibson", email: "liam@example.com" });
+      },
+      place: async () => null,
+    });
+    expect(run).toMatchObject({ taken: 1, skipped: 1 });
+    // Only the provider's email was read by Sol: the supplier's was passed over by rule.
+    expect(read).toBe(1);
+    const liam = await db.query<{ source: string }>(
+      `select source from design_customers where business_id = $1 and lower(email) = 'liam@example.com'`,
+      [a],
+    );
+    expect(liam).toEqual([{ source: "SolarQuotes" }]);
+
+    // Reading only the lists: anything else is passed over unread.
+    await li.saveLeadInbox(a, { ...base, leadSenders: [{ match: "solarquotes.com.au", source: "SolarQuotes" }], onlyListed: true }, A);
+    read = 0;
+    const only = await li.syncLeadInbox(a, {
+      fetch: async () => [mail("ol-1", "Olive Other <olive@example.com>", "Hello", "Can you quote me for solar?")],
+      read: async () => {
+        read++;
+        return reading({ firstName: "Olive" });
+      },
+      place: async () => null,
+    });
+    expect(only).toMatchObject({ taken: 0, skipped: 1 });
+    expect(read).toBe(0);
+  });
+
+  it("is due a check twice a day, not on every run of the cron", async () => {
+    // Checked just now: not due again until the next check time.
+    await db.query(`update design_lead_inbox set is_on = true, last_run_at = now() where business_id = $1`, [a]);
+    const now = new Date();
+    const next = await li.leadInboxBusinesses(new Date(now.getTime() + 60_000));
+    expect(next).not.toContain(a);
+    expect(await li.leadInboxBusinesses(new Date(now.getTime() + 25 * 3_600_000))).toContain(a);
+  });
+
   it("says when it is switched off", async () => {
     await li.saveLeadInbox(a, { on: false, owner: A, address: BOX, label: null, giveTo: null, known: "skip" }, A);
     expect((await li.syncLeadInbox(a, { fetch: async () => [] })).problem).toMatch(/switched off/);

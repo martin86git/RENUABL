@@ -11,7 +11,6 @@ import { useState } from "react";
 import clsx from "clsx";
 import { ClipboardList, Forward, Lightbulb, PenLine, Search, Wrench, X, type LucideIcon } from "lucide-react";
 import { SolLibrary } from "./sol-library";
-import { SolEtch } from "./sol-icon";
 import { todayHeading } from "@/lib/domain/design/today-view";
 import { todayInMarket } from "@/lib/domain/market";
 import { SOL_SUGGESTED, SOL_TOPICS, solGreeting, topicOf, type SolTopic } from "@/lib/domain/design/sol-suggest";
@@ -46,10 +45,8 @@ export function SolStart({
   return (
     <div className="flex min-h-full flex-col">
       <div className={clsx("pt-2", compact ? "pb-6" : "pb-10")}>
-        {/* RENUABL's own, not Breeze's (24 Nov 2026, Martin: "more native to renuabl"): Sol's etched brain as on
-            Today's heading (no sun), the day in the figures' face, then the greeting set light. */}
-        <SolEtch className={clsx("text-[#c9ccd3]", compact ? "size-10" : "size-12")} width={1.6} />
-        <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.14em] text-muted" suppressHydrationWarning>
+        {/* 3 Dec 2026, Martin: no brain mark here, "i want it clean": the day, then the greeting. */}
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted" suppressHydrationWarning>
           {todayHeading(todayInMarket())}
         </p>
         <h2
