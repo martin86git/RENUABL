@@ -10,7 +10,14 @@ import { useState } from "react";
 import clsx from "clsx";
 import { Loader2, TriangleAlert } from "lucide-react";
 import {
+  ANSWER_ASK_MAX,
   CALL_AUDIENCES,
+  CALL_DIRECTIONS,
+  DIRECTION_WORDS,
+  USUAL_ANSWER_ASK,
+  answerPreview,
+  type CallDirection,
+  type CallObjective,
   CALL_OBJECTIVES,
   CALL_SETUP_COPY as COPY,
   OBJECTIVE_WORDS,
@@ -42,6 +49,7 @@ export function CallSetupSettings(props: {
   const [name, setName] = useState(props.caller.named ? props.caller.name : "");
   const [draft, setDraft] = useState<CallSetup>(props.setup);
   const [busy, setBusy] = useState(false);
+  const [direction, setDirection] = useState<CallDirection>("calling");
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
 
   const typedName = name.trim();
@@ -117,6 +125,44 @@ export function CallSetupSettings(props: {
       </div>
 
       {sales && (
+        <div role="tablist" aria-label={COPY.direction} className="grid grid-cols-2 rounded-full bg-surface-2 p-0.5">
+          {CALL_DIRECTIONS.map((d) => {
+            const on = direction === d;
+            return (
+              <button
+                key={d}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                title={DIRECTION_WORDS[d].hint}
+                onClick={() => setDirection(d)}
+                className={clsx(
+                  "truncate whitespace-nowrap rounded-full px-2 py-1.5 text-[12px] font-semibold",
+                  on ? "bg-primary text-white shadow-sm" : "text-ink-2 hover:text-ink",
+                )}
+              >
+                {DIRECTION_WORDS[d].label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {sales && direction === "answering" && (
+        <AnsweringFields
+          draft={draft}
+          disabled={!props.editable || busy}
+          onChange={(answering) => change({ answering })}
+          preview={answerPreview({
+            name: typedName || props.caller.name,
+            saidAs: draft.saidAs,
+            business: props.business,
+            ask: draft.answering?.ask ?? "",
+          })}
+        />
+      )}
+
+      {sales && direction === "calling" && (
         <>
           <fieldset disabled={!props.editable || busy}>
             <legend className={label}>{COPY.audience}</legend>
@@ -235,5 +281,78 @@ export function CallSetupSettings(props: {
         <p className="text-xs text-muted">Only an admin can change these.</p>
       )}
     </form>
+  );
+}
+
+/** How it answers a call to the business's number: its first question and what it works towards. */
+function AnsweringFields(props: {
+  draft: CallSetup;
+  disabled: boolean;
+  onChange: (a: { ask: string; objective?: CallObjective }) => void;
+  preview: string;
+}) {
+  const ask = props.draft.answering?.ask ?? "";
+  const objective = cleanObjective(props.draft.answering?.objective);
+  const set = (next: { ask?: string; objective?: CallObjective }) =>
+    props.onChange({ ask: next.ask ?? ask, objective: next.objective ?? objective });
+  return (
+    <>
+      <label className="block">
+        <span className={label}>{COPY.answerAsk}</span>
+        <input
+          value={ask}
+          onChange={(e) => set({ ask: e.target.value })}
+          maxLength={ANSWER_ASK_MAX}
+          disabled={props.disabled}
+          placeholder={USUAL_ANSWER_ASK}
+          title={COPY.answerAskHint}
+          autoComplete="off"
+          className={field}
+        />
+      </label>
+
+      <fieldset disabled={props.disabled}>
+        <legend className={label}>{COPY.answerObjective}</legend>
+        <p className="text-[11px] text-muted">{COPY.objectiveHint}</p>
+        <div role="radiogroup" aria-label={COPY.answerObjective} className="mt-1.5 grid grid-cols-1 gap-1 sm:grid-cols-2">
+          {CALL_OBJECTIVES.map((o) => {
+            const on = objective === o;
+            return (
+              <button
+                key={o}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                title={OBJECTIVE_WORDS[o].hint}
+                onClick={() => !on && set({ objective: o })}
+                className={clsx(
+                  "rounded-lg px-2.5 py-1.5 text-left text-[12px] leading-tight ring-1 transition",
+                  on
+                    ? "bg-primary font-medium text-white ring-primary"
+                    : "bg-surface text-ink-2 ring-line hover:text-ink hover:ring-sun-line",
+                  o === "none" && "sm:col-span-2",
+                )}
+              >
+                {OBJECTIVE_WORDS[o].label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-1 text-[11px] leading-snug text-ink-2">{OBJECTIVE_WORDS[objective].hint}</p>
+      </fieldset>
+
+      <div className="rounded-xl bg-canvas px-3 py-2.5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">{COPY.answerOpening}</p>
+        <p className="mt-1 text-[12.5px] leading-snug text-ink-2">“{props.preview}”</p>
+        {objective !== "none" && (
+          <p className="mt-1.5 text-[11.5px] text-muted">
+            Then works towards: <span className="font-medium text-ink">{OBJECTIVE_WORDS[objective].label.toLowerCase()}</span>
+          </p>
+        )}
+        <p className="mt-1.5 text-[11px] leading-snug text-muted">
+          {COPY.answerWho} {COPY.answerNumber}
+        </p>
+      </div>
+    </>
   );
 }

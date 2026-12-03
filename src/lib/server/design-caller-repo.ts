@@ -312,6 +312,8 @@ export async function scriptFor(
   reason: string | null;
   objective: CallObjective;
   brief: ScriptBrief | null;
+  answerAsk: string | null;
+  answerObjective: CallObjective;
   houseStyle: string[];
   pronounce: Pronunciation[];
 }> {
@@ -335,6 +337,9 @@ export async function scriptFor(
     reason: setup.reason || null,
     objective: setup.objective ?? "none",
     brief: setup.brief ?? null,
+    // How it answers a call coming in (call-setup.ts `Answering`).
+    answerAsk: setup.answering?.ask || null,
+    answerObjective: setup.answering?.objective ?? "none",
     houseStyle: callVoice(prefs.business, prefs.owner),
     pronounce,
   };
