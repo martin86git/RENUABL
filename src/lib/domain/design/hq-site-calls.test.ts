@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanSiteLines } from "./hq";
+import { CALL_BOX, callBoxSize, cleanSiteLines, teamLineWords } from "./hq";
 import { HQ_TABS, callLengthWords, callNumberWords, callsToday, cleanHqTab, endedWords, siteCallState } from "./hq";
 
 const now = new Date("2026-12-03T03:00:00Z");
@@ -42,10 +42,37 @@ describe("the homepage's test calls in RENUABL admin", () => {
     expect(callsToday([{ at: ago(10) }, { at: ago(60 * 23) }, { at: ago(60 * 25) }], now)).toBe(2);
   });
 
-  it("keeps only the two speakers' words", () => {
+  it("keeps the two speakers' words and what staff told the agent", () => {
     expect(
-      cleanSiteLines([{ role: "assistant", text: " Hi " }, { role: "team", text: "x" }, { role: "customer", text: "" }, "junk"]),
-    ).toEqual([{ role: "assistant", text: "Hi" }]);
+      cleanSiteLines([
+        { role: "assistant", text: " Hi " },
+        { role: "team", text: "x" },
+        { role: "customer", text: "" },
+        { role: "nope", text: "y" },
+        "junk",
+      ]),
+    ).toEqual([
+      { role: "assistant", text: "Hi" },
+      { role: "team", text: "x" },
+    ]);
     expect(cleanSiteLines(null)).toEqual([]);
+  });
+});
+
+describe("the live call box's size (3 Dec 2026)", () => {
+  const big = { width: 1600, height: 1000 };
+  it("starts larger, and keeps a dragged size inside the window", () => {
+    expect(callBoxSize(null, big)).toEqual({ width: CALL_BOX.width, height: CALL_BOX.height });
+    expect(callBoxSize({ width: 900, height: 500 }, big)).toEqual({ width: 900, height: 500 });
+    expect(callBoxSize({ width: 100, height: 50 }, big)).toEqual({ width: CALL_BOX.minWidth, height: CALL_BOX.minHeight });
+    expect(callBoxSize({ width: 5000, height: 5000 }, big)).toEqual({
+      width: 1600 - CALL_BOX.margin,
+      height: 1000 - 120 - CALL_BOX.margin,
+    });
+    expect(callBoxSize({ width: "x" }, big).width).toBe(CALL_BOX.width);
+  });
+  it("words what staff told the agent", () => {
+    expect(teamLineWords({ role: "team", text: "mention the free month" }, "Gary")).toBe("You told Gary: mention the free month");
+    expect(teamLineWords({ role: "team-say", text: "Hi" }, null)).toBe("You had it say: Hi");
   });
 });

@@ -2153,6 +2153,7 @@ alter table site_calls add column if not exists live_status text;
 alter table site_calls add column if not exists started_at timestamptz;
 alter table site_calls add column if not exists lines jsonb not null default '[]'::jsonb;
 alter table site_calls add column if not exists partial jsonb;
+alter table site_calls add column if not exists control_url text;
 `;
 
 async function ensureSchema() {

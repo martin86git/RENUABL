@@ -39,9 +39,11 @@ export async function hqSiteCalls(): Promise<HqSiteCall[]> {
     started_at: Date | string | null;
     lines: unknown;
     partial: unknown;
+    steerable: boolean;
   }>(
     `select id, created_at, mobile, mobile_tail, agent, ended_at, seconds, ended_reason, summary, transcript, booked_at,
-            live_status, started_at, lines, partial
+            live_status, started_at, lines, partial,
+            (control_url is not null and live_status = 'in-progress' and ended_at is null) as steerable
        from site_calls order by created_at desc limit 200`,
   );
   return rows.map((r) => ({
@@ -60,6 +62,7 @@ export async function hqSiteCalls(): Promise<HqSiteCall[]> {
     startedAt: r.started_at ? new Date(r.started_at).toISOString() : null,
     lines: cleanSiteLines(r.lines),
     partial: cleanSiteLine(r.partial),
+    canSteer: r.steerable === true,
   }));
 }
 

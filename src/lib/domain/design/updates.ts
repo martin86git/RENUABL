@@ -16,6 +16,11 @@ export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-03",
     area: "RENUABL admin",
+    words: "The live test call opens larger, can be resized, and has a box on its left to tell the agent what to mention.",
+  },
+  {
+    day: "2026-12-03",
+    area: "RENUABL admin",
     words: "Test calls from the homepage show on their own tab as they ring, with how each ended, its summary and what was said.",
   },
   {
