@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import clsx from "clsx";
-import { ArrowRight, Check, Menu, MessagesSquare, PencilRuler, ReceiptText, X } from "lucide-react";
-import { BrandEyebrow, Sunrise } from "./business-brand";
+import { ArrowRight, Menu, MessagesSquare, PencilRuler, ReceiptText, X } from "lucide-react";
+import { Sunrise } from "./business-brand";
 import { LivingHero } from "./living-hero";
 import { BrainSlide } from "./brain-slide";
 import { LiveSun } from "./live-sun";
@@ -13,10 +13,7 @@ import { InterfaceSlide } from "./interface-slide";
 import { DemoRequestButton } from "./demo-request";
 import { VoiceSlide } from "./voice-slide";
 import { Wordmark } from "@/components/ui/primitives";
-import { ENTERPRISE_FROM, TOKEN_PACKS, packWords } from "@/lib/domain/design/plans";
-import { CLOSING, FAQ, LOGO_LINE, PRICING, SALES_HERO, STICKY, WHAT_IS } from "@/lib/domain/design/sales-page";
-import { askSales } from "@/lib/services/billing";
-import { trackEvent } from "@/lib/services/site-analytics";
+import { CLOSING, FAQ, LOGO_LINE, SALES_HERO, STICKY, WHAT_IS } from "@/lib/domain/design/sales-page";
 import { Reveal } from "./front-hero";
 
 /**
@@ -40,7 +37,6 @@ export function SalesPage({ notice, signedIn = false }: { notice?: string | null
       <DesignerSlide />
       <VoiceSlide signedIn={signedIn} />
       <InterfaceSlide />
-      <Pricing />
       <Faq />
       <Closing />
       <StickySignUp />
@@ -103,8 +99,6 @@ function WhatIs() {
 
 const WHAT_ICONS = [MessagesSquare, PencilRuler, ReceiptText] as const;
 
-const TEAM_ORDER = ["designer", "sol", "voice", "marketing", "payments"] as const;
-
 /** The page's sections, behind the top bar's menu (17 Nov 2026, Martin: the titles across the bar go into a menu). */
 const PAGE_LINKS = [
   { href: "#start", label: "Overview" },
@@ -113,7 +107,6 @@ const PAGE_LINKS = [
   { href: "#designer", label: "AI-assisted design" },
   { href: "#voice", label: "Voice assistant" },
   { href: "#interface", label: "The interface" },
-  { href: "#pricing", label: "Pricing" },
   { href: "/sol", label: "Setting up Sol" },
 ] as const;
 
@@ -366,262 +359,6 @@ function StickySignUp() {
           <span className="block h-full origin-left bg-sun-line" style={{ transform: `scaleX(${read})` }} />
         </span>
       </div>
-    </div>
-  );
-}
-
-/**
- * The pricing, as a software pricing page (3 Nov 2026, Martin): Monthly and the 12-month plan side by side with
- * Enterprise, nothing crossed out. Each plan's Get started goes to /get-started, which makes the account first; the
- * 12-month plan is then chosen in Billing (it can't be bought at sign-up). Figures from `plans.ts` through `PRICING`.
- */
-function Pricing() {
-  return (
-    <section id="pricing" className="snap-start scroll-mt-16 px-5 py-20 lg:px-8 lg:py-12" aria-labelledby="pricing-title">
-      <Reveal className="mx-auto w-full max-w-7xl">
-        <div className="text-center">
-          <BrandEyebrow>{PRICING.eyebrow}</BrandEyebrow>
-          <h2 id="pricing-title" className="mt-4 text-[clamp(32px,3.6vw,48px)] font-semibold leading-[1] tracking-[-0.035em]">
-            {PRICING.headline}
-          </h2>
-          <p className="mx-auto mt-3 max-w-xl text-[16px] text-ink-2">{PRICING.sub}</p>
-        </div>
-
-        {/*
-          Three even cards, as xAI prices Grok Bot (16 Nov 2026, Martin: "i love the way they make the $30 pricing look so
-          cheap"): the price large, one button, then what it includes, each plan building on the one before.
-        */}
-        {/* Smaller, so the heading and the three cards are seen in one screen (18 Nov 2026, Martin), and in colour: the
-            12-month plan dark with the sun's glow and what it saves, the ticks and its button in the signal orange. */}
-        <div className="mt-8 grid gap-4 lg:grid-cols-3">
-          {PRICING.plans.map((p) => (
-            <PlanCard
-              key={p.key}
-              name={p.name}
-              price={p.price}
-              per={PRICING.perShort}
-              note={p.note}
-              listHead={p.listHead}
-              list={"list" in p ? p.list : PRICING.includes}
-              featured={p.featured}
-              badge={"badge" in p ? p.badge : undefined}
-            >
-              {
-                <Link
-                  href="/get-started"
-                  className={clsx(
-                    "inline-flex items-center justify-center",
-                    "h-11 w-full rounded-full text-[15px] font-semibold text-white hover:brightness-110",
-                    p.featured ? "bg-sun-line shadow-[0_10px_30px_-10px_rgba(255,90,31,0.7)]" : "bg-primary",
-                  )}
-                >
-                  {SALES_HERO.cta}
-                </Link>
-              }
-            </PlanCard>
-          ))}
-          <Enterprise />
-        </div>
-
-        <p className="mt-4 text-center text-[13px] text-ink-2">{PRICING.firstMonth}</p>
-
-        {/* Then the team, each priced on its own (21 Nov 2026, Martin): the two AI cards large across the top, the voice
-            team dark with the sun's glow, then the designer, marketing and checkout. */}
-        <div className="mt-20 text-center">
-          <p className="text-[clamp(26px,2.8vw,36px)] font-semibold leading-[1.05] tracking-[-0.03em]">{PRICING.addOnsTitle}</p>
-          <p className="mx-auto mt-3 max-w-2xl text-[15px] text-ink-2">{PRICING.addOnsSub}</p>
-        </div>
-        <div className="mt-8 grid gap-4 lg:grid-cols-6">
-          {/* The designer and Sol lead (1 Dec 2026, Martin: the page leads on AI-assisted design); the voice assistant after. */}
-          {TEAM_ORDER.map((key) => PRICING.team.find((t) => t.key === key))
-            .filter((t): t is (typeof PRICING.team)[number] => Boolean(t))
-            .map((t, i) => (
-              <TeamCard key={t.key} card={t} wide={i < 2} dark={t.key === "designer"} />
-            ))}
-        </div>
-        <p className="mt-5 flex flex-wrap justify-center gap-2 text-[12px] text-ink-2">
-          <span className="py-1">Designer credit packs:</span>
-          {TOKEN_PACKS.map((p) => (
-            <span key={p} className="rounded-full bg-surface px-3 py-1 tabular-nums ring-1 ring-line">
-              {packWords(p)}
-            </span>
-          ))}
-        </p>
-        <p className="mx-auto mt-6 max-w-2xl text-center text-[13px] leading-relaxed text-muted">{PRICING.start}</p>
-      </Reveal>
-    </section>
-  );
-}
-
-function Enterprise() {
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: "", business: "", email: "", mobile: "", users: String(ENTERPRISE_FROM), note: "" });
-  const [state, setState] = useState<{ ok: boolean; message: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-    setForm({ ...form, [k]: e.target.value });
-  const go = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    const a = await askSales(form);
-    if (a.ok) trackEvent("enterprise-sent");
-    setBusy(false);
-    setState({ ok: a.ok, message: a.message ?? "" });
-  };
-  const input = "block h-11 w-full rounded-xl border border-line bg-surface px-3 text-[16px] outline-none focus:border-ink-2";
-  return (
-    <PlanCard
-      name={PRICING.enterprise.title}
-      price={PRICING.enterprise.price}
-      note={`${PRICING.enterprise.lead}. ${PRICING.enterprise.note}`}
-      listHead={PRICING.enterprise.listHead}
-      list={PRICING.enterprise.list}
-    >
-      {state?.ok ? (
-        <p className="text-[15px] text-positive">{state.message}</p>
-      ) : open ? (
-        <form onSubmit={(e) => void go(e)} className="space-y-2.5 text-ink">
-          <input className={input} placeholder="Your name" required value={form.name} onChange={set("name")} />
-          <input className={input} placeholder="Business" required value={form.business} onChange={set("business")} />
-          <input className={input} placeholder="Work email" type="email" required value={form.email} onChange={set("email")} />
-          <input className={input} placeholder="Mobile" type="tel" value={form.mobile} onChange={set("mobile")} />
-          <label className="block text-[13px] text-ink-2">
-            How many users?
-            <input className={clsx(input, "mt-1")} type="number" min={1} value={form.users} onChange={set("users")} />
-          </label>
-          <textarea
-            className={clsx(input, "h-20 py-2")}
-            placeholder="Anything we should know (optional)"
-            value={form.note}
-            onChange={set("note")}
-          />
-          <button disabled={busy} className="h-11 w-full rounded-full bg-primary text-[15px] font-medium text-white hover:brightness-110">
-            {busy ? "Sending…" : PRICING.enterprise.cta}
-          </button>
-          {state && !state.ok && <p className="text-sm text-danger">{state.message}</p>}
-        </form>
-      ) : (
-        <button
-          onClick={() => setOpen(true)}
-          className="h-11 w-full rounded-full bg-surface text-[15px] font-semibold text-ink ring-1 ring-line-strong hover:bg-canvas"
-        >
-          {PRICING.enterprise.cta}
-        </button>
-      )}
-    </PlanCard>
-  );
-}
-
-/** One plan, as xAI sets theirs out: its name, the price large with what it's per, a line, the button, what it includes.
- * The featured plan is dark with the sun's glow behind its price and what it saves in a pill. */
-function PlanCard({
-  name,
-  price,
-  per,
-  note,
-  listHead,
-  list,
-  featured = false,
-  badge,
-  children,
-}: {
-  name: string;
-  price: string;
-  per?: string;
-  note: string;
-  listHead: string;
-  list: readonly string[];
-  featured?: boolean;
-  badge?: string;
-  children: React.ReactNode;
-}) {
-  const quiet = featured ? "text-white/65" : "text-ink-2";
-  return (
-    <div
-      className={clsx(
-        "relative isolate flex flex-col overflow-hidden rounded-[28px] p-6 sm:p-7",
-        featured ? "bg-[#0b0b0c] text-white shadow-[0_30px_70px_-30px_rgba(255,90,31,0.45)]" : "bg-surface ring-1 ring-line",
-      )}
-    >
-      {featured && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -right-20 -top-24 -z-10 size-72 rounded-full bg-[radial-gradient(circle,rgba(255,110,40,0.55)_0%,rgba(255,90,31,0.18)_40%,transparent_70%)]"
-        />
-      )}
-      <div className="flex h-7 items-center justify-between gap-3">
-        <p className={clsx("text-[14px] font-medium", quiet)}>{name}</p>
-        {badge && (
-          <span className="rounded-full bg-sun-line/15 px-2.5 py-1 text-[12px] font-semibold text-sun-line ring-1 ring-sun-line/40">
-            {badge}
-          </span>
-        )}
-      </div>
-      <p className="mt-4 flex items-baseline gap-2">
-        <span
-          className={clsx(
-            "text-[clamp(36px,3.2vw,48px)] font-semibold leading-none tracking-[-0.04em]",
-            price.startsWith("$") && "tabular-nums",
-          )}
-        >
-          {price}
-        </span>
-        {per && <span className={clsx("text-[14px]", quiet)}>{per}</span>}
-      </p>
-      <p className={clsx("mt-2 min-h-[2.9em] text-[14px] leading-[1.45]", quiet)}>{note}</p>
-      <div className="mt-4">{children}</div>
-      <p className="mt-6 text-[14px] font-semibold">{listHead}</p>
-      <ul className="mt-3 space-y-2">
-        {list.map((l) => (
-          <li key={l} className={clsx("flex gap-2.5 text-[14px] leading-snug", quiet)}>
-            <Check className="mt-0.5 size-4 shrink-0 text-sun-line" aria-hidden />
-            {l}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/** One member of the team you can add: what it is, its price and how it's charged, what it does. */
-function TeamCard({ card, wide, dark }: { card: (typeof PRICING.team)[number]; wide: boolean; dark: boolean }) {
-  const quiet = dark ? "text-white/65" : "text-ink-2";
-  return (
-    <div
-      className={clsx(
-        "relative isolate flex flex-col overflow-hidden rounded-[28px] p-6 sm:p-7",
-        wide ? "lg:col-span-3" : "lg:col-span-2",
-        dark ? "bg-[#0b0b0c] text-white shadow-[0_30px_70px_-30px_rgba(255,90,31,0.45)]" : "bg-surface ring-1 ring-line",
-      )}
-    >
-      {dark && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -right-20 -top-24 -z-10 size-72 rounded-full bg-[radial-gradient(circle,rgba(255,110,40,0.5)_0%,rgba(255,90,31,0.16)_40%,transparent_70%)]"
-        />
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className={clsx("text-[13px] font-medium uppercase tracking-[0.08em]", quiet)}>{card.label}</p>
-        <span className="rounded-full bg-sun-line/12 px-2.5 py-1 text-[12px] font-semibold text-sun-line ring-1 ring-sun-line/35">
-          {card.how}
-        </span>
-      </div>
-      <h3 className={clsx("mt-3 font-semibold leading-[1.05] tracking-[-0.03em]", wide ? "text-[clamp(26px,2.4vw,32px)]" : "text-[22px]")}>
-        {card.title}
-      </h3>
-      <p className="mt-4 flex items-baseline gap-2">
-        <span className="text-[clamp(30px,2.6vw,40px)] font-semibold leading-none tracking-[-0.04em] tabular-nums">{card.price}</span>
-        <span className={clsx("text-[14px]", quiet)}>{card.per}</span>
-      </p>
-      <p className={clsx("mt-3 text-[14px] leading-[1.5]", quiet)}>{card.body}</p>
-      <ul className={clsx("mt-5 grid gap-2", wide && "sm:grid-cols-2")}>
-        {card.list.map((l) => (
-          <li key={l} className={clsx("flex gap-2.5 text-[14px] leading-snug", quiet)}>
-            <Check className="mt-0.5 size-4 shrink-0 text-sun-line" aria-hidden />
-            {l}
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
