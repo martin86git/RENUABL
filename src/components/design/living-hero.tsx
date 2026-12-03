@@ -38,28 +38,41 @@ export function useMotionOk() {
 }
 
 /** Types each line out, holds it, then the next; `busy` while typing. */
-export function useSaying(lines: readonly string[], live: boolean, offset: number, hold = 3200) {
+export function useSaying(
+  lines: readonly string[],
+  live: boolean,
+  offset: number,
+  hold = 3200,
+  { speed = 26, erase = false }: { speed?: number; erase?: boolean } = {},
+) {
   const [state, setState] = useState({ line: 0, n: -1 });
   useEffect(() => {
     if (!live) return;
     let line = 0;
     let n = 0;
     let timer = 0;
+    const next = () => {
+      line = (line + 1) % lines.length;
+      n = 0;
+      setState({ line, n: 0 });
+      timer = window.setTimeout(step, 450);
+    };
+    // Backspaced a letter at a time before the next line, as if typed (2 Dec 2026, Martin: "it should appear as typing").
+    const back = () => {
+      n -= 1;
+      setState({ line, n: Math.max(n, 0) });
+      if (n > 0) timer = window.setTimeout(back, 35);
+      else next();
+    };
     const step = () => {
       n += 1;
       setState({ line, n });
-      if (n < lines[line].length) timer = window.setTimeout(step, 26);
-      else
-        timer = window.setTimeout(() => {
-          line = (line + 1) % lines.length;
-          n = 0;
-          setState({ line, n: 0 });
-          timer = window.setTimeout(step, 450);
-        }, hold);
+      if (n < lines[line].length) timer = window.setTimeout(step, speed);
+      else timer = window.setTimeout(erase ? back : next, hold);
     };
     timer = window.setTimeout(step, 500 + offset);
     return () => window.clearTimeout(timer);
-  }, [lines, live, offset, hold]);
+  }, [lines, live, offset, hold, speed, erase]);
   const text = lines[state.line];
   const shown = state.n < 0 ? text : text.slice(0, state.n);
   return { shown, busy: state.n >= 0 && state.n < text.length };
@@ -358,13 +371,13 @@ export function LivingHero() {
 function HeroSol({ live }: { live: boolean }) {
   const root = useRef<HTMLDivElement | null>(null);
   const lean = useLean(root, live, 10);
-  const sol = useSaying(SALES_HERO.covers, live, 700, 1800);
+  const sol = useSaying(SALES_HERO.covers, live, 700, 1600, { speed: 75, erase: true });
   return (
     <div ref={root} className="relative mt-6 flex flex-col items-center sm:hidden">
       <LiveStyles />
       <div className="relative">
         <div aria-live="polite" className="relative z-[2] mb-4 [&>div]:w-[15rem] [&_p]:min-h-0">
-          <Bubble who="sol" text={sol.shown} busy={sol.busy} tail="down" />
+          <Bubble who="sol" text={sol.shown} busy={live} tail="down" />
         </div>
         <BigSol busy={sol.busy} lean={lean} className="mx-auto size-32" />
         <Horizon solid className="top-[80%] w-[420vw]" />
