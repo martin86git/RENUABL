@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import clsx from "clsx";
-import { ArrowRight, Menu, MessagesSquare, PencilRuler, ReceiptText, X } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Menu, MessagesSquare, PencilRuler, PlugZap, X } from "lucide-react";
 import { Sunrise } from "./business-brand";
 import { LivingHero } from "./living-hero";
 import { BrainSlide } from "./brain-slide";
+import { AiSwitches } from "./hero-ai-panel";
 import { LiveSun } from "./live-sun";
 import { DesignerSlide } from "./designer-slide";
 import { InterfaceSlide } from "./interface-slide";
@@ -33,6 +34,7 @@ export function SalesPage({ notice, signedIn = false }: { notice?: string | null
           (their slides are kept). Don't add folds back without asking. */}
       <LivingHero />
       <WhatIs />
+      <AiSwitches />
       <BrainSlide />
       <DesignerSlide />
       <VoiceSlide signedIn={signedIn} />
@@ -78,7 +80,7 @@ function WhatIs() {
             {WHAT_IS.chip}
           </span>
         </div>
-        {/* The three things the brain does for them, one a line (2 Dec 2026, Martin). */}
+        {/* The four things it does for them, one a line (3 Dec 2026, Martin). */}
         <ul className="mx-auto mt-8 grid max-w-xl gap-3 text-left">
           {WHAT_IS.points.map((p, i) => {
             const Icon = WHAT_ICONS[i];
@@ -97,12 +99,13 @@ function WhatIs() {
   );
 }
 
-const WHAT_ICONS = [MessagesSquare, PencilRuler, ReceiptText] as const;
+const WHAT_ICONS = [MessagesSquare, PencilRuler, PlugZap, BookOpenCheck] as const;
 
 /** The page's sections, behind the top bar's menu (17 Nov 2026, Martin: the titles across the bar go into a menu). */
 const PAGE_LINKS = [
   { href: "#start", label: "Overview" },
-  { href: "#what", label: "What is RENUABL?" },
+  { href: "#what", label: "The all-in-one platform" },
+  { href: "#switches", label: "Switch on the AI you need" },
   { href: "#brain", label: "A brain and a voice" },
   { href: "#designer", label: "AI-assisted design" },
   { href: "#voice", label: "Voice assistant" },

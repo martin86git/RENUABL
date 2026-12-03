@@ -134,7 +134,8 @@ export const VOICE_AGENTS = [
  * none it can show yet.
  */
 export const WHAT_IS = {
-  headline: "What is RENUABL?",
+  /** 3 Dec 2026, Martin: "remove what is Renuabl - and change the title". */
+  headline: "The All-in-One platform for Solar Retailers and Installers.",
   body: "Software for solar retailers and installers. Design on today's roof photo with AI beside you, and the quote and proposal build as you go. Deals, orders, installs and service sit in one place.",
   chip: "Powered by AI",
   /**
@@ -143,7 +144,16 @@ export const WHAT_IS = {
    * Each kept true: Sol answers customers only where the business switches it on, the invoice goes through the
    * business's own Xero, and the grid connection is readied, not lodged.
    */
-  points: ["Keeps your customers answered.", "Prices the system as you design.", "Raises your invoices and readies your grid connections."],
+  /*
+   * 3 Dec 2026, Martin's four. "Helps you answer" for technical enquiries: Sol and Technical AI draft and look up the
+   * answer, a person sends it.
+   */
+  points: [
+    "Keeps your customers answered.",
+    "Enhanced system design.",
+    "Readies your grid connections.",
+    "Helps you answer technical service enquiries.",
+  ],
 } as const;
 
 /** The line under the logo in the page's top bar (27 Nov 2026, Martin's words). */
@@ -1221,55 +1231,19 @@ export const CLOSING = {
  * when on, shows an example of what it does: example data, the number from the range set aside for fiction.
  */
 export const HERO_AI = {
-  title: "Your AI",
-  note: "Switch on what you need",
-  example: "Example",
-  addOn: "Add-on",
   /**
-   * 2 Dec 2026, Martin's second list ("marketing ai… System Designer AI… Admin. ai (your receptionist / office admin
-   * handles emails)… admin voice ai (your receptions handles calls)"), Technical kept. Worded to be true: Admin AI reads
-   * the inbox for leads and drafts replies and follow-ups (it sends Sol's follow-ups only where a business switches them
-   * on); voice and marketing are paid add-ons and say so.
+   * Its own fold, the third (3 Dec 2026, Martin, from Paperclip's "Everything you need to run a team of agents.": a page
+   * title that speaks to the switches; each row just its outcome, "the text in the toggles area is all too busy").
    */
+  headline: "Everything you need to make running your business simpler.",
+  sub: "Switch on the AI you need.",
+  addOn: "Add-on",
   rows: [
-    {
-      key: "design",
-      name: "System Designer AI",
-      line: "Prices the system as you draw",
-      on: true,
-      shows: "14 panels on the north face · 6.65 kW · priced as you draw",
-    },
-    {
-      key: "admin",
-      name: "Admin AI",
-      who: "Sol, your AI assistant",
-      line: "Reads your inbox for new leads, drafts your replies and follow-ups",
-      on: true,
-      shows: "New enquiry from Jo in Rowville, added as a lead. A reply is drafted for you.",
-    },
-    {
-      key: "voice",
-      name: "Admin Voice AI",
-      line: "Your receptionist: answers your calls and books call-backs",
-      on: false,
-      addOn: true,
-      shows: "Call from 0491 570 156 · call-back booked for Thursday at 2 pm",
-    },
-    {
-      key: "marketing",
-      name: "Marketing AI",
-      line: "Custom proposals and marketing emails, written with you",
-      on: false,
-      addOn: true,
-      shows: "Battery offer email drafted for 412 past customers, ready for you to check",
-    },
-    {
-      key: "technical",
-      name: "Technical AI",
-      line: "Datasheets, standards and stringing, answered in seconds",
-      on: false,
-      shows: "Two strings of 7, both inside the inverter's limits on the coldest morning",
-    },
+    { key: "design", name: "System Designer AI", line: "AI system design", on: true },
+    { key: "admin", name: "Admin AI", line: "Drafts your email replies", on: true },
+    { key: "voice", name: "Admin Voice AI", line: "Takes calls and customer enquiries", on: false, addOn: true },
+    { key: "marketing", name: "Marketing AI", line: "Custom proposals", on: false, addOn: true },
+    { key: "technical", name: "Technical AI", line: "Answers technical questions", on: false },
   ],
 } as const;
 
@@ -1297,12 +1271,12 @@ export function salesCopy(): string[] {
   return [
     ...Object.values(STICKY),
     ...Object.values(SALES_HERO).flat(),
-    HERO_AI.title,
-    HERO_AI.note,
+    HERO_AI.headline,
+    HERO_AI.sub,
     HERO_AI.addOn,
     ...BRAIN.headline,
     BRAIN.sub,
-    ...HERO_AI.rows.flatMap((r) => [r.name, r.line, r.shows, "who" in r ? r.who : ""]),
+    ...HERO_AI.rows.flatMap((r) => [r.name, r.line]),
     WHAT_IS.headline,
     WHAT_IS.body,
     WHAT_IS.chip,
