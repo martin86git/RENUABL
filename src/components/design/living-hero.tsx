@@ -10,7 +10,6 @@ import { Sunrise } from "./business-brand";
 import { SolMark } from "./sol-sun";
 import { LiveSun } from "./live-sun";
 import { RayStyles } from "./rays";
-import { HeroAiPanel } from "./hero-ai-panel";
 import { DemoRequestButton } from "./demo-request";
 
 /**
@@ -334,17 +333,18 @@ export function LivingHero() {
       <Sunrise light />
       {/* The glow fades into the page at the foot, so What is RENUABL? reads as part of the same flow (1 Dec 2026, Martin). */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-32 bg-gradient-to-b from-transparent to-canvas" />
-      <div className="relative z-[2] mx-auto grid w-full max-w-[76rem] items-center gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-        <div className="text-center lg:text-left">
+      {/* The AI switches are their own fold now, the third (3 Dec 2026, Martin), so the hero is centred with Sol under it. */}
+      <div className="relative z-[2] mx-auto w-full max-w-[60rem]">
+        <div className="text-center">
           <h1 id="hero" className="text-balance text-[clamp(36px,4.4vw,76px)] font-semibold leading-[1.02] tracking-[-0.04em]">
             <span className="block">{SALES_HERO.headline[0]}</span>
             <span className="mt-1 block text-sun-line">{SALES_HERO.headline[1]}</span>
           </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-balance text-[clamp(17px,1.5vw,22px)] leading-snug text-ink-2 lg:mx-0">
+          <p className="mx-auto mt-6 max-w-2xl text-balance text-[clamp(17px,1.5vw,22px)] leading-snug text-ink-2">
             <span className="block">{SALES_HERO.subLines[0]}</span>
             <span className="block">{SALES_HERO.subLines[1]}</span>
           </p>
-          <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
+          <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
             <Link
               href="/get-started"
               className="inline-flex h-12 items-center gap-2 rounded-full bg-sun-line px-7 text-[16px] font-semibold text-white shadow-lift hover:brightness-105"
@@ -354,9 +354,6 @@ export function LivingHero() {
             <DemoRequestButton auto />
           </div>
           <HeroSol live={live} />
-        </div>
-        <div className="relative z-[2] flex justify-center lg:justify-end">
-          <HeroAiPanel live={live} />
         </div>
       </div>
     </section>
@@ -373,18 +370,15 @@ function HeroSol({ live }: { live: boolean }) {
   const lean = useLean(root, live, 10);
   const sol = useSaying(SALES_HERO.covers, live, 700, 1600, { speed: 75, erase: true });
   return (
-    <div ref={root} className="relative mt-6 flex flex-col items-center sm:hidden">
+    <div ref={root} className="relative mt-6 flex flex-col items-center sm:mt-10">
       <LiveStyles />
       <div className="relative">
         <div aria-live="polite" className="relative z-[2] mb-4 [&>div]:w-[15rem] [&_p]:min-h-0">
           <Bubble who="sol" text={sol.shown} busy={live} tail="down" />
         </div>
-        <BigSol busy={sol.busy} lean={lean} className="mx-auto size-32" />
+        <BigSol busy={sol.busy} lean={lean} className="mx-auto size-32 sm:size-40" />
         <Horizon solid className="top-[80%] w-[420vw]" />
       </div>
-      <p className="relative z-[2] mt-5 text-[14px] text-muted">
-        <span className="font-medium text-ink">Sol</span> · {HERO_LIVE.jobs.sol}
-      </p>
     </div>
   );
 }

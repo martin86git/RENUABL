@@ -3,17 +3,18 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import clsx from "clsx";
-import { ArrowRight, Menu, MessagesSquare, PencilRuler, ReceiptText, X } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Menu, MessagesSquare, MonitorSmartphone, PencilRuler, PlugZap, X } from "lucide-react";
 import { Sunrise } from "./business-brand";
 import { LivingHero } from "./living-hero";
 import { BrainSlide } from "./brain-slide";
+import { AiSwitches } from "./hero-ai-panel";
 import { LiveSun } from "./live-sun";
 import { DesignerSlide } from "./designer-slide";
 import { InterfaceSlide } from "./interface-slide";
 import { DemoRequestButton } from "./demo-request";
 import { VoiceSlide } from "./voice-slide";
 import { Wordmark } from "@/components/ui/primitives";
-import { CLOSING, FAQ, LOGO_LINE, SALES_HERO, STICKY, WHAT_IS } from "@/lib/domain/design/sales-page";
+import { CLOSING, FAQ, LOGO_LINE, ON_THE_GO, SALES_HERO, STICKY, WHAT_IS } from "@/lib/domain/design/sales-page";
 import { Reveal } from "./front-hero";
 
 /**
@@ -33,6 +34,8 @@ export function SalesPage({ notice, signedIn = false }: { notice?: string | null
           (their slides are kept). Don't add folds back without asking. */}
       <LivingHero />
       <WhatIs />
+      <AiSwitches />
+      <OnTheGo />
       <BrainSlide />
       <DesignerSlide />
       <VoiceSlide signedIn={signedIn} />
@@ -59,18 +62,56 @@ export function SalesPage({ notice, signedIn = false }: { notice?: string | null
 }
 
 /**
+ * Manage on the go (3 Dec 2026, Martin): after the AI switches, the product on a phone, three real screens with a title
+ * and a line each. Copy in `ON_THE_GO`.
+ */
+function OnTheGo() {
+  return (
+    <section
+      id="go"
+      aria-labelledby="go-head"
+      className="snap-start px-5 pb-16 pt-6 lg:px-8 lg:pb-24 lg:flex lg:min-h-[calc(100dvh-4rem)] lg:flex-col lg:justify-center"
+    >
+      <div className="mx-auto max-w-6xl">
+        <h2 id="go-head" className="text-balance text-center text-[clamp(30px,3.6vw,52px)] font-semibold leading-[1.04] tracking-[-0.04em]">
+          {ON_THE_GO.headline}
+        </h2>
+        <p className="mt-3 text-center text-[clamp(16px,1.3vw,19px)] text-ink-2">{ON_THE_GO.sub}</p>
+        <ul className="mt-10 grid gap-12 sm:grid-cols-3 sm:gap-6 lg:gap-10">
+          {ON_THE_GO.items.map((it) => (
+            <li key={it.key} className="grid grid-rows-[1fr_auto] justify-items-center text-center">
+              <div className="w-full max-w-[16rem] self-end overflow-hidden rounded-[2.2rem] bg-ink p-2 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.45)]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={it.shot} alt={it.alt} loading="lazy" className="block w-full rounded-[1.7rem]" />
+              </div>
+              <div>
+                <h3 className="mt-6 text-[clamp(19px,1.6vw,23px)] font-semibold tracking-[-0.02em]">{it.title}</h3>
+                <p className="mt-2 max-w-[19rem] text-[15px] leading-relaxed text-ink-2">{it.body}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/**
  * What RENUABL is (1 Dec 2026, Martin, from HubSpot's "What is HubSpot?"): a heading, one plain paragraph, what it covers
  * and a quiet Powered by AI chip. Copy in `WHAT_IS`.
  */
 function WhatIs() {
   return (
-    <section id="what" aria-labelledby="what-head" className="snap-start px-5 pb-14 pt-4 lg:px-8 lg:pb-20 lg:pt-6">
+    <section
+      id="what"
+      aria-labelledby="what-head"
+      className="snap-start px-5 pb-14 pt-4 lg:px-8 lg:pb-20 lg:pt-6 lg:flex lg:min-h-[calc(100dvh-4rem)] lg:flex-col lg:justify-center"
+    >
       <div className="mx-auto max-w-2xl text-center">
         <h2 id="what-head" className="text-[clamp(26px,2.6vw,36px)] font-semibold leading-tight tracking-[-0.03em]">
           {WHAT_IS.headline}
         </h2>
-        <p className="mx-auto mt-3 max-w-xl text-[clamp(16px,1.2vw,18px)] leading-relaxed text-ink-2">{WHAT_IS.body}</p>
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3.5 py-1.5 text-[13px] font-medium ring-1 ring-line">
             <span aria-hidden className="text-sun-line">
               ✦
@@ -78,7 +119,7 @@ function WhatIs() {
             {WHAT_IS.chip}
           </span>
         </div>
-        {/* The three things the brain does for them, one a line (2 Dec 2026, Martin). */}
+        {/* The five things it does for them, one a line (3 Dec 2026, Martin). */}
         <ul className="mx-auto mt-8 grid max-w-xl gap-3 text-left">
           {WHAT_IS.points.map((p, i) => {
             const Icon = WHAT_ICONS[i];
@@ -97,12 +138,14 @@ function WhatIs() {
   );
 }
 
-const WHAT_ICONS = [MessagesSquare, PencilRuler, ReceiptText] as const;
+const WHAT_ICONS = [MessagesSquare, PencilRuler, PlugZap, BookOpenCheck, MonitorSmartphone] as const;
 
 /** The page's sections, behind the top bar's menu (17 Nov 2026, Martin: the titles across the bar go into a menu). */
 const PAGE_LINKS = [
   { href: "#start", label: "Overview" },
-  { href: "#what", label: "What is RENUABL?" },
+  { href: "#what", label: "The all-in-one platform" },
+  { href: "#switches", label: "Switch on the AI you need" },
+  { href: "#go", label: "Manage on the go" },
   { href: "#brain", label: "A brain and a voice" },
   { href: "#designer", label: "AI-assisted design" },
   { href: "#voice", label: "Voice assistant" },
@@ -365,7 +408,10 @@ function StickySignUp() {
 
 function Faq() {
   return (
-    <section className="snap-start scroll-mt-20 px-5 pb-24 lg:px-8 lg:pb-32" aria-labelledby="faq">
+    <section
+      className="snap-start scroll-mt-20 px-5 pb-24 lg:px-8 lg:pb-32 lg:flex lg:min-h-[calc(100dvh-4rem)] lg:flex-col lg:justify-center"
+      aria-labelledby="faq"
+    >
       <Reveal className="mx-auto w-full max-w-3xl">
         <h2 id="faq" className="text-[clamp(26px,3.4vw,40px)] font-semibold tracking-[-0.03em]">
           Questions
