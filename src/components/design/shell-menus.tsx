@@ -444,10 +444,12 @@ export function ProfileMenu(props: {
   addOns?: boolean;
   /** RENUABL staff: the switch between their own account (RENUABL admin) and the demo account, and which is on. */
   staff?: { demo: boolean; hq: string };
+  /** RENUABL admin: the Dark mode switch turns admin's own dark skin on and off. */
+  adminSkin?: boolean;
 }) {
   const [open, setOpen, box] = useWindow();
   const [meters, setMeters] = useState<MeterNow[] | null>(null);
-  const dark = useDarkMode();
+  const dark = useDarkMode(props.adminSkin);
   const usageHref = props.usage;
   useEffect(() => {
     if (!open || !usageHref) return;
@@ -558,7 +560,7 @@ export function ProfileMenu(props: {
             type="button"
             role="switch"
             aria-checked={dark}
-            onClick={() => setDarkMode(!dark)}
+            onClick={() => setDarkMode(!dark, props.adminSkin)}
             className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-ink hover:bg-canvas"
           >
             <Moon className="size-4" aria-hidden /> <span className="flex-1">Dark mode</span>
