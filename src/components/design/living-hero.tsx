@@ -340,9 +340,9 @@ export function LivingHero() {
             </Link>
             <DemoRequestButton auto />
           </div>
-          <HeroSolBox live={live} />
+          <HeroSol live={live} />
         </div>
-        <div className="flex justify-center lg:justify-end">
+        <div className="relative z-[2] flex justify-center lg:justify-end">
           <HeroAiPanel live={live} />
         </div>
       </div>
@@ -351,57 +351,53 @@ export function LivingHero() {
 }
 
 /**
- * Sol's box at the foot of the hero on a phone (2 Dec 2026, Martin: "reinstate the sol chat from the live theme at the
- * bottom of the screen. But have it update the text to - Sales CRM, etc"): the old hero's Ask Sol pill, its hint typing
- * through what RENUABL covers; asked, Sol types his answer under it from the same fixed answers.
+ * Sol at the foot of the hero on a phone (2 Dec 2026, Martin, with the old live hero's Sol: "reinstate the sol chat from
+ * the live theme at the bottom of the screen. But have it update the text to - Sales CRM, etc"): his sun rising over the
+ * horizon, his speech bubble typing through what RENUABL covers.
  */
-function HeroSolBox({ live }: { live: boolean }) {
-  const [input, setInput] = useState("");
-  const [focused, setFocused] = useState(false);
-  const hint = useSaying(SALES_HERO.covers, live, 600, 1600);
-  const { asked, ask } = useAsk();
-  const answer = useTyped(asked?.a ?? null, asked?.at ?? 0, live);
+function HeroSol({ live }: { live: boolean }) {
+  const root = useRef<HTMLDivElement | null>(null);
+  const lean = useLean(root, live, 10);
+  const sol = useSaying(SALES_HERO.covers, live, 700, 1800);
   return (
-    <div className="mx-auto mt-8 w-full max-w-md sm:hidden">
-      <form
-        className="relative flex items-center gap-2 rounded-full bg-surface p-1.5 pl-4 shadow-[0_16px_40px_-20px_rgba(11,11,12,0.45)] ring-1 ring-line focus-within:ring-sun-line"
-        onSubmit={(e) => {
-          e.preventDefault();
-          ask(input);
-          setInput("");
-        }}
-      >
-        <SolMark className="size-6 shrink-0" />
-        <div className="relative min-w-0 flex-1">
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            aria-label={HERO_LIVE.ask.placeholder}
-            maxLength={200}
-            className="w-full bg-transparent py-2 text-left text-[16px] text-ink outline-none"
-          />
-          {!input && !focused && (
-            <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 flex items-center text-[15px] text-ink-2">
-              {hint.shown}
-              <span className="ml-0.5 inline-block h-4 w-px animate-pulse bg-sun-line" />
-            </span>
-          )}
+    <div ref={root} className="relative mt-6 flex flex-col items-center sm:hidden">
+      <LiveStyles />
+      <div className="relative">
+        <div aria-live="polite" className="relative z-[2] mb-4 [&>div]:w-[15rem] [&_p]:min-h-0">
+          <Bubble who="sol" text={sol.shown} busy={sol.busy} tail="down" />
         </div>
-        <button
-          type="submit"
-          aria-label={HERO_LIVE.ask.send}
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-sun-line text-white hover:brightness-105"
-        >
-          <ArrowUp className="size-4" aria-hidden />
-        </button>
-      </form>
-      {asked && (
-        <p className="mt-3 rounded-2xl bg-surface px-4 py-3 text-left text-[14px] leading-snug text-ink-2 ring-1 ring-line">
-          {answer.thinking ? "…" : answer.shown}
-        </p>
-      )}
+        <BigSol busy={sol.busy} lean={lean} className="mx-auto size-32" />
+        <Horizon solid className="top-[80%] w-[420vw]" />
+      </div>
+      <p className="relative z-[2] mt-5 text-[14px] text-muted">
+        <span className="font-medium text-ink">Sol</span> · {HERO_LIVE.jobs.sol}
+      </p>
     </div>
+  );
+}
+
+/**
+ * The launch's horizon, in light grey (18 Nov 2026, Martin): the edge of a planet curving under Sol, as if he is rising
+ * over it. On a wide screen it shows only under Sol, fading out before the words; solid on a phone, where it hides his
+ * lower half.
+ */
+export function Horizon({ className, solid = false }: { className: string; solid?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={clsx("pointer-events-none absolute left-1/2 z-[1] aspect-square -translate-x-1/2 rounded-full", className)}
+      style={{
+        background: solid
+          ? "linear-gradient(180deg, #ececef 0%, #f4f4f5 3%)"
+          : "linear-gradient(180deg, rgba(236,236,239,0.95) 0%, rgba(244,244,245,0.9) 3%, rgba(244,244,245,0.55) 22%)",
+        boxShadow: "0 -1px 0 rgba(11,11,12,0.04), 0 -6px 18px rgba(255,120,50,0.04), 0 -40px 110px rgba(80,140,255,0.03)",
+        ...(solid
+          ? {}
+          : {
+              maskImage: "linear-gradient(90deg, transparent 49.5%, black 52%)",
+              WebkitMaskImage: "linear-gradient(90deg, transparent 49.5%, black 52%)",
+            }),
+      }}
+    />
   );
 }

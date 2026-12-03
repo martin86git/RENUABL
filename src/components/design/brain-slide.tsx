@@ -1,11 +1,10 @@
 "use client";
 
 import { useRef } from "react";
-import clsx from "clsx";
 import { BRAIN, HERO_LIVE, RAYS, VOICE_AGENTS } from "@/lib/domain/design/sales-page";
 import { Sunrise } from "./business-brand";
 import { Ray, RayStyles } from "./rays";
-import { BigSol, Bubble, LiveStyles, useInView, useLean, useMotionOk, useSaying } from "./living-hero";
+import { BigSol, Bubble, Horizon, LiveStyles, useInView, useLean, useMotionOk, useSaying } from "./living-hero";
 
 /**
  * The brain and the voice, as a supporting fold (2 Dec 2026, Martin: "keep the current theme of the current homepage but
@@ -74,31 +73,5 @@ export function BrainSlide() {
         </div>
       </div>
     </section>
-  );
-}
-
-/**
- * The launch's horizon, in light grey (18 Nov 2026, Martin): the edge of a planet curving under Sol, as if he is rising
- * over it. On a wide screen it shows only under Sol, fading out before the words; solid on a phone, where it hides his
- * lower half.
- */
-function Horizon({ className, solid = false }: { className: string; solid?: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={clsx("pointer-events-none absolute left-1/2 z-[1] aspect-square -translate-x-1/2 rounded-full", className)}
-      style={{
-        background: solid
-          ? "linear-gradient(180deg, #ececef 0%, #f4f4f5 3%)"
-          : "linear-gradient(180deg, rgba(236,236,239,0.95) 0%, rgba(244,244,245,0.9) 3%, rgba(244,244,245,0.55) 22%)",
-        boxShadow: "0 -1px 0 rgba(11,11,12,0.04), 0 -6px 18px rgba(255,120,50,0.04), 0 -40px 110px rgba(80,140,255,0.03)",
-        ...(solid
-          ? {}
-          : {
-              maskImage: "linear-gradient(90deg, transparent 49.5%, black 52%)",
-              WebkitMaskImage: "linear-gradient(90deg, transparent 49.5%, black 52%)",
-            }),
-      }}
-    />
   );
 }
