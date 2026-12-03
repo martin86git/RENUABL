@@ -354,7 +354,6 @@ export function LivingHero() {
             </Link>
             <DemoRequestButton auto />
           </div>
-          {SALES_HERO.offerSmall && <p className="mx-auto mt-3 max-w-md text-balance text-[13px] text-muted">{SALES_HERO.offerSmall}</p>}
           <HeroSol live={live} />
         </div>
       </div>
