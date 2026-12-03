@@ -1,5 +1,5 @@
 /** RENUABL admin for staff (domain/design/hq.ts): what it shows, and answering a business's support ticket. */
-import type { HqLead, HqSiteCall, OwnCustomer } from "@/lib/domain/design/hq";
+import type { HqBooking, HqLead, HqSiteCall, OwnCustomer } from "@/lib/domain/design/hq";
 import type { DesignBusinessRow } from "@/lib/server/design-admin-repo";
 import type { StaffTicket } from "@/lib/server/design-support";
 import { ask } from "./crm";
@@ -15,7 +15,7 @@ export type HqView = {
 export const loadHq = () => ask<HqView>("/api/design/hq");
 
 /** Only the homepage's test calls: asked every few seconds while RENUABL admin is open. */
-export const loadSiteCalls = () => ask<{ calls: HqSiteCall[] }>("/api/design/hq?calls=1");
+export const loadSiteCalls = () => ask<{ calls: HqSiteCall[]; bookings?: HqBooking[] }>("/api/design/hq?calls=1");
 
 export const answerTicket = (
   body: { id: string; do: "reply"; text: string; resolve?: boolean } | { id: string; do: "resolve" | "reopen" },

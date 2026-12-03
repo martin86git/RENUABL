@@ -2,7 +2,7 @@
  * Server only, for RENUABL's staff alone (domain/design/hq.ts): the people who asked about RENUABL Business. Like
  * design-admin-repo.ts it reads across businesses, so it is never called from a business's own routes.
  */
-import { cleanSiteLine, cleanSiteLines, type HqLead, type HqSiteCall } from "@/lib/domain/design/hq";
+import { cleanSiteLine, cleanSiteLines, type HqBooking, type HqLead, type HqSiteCall } from "@/lib/domain/design/hq";
 import { query } from "./db";
 
 /** The latest enquiries: demos booked, details given in a demo account, Talk to sales, and the Marketplace waiting list. */
@@ -61,4 +61,21 @@ export async function hqSiteCalls(): Promise<HqSiteCall[]> {
     lines: cleanSiteLines(r.lines),
     partial: cleanSiteLine(r.partial),
   }));
+}
+
+/** Demos booked in the last day, newest first: the box staff see bottom right as one comes in. */
+export async function hqRecentBookings(): Promise<HqBooking[]> {
+  const rows = await query<{
+    id: string;
+    name: string | null;
+    business: string | null;
+    email: string;
+    mobile: string | null;
+    note: string | null;
+    at: Date | string;
+  }>(
+    `select id, name, business, email, mobile, note, at from design_leads
+       where kind = 'demo-request' and at > now() - interval '1 day' order by at desc limit 20`,
+  );
+  return rows.map((r) => ({ ...r, at: new Date(r.at).toISOString() }));
 }
