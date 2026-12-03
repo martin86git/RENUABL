@@ -136,7 +136,6 @@ export const VOICE_AGENTS = [
 export const WHAT_IS = {
   /** 3 Dec 2026, Martin: "remove what is Renuabl - and change the title". */
   headline: "The All-in-One platform for Solar Retailers and Installers.",
-  body: "Software for solar retailers and installers. Design on today's roof photo with AI beside you, and the quote and proposal build as you go. Deals, orders, installs and service sit in one place.",
   chip: "Powered by AI",
   /**
    * What the brain does for them (2 Dec 2026, Martin: "point out the core points of value it delivers… responds to your
@@ -153,6 +152,7 @@ export const WHAT_IS = {
     "Enhanced system design.",
     "Readies your grid connections.",
     "Helps you answer technical service enquiries.",
+    "Available on mobile and desktop.",
   ],
 } as const;
 
@@ -1278,7 +1278,6 @@ export function salesCopy(): string[] {
     BRAIN.sub,
     ...HERO_AI.rows.flatMap((r) => [r.name, r.line]),
     WHAT_IS.headline,
-    WHAT_IS.body,
     WHAT_IS.chip,
     ...WHAT_IS.points,
     LOGO_LINE,

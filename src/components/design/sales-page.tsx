@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import clsx from "clsx";
-import { ArrowRight, BookOpenCheck, Menu, MessagesSquare, PencilRuler, PlugZap, X } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Menu, MessagesSquare, MonitorSmartphone, PencilRuler, PlugZap, X } from "lucide-react";
 import { Sunrise } from "./business-brand";
 import { LivingHero } from "./living-hero";
 import { BrainSlide } from "./brain-slide";
@@ -71,8 +71,7 @@ function WhatIs() {
         <h2 id="what-head" className="text-[clamp(26px,2.6vw,36px)] font-semibold leading-tight tracking-[-0.03em]">
           {WHAT_IS.headline}
         </h2>
-        <p className="mx-auto mt-3 max-w-xl text-[clamp(16px,1.2vw,18px)] leading-relaxed text-ink-2">{WHAT_IS.body}</p>
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3.5 py-1.5 text-[13px] font-medium ring-1 ring-line">
             <span aria-hidden className="text-sun-line">
               ✦
@@ -80,7 +79,7 @@ function WhatIs() {
             {WHAT_IS.chip}
           </span>
         </div>
-        {/* The four things it does for them, one a line (3 Dec 2026, Martin). */}
+        {/* The five things it does for them, one a line (3 Dec 2026, Martin). */}
         <ul className="mx-auto mt-8 grid max-w-xl gap-3 text-left">
           {WHAT_IS.points.map((p, i) => {
             const Icon = WHAT_ICONS[i];
@@ -99,7 +98,7 @@ function WhatIs() {
   );
 }
 
-const WHAT_ICONS = [MessagesSquare, PencilRuler, PlugZap, BookOpenCheck] as const;
+const WHAT_ICONS = [MessagesSquare, PencilRuler, PlugZap, BookOpenCheck, MonitorSmartphone] as const;
 
 /** The page's sections, behind the top bar's menu (17 Nov 2026, Martin: the titles across the bar go into a menu). */
 const PAGE_LINKS = [
