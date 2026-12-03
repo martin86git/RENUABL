@@ -11,6 +11,7 @@ import { SolSun } from "./sol-sun";
 import { LiveSun } from "./live-sun";
 import { RayStyles } from "./rays";
 import { DemoRequestButton } from "./demo-request";
+import { HeroRoof } from "./hero-roof";
 
 /**
  * The living hero (17 Nov 2026, Martin: "the bots themselves are the marketing… it makes the software feel alive",
@@ -333,7 +334,7 @@ export function LivingHero() {
       <Sunrise light />
       {/* The glow fades into the page at the foot, so What is RENUABL? reads as part of the same flow (1 Dec 2026, Martin). */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-32 bg-gradient-to-b from-transparent to-canvas" />
-      {/* The AI switches are their own fold now, the third (3 Dec 2026, Martin), so the hero is centred with Sol under it. */}
+      {/* The AI switches are their own fold now, the third (3 Dec 2026, Martin), so the hero is centred; under it a roof being designed (3 Dec 2026, Martin, in place of Sol's sun). */}
       <div className="relative z-[2] mx-auto w-full max-w-[60rem]">
         <div className="text-center">
           <h1 id="hero" className="text-balance text-[clamp(36px,4.4vw,76px)] font-semibold leading-[1.02] tracking-[-0.04em]">
@@ -354,33 +355,10 @@ export function LivingHero() {
             </Link>
             <DemoRequestButton auto />
           </div>
-          <HeroSol live={live} />
+          <HeroRoof live={live} />
         </div>
       </div>
     </section>
-  );
-}
-
-/**
- * Sol at the foot of the hero on a phone (2 Dec 2026, Martin, with the old live hero's Sol: "reinstate the sol chat from
- * the live theme at the bottom of the screen. But have it update the text to - Sales CRM, etc"): his sun rising over the
- * horizon, his speech bubble typing through what RENUABL covers.
- */
-function HeroSol({ live }: { live: boolean }) {
-  const root = useRef<HTMLDivElement | null>(null);
-  const lean = useLean(root, live, 10);
-  const sol = useSaying(SALES_HERO.covers, live, 700, 1600, { speed: 75, erase: true });
-  return (
-    <div ref={root} className="relative mt-6 flex flex-col items-center sm:mt-10">
-      <LiveStyles />
-      <div className="relative">
-        <div aria-live="polite" className="relative z-[2] mb-4 [&>div]:w-[15rem] [&_p]:min-h-0">
-          <Bubble who="sol" text={sol.shown} busy={live} tail="down" />
-        </div>
-        <BigSol busy={sol.busy} lean={lean} className="mx-auto size-32 sm:size-40" />
-        <Horizon solid className="top-[80%] w-[420vw]" />
-      </div>
-    </div>
   );
 }
 

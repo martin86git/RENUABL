@@ -110,6 +110,9 @@ const ARRAYS = [
   },
   { at: 3, spots: row(470, 200, 4, PORTRAIT), letter: "C", colour: "#fcd34d" },
 ] as const;
+/** Every panel on the demo home, in the order the arrays are laid (the front page's hero draws them too). */
+export const DEMO_PANELS: readonly Spot[] = ARRAYS.flatMap((a) => a.spots);
+export const DEMO_WATTS = WATTS;
 /** The way a string runs through an array: row by row, turning back at the end of each. */
 function snake(spots: readonly Spot[]): { x: number; y: number }[] {
   const rows = new Map<number, Spot[]>();
