@@ -141,6 +141,8 @@ const BLOCKED: readonly RegExp[] = [
   /^\/api\/design\/inbox$/,
   // The lead inbox reads a real mailbox (lead-inbox.ts).
   /^\/api\/design\/lead-inbox$/,
+  // The lead webhook takes leads from outside (lead-hook.ts).
+  /^\/api\/design\/lead-hook$/,
   // Reading another company's account (Pylon) with a key.
   /^\/api\/design\/pylon$/,
   // The business's own books in Xero (xero.ts).

@@ -1233,8 +1233,9 @@ export const FILM = {
 } as const;
 
 export const CLOSING = {
-  headline: "Built for retailers and installers. Your move.",
-  sub: "Up and running today. Bring the whole team. Cancel any time.",
+  headline: "Built for retailers and installers.",
+  /** Each on a line of its own (3 Dec 2026, Martin: "Remove - Your move… each should be on its own line"). */
+  sub: ["Up and running today.", "Bring the whole team.", "Cancel any time."],
 } as const;
 
 /**
@@ -1474,6 +1475,6 @@ export function salesCopy(): string[] {
     FILM.marketplace.line,
     FILM.marketplace.soon,
     CLOSING.headline,
-    CLOSING.sub,
+    ...CLOSING.sub,
   ];
 }
