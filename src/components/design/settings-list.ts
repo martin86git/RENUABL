@@ -11,6 +11,7 @@ export const SETTINGS: { title: string; items: { slug: string; label: string; so
       { slug: "pipelines", label: "Pipeline automations" },
       { slug: "targets", label: "Sales targets" },
       { slug: "lead-inbox", label: "Lead inbox" },
+      { slug: "zapier", label: "Zapier" },
       { slug: "import", label: "Bring in contacts and deals" },
       { slug: "pylon", label: "Bring in from Pylon" },
       { slug: "hubspot", label: "Bring in from HubSpot" },

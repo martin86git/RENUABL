@@ -20,6 +20,11 @@ export const UPDATES: readonly Update[] = [
   },
   {
     day: "2026-12-03",
+    area: "CRM",
+    words: "Zapier: a private address for your Zaps or website form. Each lead posted becomes a deal at once.",
+  },
+  {
+    day: "2026-12-03",
     area: "Settings",
     words: "Add-ons in the settings menu: switch on Sol AI, Voice AI or Marketing to see their plans.",
   },
