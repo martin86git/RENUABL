@@ -25,7 +25,12 @@ export function AiSwitches() {
     return () => io.disconnect();
   }, []);
   return (
-    <section ref={root} id="switches" aria-labelledby="switches-head" className="snap-start px-5 pb-16 pt-6 lg:px-8 lg:pb-24">
+    <section
+      ref={root}
+      id="switches"
+      aria-labelledby="switches-head"
+      className="snap-start px-5 pb-16 pt-6 lg:px-8 lg:pb-24 lg:flex lg:min-h-[calc(100dvh-4rem)] lg:flex-col lg:justify-center"
+    >
       <div className="mx-auto max-w-[30rem] lg:max-w-3xl">
         <h2
           id="switches-head"

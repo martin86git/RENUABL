@@ -67,7 +67,11 @@ export function SalesPage({ notice, signedIn = false }: { notice?: string | null
  */
 function OnTheGo() {
   return (
-    <section id="go" aria-labelledby="go-head" className="snap-start px-5 pb-16 pt-6 lg:px-8 lg:pb-24">
+    <section
+      id="go"
+      aria-labelledby="go-head"
+      className="snap-start px-5 pb-16 pt-6 lg:px-8 lg:pb-24 lg:flex lg:min-h-[calc(100dvh-4rem)] lg:flex-col lg:justify-center"
+    >
       <div className="mx-auto max-w-6xl">
         <h2 id="go-head" className="text-balance text-center text-[clamp(30px,3.6vw,52px)] font-semibold leading-[1.04] tracking-[-0.04em]">
           {ON_THE_GO.headline}
@@ -98,7 +102,11 @@ function OnTheGo() {
  */
 function WhatIs() {
   return (
-    <section id="what" aria-labelledby="what-head" className="snap-start px-5 pb-14 pt-4 lg:px-8 lg:pb-20 lg:pt-6">
+    <section
+      id="what"
+      aria-labelledby="what-head"
+      className="snap-start px-5 pb-14 pt-4 lg:px-8 lg:pb-20 lg:pt-6 lg:flex lg:min-h-[calc(100dvh-4rem)] lg:flex-col lg:justify-center"
+    >
       <div className="mx-auto max-w-2xl text-center">
         <h2 id="what-head" className="text-[clamp(26px,2.6vw,36px)] font-semibold leading-tight tracking-[-0.03em]">
           {WHAT_IS.headline}
@@ -400,7 +408,10 @@ function StickySignUp() {
 
 function Faq() {
   return (
-    <section className="snap-start scroll-mt-20 px-5 pb-24 lg:px-8 lg:pb-32" aria-labelledby="faq">
+    <section
+      className="snap-start scroll-mt-20 px-5 pb-24 lg:px-8 lg:pb-32 lg:flex lg:min-h-[calc(100dvh-4rem)] lg:flex-col lg:justify-center"
+      aria-labelledby="faq"
+    >
       <Reveal className="mx-auto w-full max-w-3xl">
         <h2 id="faq" className="text-[clamp(26px,3.4vw,40px)] font-semibold tracking-[-0.03em]">
           Questions
