@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { ArrowUp, Check } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 import { HERO_LIVE, SALES_HERO } from "@/lib/domain/design/sales-page";
 
 import { Sunrise } from "./business-brand";
@@ -331,15 +331,6 @@ export function LivingHero() {
             <span className="block">{SALES_HERO.subLines[0]}</span>
             <span className="block">{SALES_HERO.subLines[1]}</span>
           </p>
-          {/* What it covers, on a phone (2 Dec 2026, Martin). */}
-          <ul className="mx-auto mt-5 grid w-fit grid-cols-2 gap-x-5 whitespace-nowrap gap-y-2 text-left text-[14px] font-medium text-ink sm:hidden">
-            {SALES_HERO.covers.map((c) => (
-              <li key={c} className="flex items-center gap-2">
-                <Check aria-hidden className="size-4 shrink-0 text-sun-line" strokeWidth={2.5} />
-                {c}
-              </li>
-            ))}
-          </ul>
           <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
             <Link
               href="/get-started"
@@ -349,11 +340,68 @@ export function LivingHero() {
             </Link>
             <DemoRequestButton auto />
           </div>
+          <HeroSolBox live={live} />
         </div>
         <div className="flex justify-center lg:justify-end">
           <HeroAiPanel live={live} />
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * Sol's box at the foot of the hero on a phone (2 Dec 2026, Martin: "reinstate the sol chat from the live theme at the
+ * bottom of the screen. But have it update the text to - Sales CRM, etc"): the old hero's Ask Sol pill, its hint typing
+ * through what RENUABL covers; asked, Sol types his answer under it from the same fixed answers.
+ */
+function HeroSolBox({ live }: { live: boolean }) {
+  const [input, setInput] = useState("");
+  const [focused, setFocused] = useState(false);
+  const hint = useSaying(SALES_HERO.covers, live, 600, 1600);
+  const { asked, ask } = useAsk();
+  const answer = useTyped(asked?.a ?? null, asked?.at ?? 0, live);
+  return (
+    <div className="mx-auto mt-8 w-full max-w-md sm:hidden">
+      <form
+        className="relative flex items-center gap-2 rounded-full bg-surface p-1.5 pl-4 shadow-[0_16px_40px_-20px_rgba(11,11,12,0.45)] ring-1 ring-line focus-within:ring-sun-line"
+        onSubmit={(e) => {
+          e.preventDefault();
+          ask(input);
+          setInput("");
+        }}
+      >
+        <SolMark className="size-6 shrink-0" />
+        <div className="relative min-w-0 flex-1">
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            aria-label={HERO_LIVE.ask.placeholder}
+            maxLength={200}
+            className="w-full bg-transparent py-2 text-left text-[16px] text-ink outline-none"
+          />
+          {!input && !focused && (
+            <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 flex items-center text-[15px] text-ink-2">
+              {hint.shown}
+              <span className="ml-0.5 inline-block h-4 w-px animate-pulse bg-sun-line" />
+            </span>
+          )}
+        </div>
+        <button
+          type="submit"
+          aria-label={HERO_LIVE.ask.send}
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-sun-line text-white hover:brightness-105"
+        >
+          <ArrowUp className="size-4" aria-hidden />
+        </button>
+      </form>
+      {asked && (
+        <p className="mt-3 rounded-2xl bg-surface px-4 py-3 text-left text-[14px] leading-snug text-ink-2 ring-1 ring-line">
+          {answer.thinking ? "…" : answer.shown}
+        </p>
+      )}
+    </div>
   );
 }
