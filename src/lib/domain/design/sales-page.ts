@@ -1226,6 +1226,38 @@ export const CLOSING = {
 } as const;
 
 /**
+ * Manage on the go, the fold after the AI switches (3 Dec 2026, Martin, from his iPhone: "After the toggle view… Manage
+ * On the Go… Start your day / search your deals… Design on the go"). Each item is a real phone screen of the product.
+ */
+export const ON_THE_GO = {
+  headline: "Manage on the go.",
+  sub: "RENUABL on your phone, as it is at your desk.",
+  items: [
+    {
+      key: "day",
+      title: "Start your day",
+      body: "Today opens on the date and Sol's box. Ask what's next, search your deals, see what needs you.",
+      shot: "/design/landing/phone-today.webp",
+      alt: "RENUABL's Today screen on a phone: the date, the weather and Sol's box",
+    },
+    {
+      key: "guide",
+      title: "Design on the go",
+      body: "Open any address and Sol takes you through it a step at a time: phase, storeys, roof, then the panels.",
+      shot: "/design/landing/phone-guide.webp",
+      alt: "The designer on a phone with Sol asking about the home's phase, storeys and roof",
+    },
+    {
+      key: "lay",
+      title: "Lay panels with your thumb",
+      body: "A loupe shows what's under your thumb, and a counter says how many panels to go to the size you set.",
+      shot: "/design/landing/phone-lay.webp",
+      alt: "Panels being laid on a roof on a phone, with a magnified loupe and a panel counter",
+    },
+  ],
+} as const;
+
+/**
  * The hero's panel of AI switches (2 Dec 2026, Martin: "a menu with toggles to the right of each one"). Design leads
  * (the page's lead since 1 Dec); Sol is named as the assistant ("Sol, your AI assistant"), not renamed. Each switch,
  * when on, shows an example of what it does: example data, the number from the range set aside for fiction.
@@ -1272,6 +1304,9 @@ export function salesCopy(): string[] {
     ...Object.values(STICKY),
     ...Object.values(SALES_HERO).flat(),
     HERO_AI.headline,
+    ON_THE_GO.headline,
+    ON_THE_GO.sub,
+    ...ON_THE_GO.items.flatMap((i) => [i.title, i.body]),
     HERO_AI.sub,
     HERO_AI.addOn,
     ...BRAIN.headline,
