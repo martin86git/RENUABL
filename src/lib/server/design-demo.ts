@@ -4,7 +4,7 @@
  * accounts opened before: who they are, kept as a sales lead with the demo named for their company; and demos cleared
  * once they are old.
  */
-import { DEMO_DAYS, DEMO_DOMAIN, demoSourceWords, type DemoDetails, type DemoSource } from "@/lib/domain/design/demo";
+import { DEMO_DOMAIN, demoSourceWords, type DemoDetails, type DemoSource } from "@/lib/domain/design/demo";
 import { query } from "./db";
 import { recordLead } from "./design-billing-repo";
 import { renameBusiness, saveProfile, type Member } from "./design-repo";
@@ -36,12 +36,12 @@ export async function demoSourceOf(businessId: string): Promise<DemoSource | nul
   return row?.demo_source ? { source: row.demo_source, campaign: row.demo_campaign ?? "" } : null;
 }
 
-/** Clears demo businesses opened more than `DEMO_DAYS` ago, with their sessions. Answers how many went. */
+/** Clears every demo business left, with its sessions (daily cron). Answers how many went. */
 export async function clearOldDemos(): Promise<number> {
-  const gone = await query<{ created_by: string }>(
-    `delete from businesses where created_by like $1 and created_at < now() - ($2 || ' days')::interval returning created_by`,
-    [`%@${DEMO_DOMAIN}`, String(DEMO_DAYS)],
-  );
+  // Every demo now, whatever its age (3 Dec 2026, Martin: no demo a prospect can log into).
+  const gone = await query<{ created_by: string }>(`delete from businesses where created_by like $1 returning created_by`, [
+    `%@${DEMO_DOMAIN}`,
+  ]);
   if (gone.length) await query(`delete from sessions where email = any($1)`, [gone.map((g) => g.created_by)]);
   return gone.length;
 }

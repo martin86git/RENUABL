@@ -43,9 +43,12 @@ export async function designAccess(strict = false): Promise<DesignAccess> {
   if (!dbConfigured()) return { state: "signed-out" };
   const session = strict ? await readSession() : await currentSession();
   if (session?.role !== "business") return { state: "signed-out" };
+  // No demo accounts (3 Dec 2026, Martin: "i dont want a demo for the prospect user to access and log into. they either
+  // sign up, or book a demo"): a session left in one of the self-serve demos opened before 27 Nov reads as signed out.
+  if (isDemoEmail(session.email)) return { state: "signed-out" };
   const member = await memberByEmail(session.email);
   if (!member) return { state: "no-business", email: session.email };
-  const locked = !isDemoEmail(session.email) && isLocked(session.activeAt, await requestDevice());
+  const locked = isLocked(session.activeAt, await requestDevice());
   if (member.termsVersion !== BUSINESS_TERMS_VERSION) return { state: "needs-terms", email: session.email, member };
   // The owner viewing as another member of their business (read only: the proxy refuses changes while it is set).
   const viewing = (await cookies()).get(VIEW_AS_COOKIE)?.value;

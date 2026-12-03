@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import clsx from "clsx";
-import { ArrowRight, BookOpenCheck, Menu, MessagesSquare, MonitorSmartphone, PencilRuler, PlugZap, X } from "lucide-react";
+import { ArrowRight, BookOpenCheck, LogIn, Menu, MessagesSquare, MonitorSmartphone, PencilRuler, PlugZap, X } from "lucide-react";
 import { Sunrise } from "./business-brand";
 import { LivingHero } from "./living-hero";
 import { AiSwitches } from "./hero-ai-panel";
@@ -291,11 +291,23 @@ function Header({ signedIn }: { signedIn: boolean }) {
                     </a>
                   ))}
                   <div className="my-1.5 h-px bg-line" />
+                  {/* Sign in is always here (3 Dec 2026, Martin: "we need a sign in button in the menu"), Open RENUABL beside it when signed in. */}
+                  {signedIn && (
+                    <Link
+                      href="/design"
+                      onClick={() => setOpen(false)}
+                      className="block rounded-xl px-3 py-2.5 text-[15px] text-ink-2 hover:bg-surface-2 hover:text-ink"
+                    >
+                      Open RENUABL
+                    </Link>
+                  )}
                   <Link
-                    href={signedIn ? "/design" : "/design/sign-in"}
-                    className="block rounded-xl px-3 py-2.5 text-[15px] text-ink-2 hover:bg-surface-2 hover:text-ink"
+                    href="/design/sign-in"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-[15px] font-semibold text-ink hover:bg-surface-2"
                   >
-                    {signedIn ? "Open RENUABL" : "Sign in"}
+                    <LogIn className="size-4" aria-hidden />
+                    Sign in
                   </Link>
                   {!signedIn && (
                     <Link
