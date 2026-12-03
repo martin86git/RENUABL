@@ -160,3 +160,17 @@ export function SolStars({ className }: { className?: string }) {
     </svg>
   );
 }
+
+/**
+ * Sol as written intelligence (3 Dec 2026, Martin: the voice agents are plainly a sound wave, so Sol, who writes, is a
+ * spark over two lines of text; of four marks he chose "D, the spark"). Drawn in the text colour, for a graphite round.
+ */
+export function SolSpark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <path d="M15.5 2.5Q16 6 19.5 6.6Q16 7.2 15.5 10.7Q15 7.2 11.5 6.6Q15 6 15.5 2.5Z" fill="currentColor" />
+      <rect x="4" y="13" width="14" height="2" rx="1" fill="currentColor" />
+      <rect x="4" y="18" width="9" height="2" rx="1" fill="currentColor" />
+    </svg>
+  );
+}

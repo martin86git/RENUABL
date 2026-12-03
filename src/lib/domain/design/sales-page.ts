@@ -15,6 +15,7 @@ import {
   TOKEN_PACKS,
   TRIAL_SITES,
   dollars,
+  firstMonthWords,
 } from "./plans";
 import { ADD_ON_KEYS, ADD_ON_MONTHLY_CENTS, ADD_ON_WORDS, addOnPriceWords } from "./add-ons";
 import { SOL_PACKS, SOL_PER_USER } from "./sol-credits";
@@ -36,15 +37,32 @@ export const SALES_HERO = {
    * Kept (30 Nov 2026, Martin: "Build a winning solar operation" was tried and put back: "i want to keep to solar just
    * got a brain. its catchier").
    */
-  headline: ["Solar just", "got a brain."],
-  /** Under the headline, smaller (18 Nov 2026, Martin): Sol is the brain, the voice agents the voice. */
-  andVoice: "…and a voice.",
+  /**
+   * 2 Dec 2026, Martin: "update the headline to something that allows us to appeal to both installers and retailers";
+   * of four options he chose this one. "Solar just got a brain. …and a voice." is off the hero (keep it for ads).
+   * The same day: "Perhaps add something about intelligence?", then "Yes but keep powered by AI also"; then "What about
+   * 'Your solar business just got a Brain and a voice'. Then underneath intelligent solar software for retailers and
+   * installers." Then: "I want got a brain on its own line. Your solar business just either needs to be in one or two
+   * lines and perhaps it's a little smaller? And a voice should be in the grey like the current live original." So three
+   * lines: the first smaller, "got a brain" orange, "…and a voice." grey. Joined they read as one sentence (site-call).
+   */
+  /*
+   * Then (2 Dec 2026, Martin: "the intelligent way to run your solar business - powered by Ai… beneath that… a menu with
+   * toggles… This approach is more direct in communicating its value"): the brain line is off the hero (kept for ads);
+   * the second line is drawn orange. Joined they read as one sentence (site-call).
+   */
+  headline: ["The intelligent way to run your solar business.", "Powered by AI."],
+  /** The sub-line in its two sentences, "For…" on a line of its own (2 Dec 2026, Martin, on the phone). */
+  subLines: ["Switch on the AI you need.", "For solar retailers and installers."],
+  /** What it covers, listed under the sub-line on a phone (2 Dec 2026, Martin). */
+  covers: ["Sales CRM", "System panel design", "Custom proposal", "AI intelligence"],
   /**
    * 1 Dec 2026, Martin, after customer feedback: AI selling to customers read as forward and daunting, and the page felt
    * like a lot. The lead is now AI-assisted solar design; the voice is a helper that takes admin calls off the team, not
    * a sales force. Don't call it a sales force or say it sells, without asking.
    */
-  sub: "Solar design, with AI beside you.",
+  /** 2 Dec 2026, Martin asked about "The intelligent way to run your solar business" as the headline; kept as the sub-line under it. */
+  sub: "Switch on the AI you need. For solar retailers and installers.",
   /** Sol and the voice agents both named (17 Nov 2026, Martin: the home page shouldn't only be about Sol). */
   line: "Lay the system on today's roof photo and it's priced as you draw. Sol checks the strings and the rules, and a voice assistant takes the admin calls off your plate, so you spend your time with customers.",
   cta: "Get started",
@@ -117,9 +135,15 @@ export const VOICE_AGENTS = [
  */
 export const WHAT_IS = {
   headline: "What is RENUABL?",
-  body: "RENUABL is software for solar retailers and installers. You design the system on today's roof photo with AI beside you, and the quote and proposal are built from that design as you go. Sol, the AI assistant, checks the strings and the rules and drafts the follow-ups, and a voice assistant takes the admin calls. Your deals, orders, installs and service sit in the same place, so the details carry through from the enquiry to the finished job.",
+  body: "Software for solar retailers and installers. Design on today's roof photo with AI beside you, and the quote and proposal build as you go. Deals, orders, installs and service sit in one place.",
   chip: "Powered by AI",
-  points: ["Design with AI", "Quote and propose", "Install and service"],
+  /**
+   * What the brain does for them (2 Dec 2026, Martin: "point out the core points of value it delivers… responds to your
+   * customers, prepares your design quotes, invoices, and prepares your grid connections"; the second in his words).
+   * Each kept true: Sol answers customers only where the business switches it on, the invoice goes through the
+   * business's own Xero, and the grid connection is readied, not lodged.
+   */
+  points: ["Keeps your customers answered.", "Prices the system as you design.", "Raises your invoices and readies your grid connections."],
 } as const;
 
 /** The line under the logo in the page's top bar (27 Nov 2026, Martin's words). */
@@ -1187,15 +1211,82 @@ export const FILM = {
 } as const;
 
 export const CLOSING = {
-  headline: "Solar just got a brain. Your move.",
+  headline: "Built for retailers and installers. Your move.",
   sub: "Up and running today. Bring the whole team. Cancel any time.",
+} as const;
+
+/**
+ * The hero's panel of AI switches (2 Dec 2026, Martin: "a menu with toggles to the right of each one"). Design leads
+ * (the page's lead since 1 Dec); Sol is named as the assistant ("Sol, your AI assistant"), not renamed. Each switch,
+ * when on, shows an example of what it does: example data, the number from the range set aside for fiction.
+ */
+export const HERO_AI = {
+  title: "Your AI",
+  note: "Switch on what you need",
+  example: "Example",
+  addOn: "Add-on",
+  /**
+   * 2 Dec 2026, Martin's second list ("marketing ai… System Designer AI… Admin. ai (your receptionist / office admin
+   * handles emails)… admin voice ai (your receptions handles calls)"), Technical kept. Worded to be true: Admin AI reads
+   * the inbox for leads and drafts replies and follow-ups (it sends Sol's follow-ups only where a business switches them
+   * on); voice and marketing are paid add-ons and say so.
+   */
+  rows: [
+    {
+      key: "design",
+      name: "System Designer AI",
+      line: "Prices the system as you draw",
+      on: true,
+      shows: "14 panels on the north face · 6.65 kW · priced as you draw",
+    },
+    {
+      key: "admin",
+      name: "Admin AI",
+      who: "Sol, your AI assistant",
+      line: "Reads your inbox for new leads, drafts your replies and follow-ups",
+      on: true,
+      shows: "New enquiry from Jo in Rowville, added as a lead. A reply is drafted for you.",
+    },
+    {
+      key: "voice",
+      name: "Admin Voice AI",
+      line: "Your receptionist: answers your calls and books call-backs",
+      on: false,
+      addOn: true,
+      shows: "Call from 0491 570 156 · call-back booked for Thursday at 2 pm",
+    },
+    {
+      key: "marketing",
+      name: "Marketing AI",
+      line: "Custom proposals and marketing emails, written with you",
+      on: false,
+      addOn: true,
+      shows: "Battery offer email drafted for 412 past customers, ready for you to check",
+    },
+    {
+      key: "technical",
+      name: "Technical AI",
+      line: "Datasheets, standards and stringing, answered in seconds",
+      on: false,
+      shows: "Two strings of 7, both inside the inverter's limits on the coldest morning",
+    },
+  ],
+} as const;
+
+/** The supporting fold after What is RENUABL? (2 Dec 2026, Martin: "Imagine giving your business a brain and a voice"). */
+export const BRAIN = {
+  headline: ["Imagine giving your business", "a brain", "…and a voice."],
+  sub: "Sol thinks alongside you, and your voice assistants take the admin calls off your plate.",
 } as const;
 
 /** Every line of copy on the page, for the test that checks it. */
 /** The bar that follows you down the page once the hero has gone (18 Nov 2026, Martin: it was "lack luster"). */
 export const STICKY = {
-  line: "Solar just got a brain.",
+  line: "Run your solar business, powered by AI.",
   offer: `${PLAN_WORDS.firstMonth}. Cancel any time.`,
+  /** On a phone the bar has room for a few words only (2 Dec 2026: the full lines were cut off there). */
+  lineShort: "Powered by AI.",
+  offerShort: `First month ${firstMonthWords}`,
   close: "Put the sign-up bar away",
 } as const;
 
@@ -1206,6 +1297,12 @@ export function salesCopy(): string[] {
   return [
     ...Object.values(STICKY),
     ...Object.values(SALES_HERO).flat(),
+    HERO_AI.title,
+    HERO_AI.note,
+    HERO_AI.addOn,
+    ...BRAIN.headline,
+    BRAIN.sub,
+    ...HERO_AI.rows.flatMap((r) => [r.name, r.line, r.shows, "who" in r ? r.who : ""]),
     WHAT_IS.headline,
     WHAT_IS.body,
     WHAT_IS.chip,

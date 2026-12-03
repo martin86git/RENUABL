@@ -94,7 +94,7 @@ const ended = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
 export function homePageLines(): string[] {
   const team = PRICING.team.map((t) => `${t.title} (${t.label}): ${t.price} ${t.per}, ${t.how.toLowerCase()}. ${t.body}`);
   return [
-    `${SALES_HERO.headline.join(" ")} ${SALES_HERO.andVoice} ${SALES_HERO.sub}`,
+    `${SALES_HERO.headline.join(" ")} ${SALES_HERO.sub}`,
     SALES_HERO.line,
     AI_TEAM.sub,
     ...AI_TEAM.agents.map((a) => `${a.name} (${a.job}): ${ended(a.what)}`),
