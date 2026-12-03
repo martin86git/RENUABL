@@ -62,8 +62,8 @@ export function SalesPage({ notice, signedIn = false }: { notice?: string | null
 }
 
 /**
- * Manage on the go (3 Dec 2026, Martin): after the AI switches, the product on a phone, five real screens with a title
- * and a line each (shade and a battery added the same day). Copy in `ON_THE_GO`.
+ * Manage on the go (3 Dec 2026, Martin): after the AI switches, the product on a phone, six real screens with a title
+ * and a line each (shade, a battery and the site's extras added the same day). Copy in `ON_THE_GO`.
  */
 function OnTheGo() {
   return (
@@ -73,18 +73,15 @@ function OnTheGo() {
           {ON_THE_GO.headline}
         </h2>
         <p className="mt-3 text-center text-[clamp(16px,1.3vw,19px)] text-ink-2">{ON_THE_GO.sub}</p>
-        <ul className="mt-10 flex flex-col gap-12 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-6 sm:gap-y-14 lg:gap-x-10">
+        <ul className="mt-10 grid gap-x-6 gap-y-6 sm:grid-cols-3 lg:gap-x-10">
           {ON_THE_GO.items.map((it) => (
-            <li
-              key={it.key}
-              className="grid grid-rows-[1fr_auto] justify-items-center text-center sm:w-[calc((100%-3rem)/3)] lg:w-[calc((100%-5rem)/3)]"
-            >
+            <li key={it.key} className="row-span-2 grid grid-rows-subgrid justify-items-center text-center max-sm:mb-8 sm:mb-8">
               <div className="w-full max-w-[16rem] self-end overflow-hidden rounded-[2.2rem] bg-ink p-2 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.45)]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={it.shot} alt={it.alt} loading="lazy" className="block w-full rounded-[1.7rem]" />
               </div>
               <div>
-                <h3 className="mt-6 text-[clamp(19px,1.6vw,23px)] font-semibold tracking-[-0.02em]">{it.title}</h3>
+                <h3 className="text-[clamp(19px,1.6vw,23px)] font-semibold tracking-[-0.02em]">{it.title}</h3>
                 <p className="mt-2 max-w-[19rem] text-[15px] leading-relaxed text-ink-2">{it.body}</p>
               </div>
             </li>

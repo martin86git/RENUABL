@@ -1264,9 +1264,16 @@ export const ON_THE_GO = {
     {
       key: "battery",
       title: "Add a battery",
-      body: "Sol suggests the inverter and battery, then asks about the extras one at a time: a bollard, fire sheeting, the switchboard.",
+      body: "Sol suggests an inverter and battery to suit the panels, and the bill, saving and payback update as you go.",
       shot: "/design/landing/phone-battery.webp",
       alt: "A battery added to a design on a phone, with Sol asking whether it needs a protective bollard",
+    },
+    {
+      key: "extras",
+      title: "Nothing missed on site",
+      body: "Sol asks what the site needs, with a picture of each: fireproof sheeting, a bollard, the switchboard. Decided before the proposal goes.",
+      shot: "/design/landing/phone-extras.webp",
+      alt: "Sol asking on a phone whether the wall behind the battery needs fireproof sheeting",
     },
   ],
 } as const;
