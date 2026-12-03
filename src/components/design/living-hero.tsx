@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import clsx from "clsx";
 import { ArrowRight, ArrowUp } from "lucide-react";
 import { HERO_LIVE, SALES_HERO } from "@/lib/domain/design/sales-page";
@@ -319,13 +319,8 @@ export function useLean(root: React.RefObject<HTMLElement | null>, live: boolean
  * headline and what it is on the left with the buttons, the panel of AI switches on the right (under them on a phone).
  */
 export function LivingHero() {
-  const motion = useMotionOk();
-  const root = useRef<HTMLElement | null>(null);
-  const seen = useInView(root);
-  const live = motion && seen;
   return (
     <section
-      ref={root}
       id="start"
       className="relative isolate overflow-hidden px-5 pb-10 pt-14 snap-start lg:flex lg:min-h-[calc(100dvh-4rem)] lg:flex-col lg:justify-center lg:pt-10"
       aria-labelledby="hero"
@@ -355,7 +350,7 @@ export function LivingHero() {
             </Link>
             <DemoRequestButton auto />
           </div>
-          <HeroRoof live={live} />
+          <HeroRoof />
         </div>
       </div>
     </section>
