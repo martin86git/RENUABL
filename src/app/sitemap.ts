@@ -5,7 +5,7 @@ import { publicSiteUrl } from "@/lib/domain/site";
 export default function sitemap(): MetadataRoute.Sitemap {
   const site = publicSiteUrl();
   // "" is the front page, RENUABL Business since 19 Nov 2026; the homeowner homepage at /homeowners stays out.
-  const listed = ["", "/battery", "/learn", "/home-health", "/partners", "/offer-terms", "/privacy", "/terms", "/contact"];
+  const listed = ["", "/sol", "/battery", "/learn", "/home-health", "/partners", "/offer-terms", "/privacy", "/terms", "/contact"];
   const pages = listed.map((path) => ({
     url: `${site}${path}`,
     changeFrequency: "monthly" as const,

@@ -367,8 +367,8 @@ async function insertJob(q: Q, businessId: string, customerId: string, job: JobI
   // Once there are more salespeople, the business's rule decides (Today → New in): kept by whoever adds them, or in turns.
   const owner = chosen ?? (job.stage === "lead" ? await newLeadOwner(q, businessId, by) : by);
   await q(
-    `insert into design_jobs (id, business_id, customer_id, title, address, lat, lng, roof_key, stage, value, install_date, created_by, details, owner_email)
-     values ($2,$1,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14)`,
+    `insert into design_jobs (id, business_id, customer_id, title, address, lat, lng, roof_key, stage, value, install_date, created_by, details, owner_email, sub_stage)
+     values ($2,$1,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15)`,
     [
       businessId,
       id,
@@ -384,6 +384,8 @@ async function insertJob(q: Q, businessId: string, customerId: string, job: JobI
       by,
       JSON.stringify(job.details ?? {}),
       owner,
+      // A stage the business added, already checked against its own stages by `cleanJobInput`.
+      job.subStage ?? null,
     ],
   );
   // If the business has already drawn this roof, the new job is for that design.

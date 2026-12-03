@@ -8,6 +8,7 @@ import { jobById } from "@/lib/server/design-crm-repo";
 import { query } from "@/lib/server/db";
 import { callerOf } from "@/lib/server/design-caller-repo";
 import { cleanTeamAsk } from "@/lib/domain/voice-agent";
+import { cleanScriptPick } from "@/lib/domain/design/call-scripts";
 import { queueCall } from "@/lib/server/voice-calls";
 import { saidNoToCalls } from "@/lib/server/design-call-consent";
 import { allow } from "@/lib/server/rate-limit";
@@ -40,7 +41,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/design/jobs
     if ("refuse" in who) return who.refuse;
     if (!allow(request, "design-feed-call", 20))
       return Response.json({ ok: false, message: "That's a lot of calls at once. Try again later." }, { status: 429 });
-    const body = (await request.json().catch(() => null)) as { book?: unknown; ask?: unknown; about?: unknown; agent?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as { book?: unknown; ask?: unknown; about?: unknown; agent?: unknown; script?: unknown } | null;
     const book = body?.book === true;
     // A call back to ask or confirm one thing (the finished call's window): the words go to the assistant as data.
     const ask = book ? null : cleanTeamAsk(body?.ask);
@@ -93,6 +94,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/design/jobs
       asked: false,
       source: book ? undefined : "Asked for by the team",
       ...(book ? {} : { agent }),
+      // The role picked for it as it was handed over (call-scripts.ts); else its kind of call picks.
+      ...(book ? {} : { script: cleanScriptPick(body?.script) }),
       ...(ask ? { teamAsk: { text: ask, by: who.member.email.split("@")[0] } } : {}),
       ...(about ? { teamAbout: { text: about, by: who.member.email.split("@")[0] } } : {}),
     });

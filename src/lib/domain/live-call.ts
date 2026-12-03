@@ -5,6 +5,7 @@
  * it is being said, final once said); `server/voice-calls.ts` keeps them on the call, and the browser asks for them
  * every moment or two (`/api/design/jobs/[id]/call/live`). Pure: no I/O.
  */
+import { isRealName } from "./real-name";
 import type { CallOutcome } from "./voice-agent";
 
 /**
@@ -219,16 +220,91 @@ export function liveNowWords(calls: readonly Pick<LiveCallNow, "phase" | "custom
     return `${calls.length} calls live${incoming ? ` · ${incoming} incoming` : ""}`;
   }
   const c = calls[0];
-  const who = c.customer.trim().split(/\s+/)[0] || "a customer";
+  // A number standing in for a name (someone not in the contacts) is said whole, not cut at its first space.
+  const name = c.customer.trim();
+  const who = (/^[+\d]/.test(name) ? name : name.split(/\s+/)[0]) || "a customer";
   if (c.inbound)
     return c.phase === "on-call" ? `Incoming call · ${c.by} is talking to ${who}` : `Incoming call · ${who} is ringing ${c.by}`;
   return c.phase === "on-call" ? `${c.by} is on a call with ${who}` : `${c.by} is ringing ${who}`;
 }
 
+/**
+ * Who the assistant is talking to (1 Dec 2026, Martin: "when Ai agent is on a call, show who the caller is, so i can
+ * see who its talking to"): the person's whole name, the number the call is on, their deal and suburb, and whether
+ * they rang in. Only ever given to a member who may see the deal.
+ */
+export interface LiveCaller {
+  name: string;
+  /** The number as people write it (0412 345 678); empty when there is none. */
+  number: string;
+  deal: string;
+  suburb: string;
+  /** They rang the business, not the other way round. */
+  inbound: boolean;
+  /** False for someone not in the business's contacts: no name on file, so their number stands in for it. */
+  known: boolean;
+}
+
+/**
+ * Whether a customer's name is a real one (1 Dec 2026, Martin: "when the call is from an unknown contact, the phone
+ * number should show"). Someone who rang in from a number on nobody's record is kept as "New lead (<number>)" until a
+ * person names them: that, and no name at all, is not a name. The rule itself is real-name.ts's, the one every
+ * greeting asks.
+ */
+export { isRealName };
+
+/** What to call the person on a call: their name, else the number they are on, else nothing. */
+export const callerName = (name: string | null | undefined, number: string | null | undefined): string =>
+  isRealName(name) ? (name ?? "").replace(/\s+/g, " ").trim() : (number ?? "").trim();
+
+export function liveCaller(o: {
+  name?: string | null;
+  firstName?: string | null;
+  number?: string | null;
+  deal?: string | null;
+  suburb?: string | null;
+  inbound?: boolean;
+}): LiveCaller {
+  const line = (s: string | null | undefined, max: number) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const known = isRealName(o.name) || isRealName(o.firstName);
+  return {
+    name: known ? (isRealName(o.name) ? line(o.name, 80) : line(o.firstName, 80)) : "",
+    number: line(o.number, 30),
+    deal: line(o.deal, 80),
+    suburb: line(o.suburb, 60),
+    inbound: Boolean(o.inbound),
+    known,
+  };
+}
+
+/** The small label over the person's name: what the call is doing with them now. */
+export function callerLabel(phase: LivePhase, inbound: boolean, known = true): string {
+  const base =
+    phase === "on-call"
+      ? inbound
+        ? "Talking to · they rang in"
+        : "Talking to"
+      : phase === "ringing"
+        ? "Ringing"
+        : phase === "ended"
+          ? inbound
+            ? "They rang in"
+            : "Called"
+          : phase === "trying-again"
+            ? "Trying again"
+            : "Will call";
+  return known ? base : `${base} · not in your contacts`;
+}
+
+/** The line under the name: the number, the deal and the suburb, whichever are known. */
+export const callerDetail = (who: Pick<LiveCaller, "deal" | "suburb">): string => [who.deal, who.suburb].filter(Boolean).join(" · ");
+
 /** The call as the window gets it from the server. */
 export interface LiveCallView {
   phase: LivePhase;
   customer: string;
+  /** Who is on the other end, in full. */
+  who?: LiveCaller;
   outcome: CallOutcome | null;
   /** The time booked on the call, when one was. */
   booked: string | null;
@@ -252,4 +328,32 @@ export interface LiveCallView {
   transcriptId?: string | null;
   /** They rang the business's number and the assistant answered. */
   inbound?: boolean;
+}
+
+/** The screen width from which a call sits joined to its agent's chat (the chat window's own rule). */
+export const CHAT_BESIDE_FROM = 1024;
+
+/**
+ * Whether the agent's chat opens beside a call as it starts being watched (1 Dec 2026, Martin: "when a live call
+ * occurs i would prefer that there were a chat box to its left by default"): once for each call watched, on a screen
+ * wide enough for the two side by side, never for a practice call (it has its own window), and not for a call that
+ * was already over when it was opened (looking back at an old call shouldn't throw a chat up).
+ */
+export function chatOpensBeside(o: { practice: boolean; width: number; done: boolean; phase: LivePhase | null }): boolean {
+  if (o.practice || o.done || o.width < CHAT_BESIDE_FROM) return false;
+  return o.phase !== "ended";
+}
+
+/**
+ * Whether the chat beside a call turns to that call once it ends, so what is typed next is about it (the same as
+ * pressing Talk it over): only while the chat is open on that agent and isn't already about a call, once a call.
+ */
+export function chatTurnsToCall(o: {
+  ended: boolean;
+  transcriptId: string | null;
+  done: boolean;
+  chat: { role: string; aboutCall: boolean } | null;
+  role: string;
+}): boolean {
+  return o.ended && Boolean(o.transcriptId) && !o.done && o.chat !== null && o.chat.role === o.role && !o.chat.aboutCall;
 }

@@ -10,6 +10,7 @@
 
 import { messageHtml } from "./email-compose";
 import { lineHtml, plainBody } from "./inbox";
+import { firstNameToSay } from "../real-name";
 
 export interface DealEmailContext {
   firstName: string;
@@ -56,7 +57,8 @@ export const DEAL_EMAIL_TEMPLATES: readonly DealEmailTemplate[] = [
 ];
 
 const TOKENS: Record<string, (c: DealEmailContext) => string> = {
-  first_name: (c) => c.firstName,
+  // A record with no real name ("New lead (+61…)", real-name.ts) is greeted "Hi there,".
+  first_name: (c) => firstNameToSay({ firstName: c.firstName }) || "there",
   last_name: (c) => c.lastName,
   full_name: (c) => [c.firstName, c.lastName].filter(Boolean).join(" "),
   address: (c) => c.address || "your home",

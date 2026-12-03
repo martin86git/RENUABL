@@ -11,7 +11,15 @@ import {
 } from "@/lib/domain/design/coaching";
 import { cleanDelivery } from "@/lib/domain/design/delivery";
 import { cleanCallSetup } from "@/lib/domain/design/call-setup";
-import { forgetScript, renameScript, scriptLines, startScript, chooseScript, type ScriptChange } from "@/lib/domain/design/call-scripts";
+import {
+  describeScript,
+  forgetScript,
+  renameScript,
+  scriptLines,
+  startScript,
+  chooseScript,
+  type ScriptChange,
+} from "@/lib/domain/design/call-scripts";
 import { randomBytes } from "node:crypto";
 import { query } from "@/lib/server/db";
 import { loadBrand } from "@/lib/server/design-proposal-repo";
@@ -179,14 +187,24 @@ export async function PUT(request: Request) {
       const o = { fileId: `sc_${randomBytes(8).toString("hex")}`, at: new Date().toISOString() };
       const next: ScriptChange =
         s.do === "new"
-          ? startScript(book.live, book.saved, { name: s.name, copy: s.copy === true, audience: s.audience, ...o })
+          ? startScript(book.live, book.saved, {
+              name: s.name,
+              copy: s.copy === true,
+              audience: s.audience,
+              description: s.description,
+              uses: s.uses,
+              ...o,
+            })
           : s.do === "use"
             ? chooseScript(book.live, book.saved, s.id, o)
             : s.do === "rename"
               ? renameScript(book.live, book.saved, s.id ?? null, s.name)
               : s.do === "forget"
                 ? forgetScript(book.live, book.saved, s.id)
-                : { ok: false, message: "That isn't something a script can do." };
+                : s.do === "describe"
+                  ? // A role's description, and kinds of call given to it (roles, call-scripts.ts).
+                    describeScript(book.live, book.saved, s.id ?? null, { description: s.description, uses: s.uses })
+                  : { ok: false, message: "That isn't something a script can do." };
       if (!next.ok) return Response.json({ ok: false, message: next.message }, { status: 409 });
       await saveScriptBook(who.member.businessId, next, who.member.email, role);
       const kept = await scriptBookOf(who.member.businessId, role);

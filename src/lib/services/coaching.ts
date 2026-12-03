@@ -11,7 +11,7 @@ import type { CoachChatLine } from "@/lib/domain/design/coach-threads";
 import type { CoachNote, CoachTurn } from "@/lib/domain/design/coaching";
 import type { Delivery } from "@/lib/domain/design/delivery";
 import type { CallSetup } from "@/lib/domain/design/call-setup";
-import type { ScriptLine } from "@/lib/domain/design/call-scripts";
+import type { CallKind, ScriptLine } from "@/lib/domain/design/call-scripts";
 import type { TrainingView } from "@/lib/domain/design/training-call";
 import type { CallerKey } from "@/lib/domain/install-call";
 import { callerFor, useCallerInfo, type CallerState } from "./caller";
@@ -24,7 +24,8 @@ export interface CoachCall {
 }
 
 /** `role`: which of the business's two voice agents the window is talking to (left out: the sales one). */
-let open: { call: CoachCall | null; role?: CallerKey } | null = null;
+/** `beside`: opened by a call starting (1 Dec 2026, Martin), so it lands in the chat itself, not on the agent's day. */
+let open: { call: CoachCall | null; role?: CallerKey; beside?: boolean } | null = null;
 const listeners = new Set<() => void>();
 const set = (next: typeof open) => {
   open = next;
@@ -33,6 +34,14 @@ const set = (next: typeof open) => {
 
 export const openCoach = (call: CoachCall | null = null, role: CallerKey = "sales") => set({ call, role });
 export const closeCoach = () => set(null);
+/**
+ * The agent's chat opened beside a call of its own (1 Dec 2026, Martin: "when a live call occurs i would prefer that
+ * there were a chat box to its left by default"): unfolded, in the chat, keeping a call it was already about.
+ */
+export const openCoachBeside = (role: CallerKey = "sales") =>
+  set({ call: open && (open.role ?? "sales") === role ? open.call : null, role, beside: true });
+/** What the chat window is open on now, read outside a component. */
+export const coachOpenNow = () => open;
 // Only when a call is set: a new state object lands the window on the assistant's day again.
 export const clearCoachCall = () => open?.call && set({ call: null, role: open.role });
 
@@ -45,7 +54,7 @@ export function useCoachCaller(): CallerState {
   return callerFor(info, useCoachOpen()?.role);
 }
 
-export function useCoachOpen(): { call: CoachCall | null; role?: CallerKey } | null {
+export function useCoachOpen(): { call: CoachCall | null; role?: CallerKey; beside?: boolean } | null {
   return useSyncExternalStore(
     (l) => {
       listeners.add(l);
@@ -119,8 +128,9 @@ export const saveDelivery = (delivery: Delivery | null) => ask<{ delivery: Deliv
 /** The agent's scripts (call-scripts.ts): start one, use one, rename one (id null: the one in use) or remove one. */
 export const changeScript = (
   script:
-    | { do: "new"; name: string; copy: boolean; audience?: "enquired" | "cold" }
+    | { do: "new"; name: string; copy: boolean; audience?: "enquired" | "cold"; description?: string; uses?: CallKind[] }
     | { do: "use" | "forget"; id: string }
+    | { do: "describe"; id: string | null; description?: string; uses?: CallKind[] }
     | { do: "rename"; id: string | null; name: string },
 ) => ask<{ notes: CoachNote[]; setup: CallSetup; scripts: ScriptLine[] }>(at(), json("PUT", { script }));
 /** The agent's name as said, who it rings and why (call-setup.ts). */

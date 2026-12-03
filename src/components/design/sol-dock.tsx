@@ -23,7 +23,7 @@ import {
 import { SOL_PANEL, solPanelWidth } from "@/lib/domain/design/sol-panel";
 import { SolChat } from "./sol-chat";
 import { SolMark } from "./sol-sun";
-import { SunBrainLines } from "./sol-icon";
+import { SolSpark, SunBrainLines } from "./sol-icon";
 import { SolFan } from "./sol-fan";
 
 /** The page makes room for the panel on a wide screen (`html.sol-docked`, globals.css); kept for this tab. */
@@ -367,20 +367,28 @@ export function SolNavButton({ phone = false, rail = false, small = false }: { p
           "sol-orb group relative flex shrink-0 items-center justify-center rounded-full transition-shadow",
           // On the bar he is a bulb: wider than the bar and standing out of its top, as team chat's round used to
           // (20 Nov 2026, Martin: "lets make the Sol brain larger so sits like a bulb (like the chat used to)").
-          small ? "size-10" : rail ? "-mx-2 -mt-5 mb-0.5 size-16" : phone ? "size-[53px]" : "-my-2 size-12",
+          small ? "size-10" : rail ? "mt-1 mb-0.5 size-12" : phone ? "size-[53px]" : "-my-2 size-12",
         )}
       >
         {/* No rays (3 Nov 2026, Martin): the sun itself beats like a heart, a subtle signal to engage. No ring when his
           panel is open and no stars (18 Nov 2026, Martin: "lose its halo ring and resemble the same as the sol icon in
           the right hand chat"). */}
-        <span className={clsx("sol-heartbeat inline-flex", phone && "sol-sun-face")}>
-          <SolMark
-            className={clsx(
-              "transition-transform duration-300 group-hover:scale-110",
-              small ? "size-8" : rail ? "size-10" : phone ? "size-11" : "size-[38px]",
-            )}
-          />
-        </span>
+        {/* On the floating bar he is written intelligence beside the voice agents' sound wave (3 Dec 2026, Martin: "Go
+            with D, the spark"): a graphite round as theirs, the spark over two lines in his orange, no sun. */}
+        {rail ? (
+          <span className="grid size-12 place-items-center rounded-full bg-primary text-sun-line shadow-[0_2px_8px_rgba(0,0,0,0.35)] ring-2 ring-transparent transition group-hover:-translate-y-0.5 group-hover:ring-sun-line group-focus-visible:ring-sun-line motion-reduce:transform-none">
+            <SolSpark className="size-6" />
+          </span>
+        ) : (
+          <span className={clsx("sol-heartbeat inline-flex", phone && "sol-sun-face")}>
+            <SolMark
+              className={clsx(
+                "transition-transform duration-300 group-hover:scale-110",
+                small ? "size-8" : rail ? "size-10" : phone ? "size-11" : "size-[38px]",
+              )}
+            />
+          </span>
+        )}
         {/* On the post-sale dock he is his etched brain glowing lime in a graphite round, the tiles' family (23 Nov 2026,
           Martin: "imagine sol with all the orange taken away. The etch lines remain", then D of four); the sun fades
           out and the round in as the dock turns. */}

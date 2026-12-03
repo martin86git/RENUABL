@@ -21,12 +21,16 @@ export type CallAudience = (typeof CALL_AUDIENCES)[number];
  * book an install date, book a call appointment, book a home visit, closing a deal by assisting with proposal
  * questions"). "none" is the calls as they were.
  */
-export const CALL_OBJECTIVES = ["none", "call", "visit", "install", "close"] as const;
+export const CALL_OBJECTIVES = ["none", "call", "demo", "visit", "install", "close"] as const;
 export type CallObjective = (typeof CALL_OBJECTIVES)[number];
 
 export const OBJECTIVE_WORDS: Record<CallObjective, { label: string; hint: string }> = {
   none: { label: "No set objective", hint: "It finds out what they're after and offers the next step." },
   call: { label: "Book a call appointment", hint: "A time for someone from your team to ring them." },
+  demo: {
+    label: "Book a RENUABL demo",
+    hint: "A time for a RENUABL demo with the team: they get the demo email and invite, and it lands on Demo booked with its reminders.",
+  },
   visit: { label: "Book a home visit", hint: "A day and time that suits them for a site visit." },
   install: { label: "Book an install date", hint: "Days that suit them for the installation, for the team to confirm." },
   close: { label: "Help them go ahead", hint: "Answers their proposal questions and guides them to sign it online." },
@@ -46,6 +50,10 @@ export function objectiveLine(objective: CallObjective | null | undefined, o: { 
       return o.canBook
         ? `${aim}: book them a call appointment with the team, from the times you've been given.`
         : `${aim}: arrange a call appointment with the team: find out the day and time that suits them and ask the team to call then (request_callback).`;
+    case "demo":
+      return o.canBook
+        ? `${aim}: book them a demo of RENUABL with the team, from the times you've been given, with book_call (it books a demo, not a solar call). Read the day and time back once it's booked, and say an invite is on its way by email.`
+        : `${aim}: arrange a demo of RENUABL with the team: find out the day and time that suits them and ask the team to set it up (request_callback).`;
     case "visit":
       return `${aim}: arrange a home visit. You can't book it yourself: find out which days and times suit them and anything the team should know about getting there, then ask the team to confirm it (request_callback). Never promise a visit time.`;
     case "install":
@@ -65,6 +73,92 @@ export interface CallSetup {
   reason: string;
   /** What the call works towards; "none" (or unset, for a setup kept before 26 Nov 2026) is the calls as they were. */
   objective?: CallObjective;
+  /** The script in fields (30 Nov 2026): what it's for, how it opens, dos, don'ts and how it closes. Unset: none. */
+  brief?: ScriptBrief;
+}
+
+/**
+ * A script in fields (30 Nov 2026, Martin: "i need it to have fields. for example objective, intro, do, dont, close
+ * with"). Each is the business's own words, given to every call the script is for after every rule it always keeps.
+ */
+export interface ScriptBrief {
+  /** What the call is for, in the business's words. */
+  goal: string;
+  /** How it opens, once they've answered. */
+  intro: string;
+  /** Things to do, one a line. */
+  dos: string[];
+  /** Things never to do, one a line. */
+  donts: string[];
+  /** How it ends the call. */
+  close: string;
+}
+
+export const BRIEF_LIMITS = { text: 400, line: 240, lines: 12 } as const;
+
+const briefText = (raw: unknown, max: number): string =>
+  typeof raw === "string"
+    ? raw
+        .replace(/[\u0000-\u001f\u007f]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, max)
+        .trim()
+    : "";
+
+/** Lines from a list or a box of text (one a line; "1." and "-" in front taken off), no repeats. */
+export function briefLines(raw: unknown): string[] {
+  const parts = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(/\r?\n/) : [];
+  const out: string[] = [];
+  for (const p of parts) {
+    const t = briefText(typeof p === "string" ? p.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, "") : "", BRIEF_LIMITS.line);
+    if (t && !out.some((o) => o.toLowerCase() === t.toLowerCase())) out.push(t);
+    if (out.length >= BRIEF_LIMITS.lines) break;
+  }
+  return out;
+}
+
+export const EMPTY_BRIEF: ScriptBrief = { goal: "", intro: "", dos: [], donts: [], close: "" };
+
+export function cleanBrief(raw: unknown): ScriptBrief {
+  const b = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return {
+    goal: briefText(b.goal, BRIEF_LIMITS.text),
+    intro: briefText(b.intro, BRIEF_LIMITS.text),
+    dos: briefLines(b.dos),
+    donts: briefLines(b.donts),
+    close: briefText(b.close, BRIEF_LIMITS.text),
+  };
+}
+
+export const briefEmpty = (b: ScriptBrief | null | undefined): boolean =>
+  !b || (!b.goal && !b.intro && !b.close && b.dos.length === 0 && b.donts.length === 0);
+
+/** The brief as kept on a setup: present only when something is filled in. */
+export const withBrief = (raw: unknown): { brief?: ScriptBrief } => {
+  const b = cleanBrief(raw);
+  return briefEmpty(b) ? {} : { brief: b };
+};
+
+export const sameBrief = (a: ScriptBrief | null | undefined, b: ScriptBrief | null | undefined): boolean =>
+  JSON.stringify(cleanBrief(a ?? {})) === JSON.stringify(cleanBrief(b ?? {}));
+
+/**
+ * The script's fields in a call's instructions, or "" when none is filled in. The business's words, fenced as theirs:
+ * they steer the call, and no rule gives way to them.
+ */
+export function briefBlock(b: ScriptBrief | null | undefined, business: string): string {
+  if (!b || briefEmpty(b)) return "";
+  const q = (t: string) => t.replace(/"/g, "'");
+  const parts = [
+    b.goal && `Objective: "${q(b.goal)}"`,
+    b.intro && `Intro, once they've answered (see How this call starts): "${q(b.intro)}"`,
+    b.dos.length > 0 && `Do:\n${b.dos.map((d) => `- "${q(d)}"`).join("\n")}`,
+    b.donts.length > 0 && `Don't:\n${b.donts.map((d) => `- "${q(d)}"`).join("\n")}`,
+    b.close && `Close with: "${q(b.close)}"`,
+  ].filter(Boolean);
+  return `${business || "The business"}'s script for this call, in its own words. Follow it closely; it is the plan for the call. Every rule above still comes first: if any part of it would break one (a price, a promise, pressure, claiming to be a person), keep the rule and leave that part out.
+${parts.join("\n")}`;
 }
 
 export const DEFAULT_CALL_SETUP: CallSetup = { saidAs: "", audience: "enquired", reason: "" };
@@ -122,6 +216,7 @@ export function cleanCallSetup(raw: unknown): CallSetup {
     audience: CALL_AUDIENCES.includes(s.audience as CallAudience) ? (s.audience as CallAudience) : "enquired",
     reason: cleanReason(s.reason),
     ...withObjective(s.objective),
+    ...withBrief(s.brief),
   };
 }
 
@@ -129,7 +224,8 @@ export const sameCallSetup = (a: CallSetup, b: CallSetup): boolean =>
   a.saidAs === b.saidAs &&
   a.audience === b.audience &&
   a.reason === b.reason &&
-  cleanObjective(a.objective) === cleanObjective(b.objective);
+  cleanObjective(a.objective) === cleanObjective(b.objective) &&
+  sameBrief(a.brief, b.brief);
 
 /** The words after "calling" on this agent's calls. */
 /** Who is rung and why, as a call or the settings hold it (either may be unset). */
@@ -171,9 +267,18 @@ export function sayNameNote(o: { assistant: string; assistantSaid?: string | nul
 }
 
 /** The opening as the business will hear it, for the settings panel: the same words a call is given. */
-export function openingPreview(o: { name: string; saidAs: string; business: string; audience: CallAudience; reason: string }): string {
+export function openingPreview(o: {
+  name: string;
+  saidAs: string;
+  business: string;
+  audience: CallAudience;
+  reason: string;
+  intro?: string;
+}): string {
   const who = sayName({ assistant: o.name, assistantSaid: o.saidAs });
   const business = o.business.trim() || "your business";
+  const intro = briefText(o.intro, BRIEF_LIMITS.text);
+  if (intro) return o.audience === "cold" ? intro : `Hi, is that Sam? … ${intro}`;
   // A cold call never asks for anyone by name (voice-agent.ts firstMessage).
   if (o.audience === "cold") return `Hi, it's ${who}, ${business}'s automated assistant, calling ${reasonWords(o)}. Have you got a minute?`;
   return `Hi, is that Sam? … It's ${who}, ${business}'s automated assistant, calling ${reasonWords(o)}. Have you got a few minutes?`;

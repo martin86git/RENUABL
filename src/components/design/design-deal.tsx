@@ -87,7 +87,7 @@ import { DealMoreMenu } from "./deal-menus";
 import { useDesignAccount } from "./design-account";
 import { DealEmail, SectionFieldLine } from "./deal-tools";
 import { DesignDrawer, designHref, proposalHref, toolOf } from "./design-drawer";
-import { DealBanner } from "./deal-banner";
+import { DealBanner, DealRoofCard, useDealDrawing } from "./deal-banner";
 import { SolOnDealCard } from "./sol-on-deal";
 import { DEAL_SOL_STATE, DEAL_SOL_TOGGLE } from "@/lib/services/sol";
 import { Spotlight } from "./new-look";
@@ -96,6 +96,7 @@ import { EXAMPLE_SOURCE } from "@/lib/domain/design/example-deals";
 import { DealProposal } from "./design-proposal";
 import { PATHS, ui } from "./design-shell";
 import { DealInstallerInvoice } from "./deal-installer-invoice";
+import { GridConnectionCard, PreApprovalCard } from "./sol-portal-card";
 import { DealFiles } from "./deal-pulse";
 import { DealSol } from "./deal-sol";
 import { hasPulse, type DealPulse } from "@/lib/domain/design/deal-heat";
@@ -446,6 +447,16 @@ export function DealPage({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
+  // A pre-approval or grid connection card saved something: the fields follow.
+  useEffect(() => {
+    const read = () => void load();
+    window.addEventListener("renuabl:approvals", read);
+    window.addEventListener("renuabl:grid", read);
+    return () => {
+      window.removeEventListener("renuabl:approvals", read);
+      window.removeEventListener("renuabl:grid", read);
+    };
+  }, [load]);
 
   const patch = async (change: Parameters<typeof saveJob>[1]) => {
     const res = await saveJob(id, change);
@@ -502,6 +513,23 @@ export function DealPage({ id }: { id: string }) {
     setFrameInFront(drawer);
     return () => setFrameInFront(false);
   }, [drawer]);
+  const drawing = useDealDrawing(job, designVersion);
+  // The anchored banner's height as --deal-head, so the Details tabs stick just under it rather than behind it.
+  const bannerBox = useRef<HTMLDivElement>(null);
+  const hasBanner = Boolean(job && customer);
+  useEffect(() => {
+    const el = bannerBox.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const set = () => root.style.setProperty("--deal-head", `${el.offsetHeight}px`);
+    set();
+    const watch = new ResizeObserver(set);
+    watch.observe(el);
+    return () => {
+      watch.disconnect();
+      root.style.removeProperty("--deal-head");
+    };
+  }, [hasBanner]);
 
   if (problem)
     return (
@@ -591,13 +619,24 @@ export function DealPage({ id }: { id: string }) {
     // row under the banner.
     // From xl the shell's grey pad steps back (data-rails-out, globals.css) and only the deal's own column sits on grey, so
     // the two rails float on the page outside it (10 Nov 2026, Martin).
+    // From xl the roof stands on its own in a third column on the right (3 Dec 2026, Martin), the deal shifting left to
+    // make room; the whole stays clear of the floating bar on the right, with the same gutter either side.
     <div
       data-rails-out
-      className="mx-auto w-full max-w-[64rem] px-5 py-6 max-sm:-mx-3 max-sm:w-auto max-sm:px-0 max-sm:pt-0 max-sm:pb-[var(--deal-sol-h,0px)] xl:grid xl:max-w-[72rem] xl:grid-cols-[4rem_minmax(0,1fr)] xl:items-start xl:gap-6 xl:px-0 xl:py-0"
+      className="mx-auto w-full max-w-[64rem] px-5 py-6 max-sm:-mx-3 max-sm:w-auto max-sm:px-0 max-sm:pt-0 max-sm:pb-[var(--deal-sol-h,0px)] xl:grid xl:max-w-[min(84rem,calc(100vw-12rem))] xl:grid-cols-[4rem_minmax(0,1fr)_15rem] xl:items-start xl:gap-6 xl:px-0 xl:py-0 2xl:grid-cols-[4rem_minmax(0,1fr)_17rem]"
     >
       {touring && <Spotlight steps={DEAL_TOUR} onEnd={endTour} />}
       <DealMenu vertical {...menu} />
-      <div className="min-w-0 space-y-4 max-sm:space-y-3 xl:min-h-[calc(100dvh-10rem)] xl:rounded-[28px] xl:bg-canvas xl:p-6">
+      <div className="hidden xl:sticky xl:top-[calc(var(--studio-head,0px)+1.5rem)] xl:col-start-3 xl:row-start-1 xl:mt-9 xl:block">
+        <DealRoofCard
+          job={job}
+          customer={customer}
+          drawing={drawing}
+          onDesign={job.lat !== null ? () => openTool("design") : null}
+          onPlace={() => setAskPlace("place")}
+        />
+      </div>
+      <div className="min-w-0 space-y-4 max-sm:space-y-3 xl:col-start-2 xl:row-start-1 xl:min-h-[calc(100dvh-10rem)] xl:rounded-[28px] xl:bg-canvas xl:p-6">
         {(job.lat !== null || tool === "proposal") && (
           <DesignDrawer
             src={tool === "proposal" ? proposalHref(job.id) : designHref(job.id)}
@@ -652,7 +691,14 @@ export function DealPage({ id }: { id: string }) {
         </div>
 
         {/* The deal as a picture (8 Nov 2026, Martin): the roof across the top with who it's for laid over it. */}
-        <div data-tour="deal-banner">
+        {/* Kept in view as the deal scrolls (3 Dec 2026, Martin: "when scrolling up i always want to keep the customers name
+            (the graphite banner) anchored"), on the pad's grey so nothing shows past it. Its height is --deal-head, so
+            what else sticks on the page sits under it. */}
+        <div
+          data-tour="deal-banner"
+          ref={bannerBox}
+          className="sticky top-[var(--studio-head,0px)] z-20 -mx-2 -mt-2 bg-canvas px-2 pb-2 pt-2 xl:-mx-6 xl:-mt-6 xl:rounded-t-[28px] xl:px-6 xl:pt-6"
+        >
           <DealBanner
             job={job}
             designVersion={designVersion}
@@ -831,7 +877,7 @@ export function DealPage({ id }: { id: string }) {
               <div
                 role="tablist"
                 aria-label="Deal details"
-                className="sticky top-[var(--studio-head,0px)] z-10 flex flex-wrap gap-1 rounded-xl bg-surface-2 p-1 shadow-[0_0_0_8px_var(--canvas)] max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden"
+                className="sticky top-[calc(var(--studio-head,0px)+var(--deal-head,0px))] z-10 flex flex-wrap gap-1 rounded-xl bg-surface-2 p-1 shadow-[0_0_0_8px_var(--canvas)] max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden"
               >
                 {[{ id: "deal", label: "The deal" }, ...tabs].map((t) => {
                   const on = t.id === "deal" ? section === "deal" || !shownTab : section !== "deal" && shownTab?.id === t.id;
@@ -1006,6 +1052,18 @@ export function DealPage({ id }: { id: string }) {
                       })}
                     </div>
                     {shownTab?.id === "installation" && <DealInstallerInvoice jobId={job.id} />}
+                    {/* The network's pre-approval, then the grid connection once installed, worked through on the deal
+                        (2 Dec 2026, Martin): the same cards as Pre-approvals, Grid connections and Sol's answer. Keyed on
+                        the fields they read, so a change typed above shows in them. */}
+                    {shownTab?.id === "network" && job.stage !== "lost" && (
+                      <div className="mt-5 border-t border-line pt-5">
+                        {INSTALLED_STAGES.includes(job.stage) ? (
+                          <GridConnectionCard key={networkKey(job)} jobId={job.id} onDeal />
+                        ) : (
+                          <PreApprovalCard key={networkKey(job)} jobId={job.id} onDeal />
+                        )}
+                      </div>
+                    )}
                     <Link
                       href={`${PATHS.settings}/deal-fields`}
                       className="mt-4 block text-xs text-muted underline underline-offset-4 hover:text-ink"
@@ -1850,4 +1908,26 @@ function cleanPriceTyping(typed: string): string {
  */
 function dealName(title: string, customer: string, address: string): string {
   return interestsOf(title) !== null ? customer.trim() || address || title : title;
+}
+
+/** What the network cards read from the deal, so they are read again when one of these changes on the page. */
+function networkKey(job: { stage: string; installDate: string | null; details?: Record<string, string> | null }): string {
+  const d = job.details ?? {};
+  return [
+    job.stage,
+    job.installDate ?? "",
+    ...[
+      "nmi",
+      "distributor",
+      "retailer",
+      "meterNo",
+      "preApproval",
+      "preApprovalRef",
+      "exportLimiting",
+      "exportLimit",
+      "gridConnection",
+      "gridConnectionRef",
+      "coes",
+    ].map((k) => d[k] ?? ""),
+  ].join("|");
 }

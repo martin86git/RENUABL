@@ -13,6 +13,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeftRight,
+  ChartLine,
   CalendarDays,
   Newspaper,
   ClipboardCheck,
@@ -67,7 +68,8 @@ import { AgentsWindow } from "./agents-window";
 import { SetupWizard } from "./setup-wizard";
 import { openSetup } from "@/lib/services/setup";
 import { TeamChatButton, useTeamUnread } from "./team-chat";
-import { DayWeather, ProfileMenu, TopIcon } from "./shell-menus";
+import { DayWeather, ProfileMenu, StaffSwitch, TopIcon } from "./shell-menus";
+import { setDarkMode, useApplyDarkMode, useDarkMode } from "@/lib/services/dark-mode";
 import { MoreProfile, MoreUsage } from "./more-sheet";
 import { RenuablMark } from "./business-loading";
 import { QuickCalc } from "./quick-calc";
@@ -391,6 +393,8 @@ function Shell({
   // nothing of the CRM is asked for.
   const kind: BusinessKind = cleanKind(account?.signedIn ? account.business?.kind : undefined);
   const retail = on && kind === "retailer";
+  // RENUABL staff in their own account (not the demo or a sample): the admin skin and its own tools.
+  const admin = Boolean(account?.signedIn && account.staff && !account.staffViewing);
   // Marketing beside Customers only where the business has it (domain/marketing/access.ts).
   const sections = withMarketing(KIND_SECTIONS[kind], Boolean(account?.signedIn && account.business));
   // How many of the customers' messages nobody has seen, the service cases to put right, and this member's unread mentions.
@@ -496,6 +500,9 @@ function Shell({
   useEffect(() => {
     if (away) router.replace("/design");
   }, [away, router]);
+  // Dark mode, each person's own choice on the device (dark-mode.ts).
+  useApplyDarkMode();
+  const dark = useDarkMode();
   const [searching, setSearching] = useState(false);
   // Once the pad's top has scrolled under the top bar, the gap behind the lowered menu is filled with the pad's own
   // ground, so the page never shows through around it (14 Nov 2026, Martin).
@@ -715,6 +722,9 @@ function Shell({
   };
   return (
     <div className="theme-studio studio-frame min-h-dvh pb-24 lg:pb-0">
+      {/* RENUABL staff in their own account, on any page: the dark admin skin (globals.css, 30 Nov 2026, Martin:
+          "everything when in admin, should be black mode"). The demo account stays light. */}
+      {admin && <span hidden data-admin-skin />}
       {/* The screen lock: covers the page after a while unused, until Face ID, the PIN or signing in again. */}
       <ScreenLock />
       {/* The design tool slides over whatever page this is, never a page of its own. */}
@@ -795,11 +805,16 @@ function Shell({
         <MinimisedTabs />
         <div className="grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-start gap-4 px-2 pt-4">
           <div className="flex min-w-0 items-start gap-5">
-            <Link href={PATHS.home} aria-label="RENUABL, today" className="shrink-0">
-              <span className="studio-mark-full mt-[1.45rem]">
+            {/* In admin the logo reads RENUABL ADMIN, the second word in the signal orange (30 Nov 2026, Martin). */}
+            <Link href={PATHS.home} aria-label={admin ? "RENUABL Admin, today" : "RENUABL, today"} className="shrink-0">
+              <span className="studio-mark-full mt-[1.45rem] whitespace-nowrap">
                 <Wordmark className="text-[17px]" />
+                {admin && <span className="ml-1.5 select-none text-[17px] font-medium tracking-[0.28em] text-sun-line">ADMIN</span>}
               </span>
-              <RenuablMark className="studio-mark-short mt-[1.25rem]" />
+              <span className="studio-mark-short mt-[1.25rem] items-center gap-2">
+                <RenuablMark className="flex" />
+                {admin && <span className="select-none text-[12px] font-semibold tracking-[0.22em] text-sun-line">ADMIN</span>}
+              </span>
             </Link>
             {/* Search sits by the wordmark (8 Nov 2026, Martin: lost on the right among the icons): where people look
                 for it, and the left had room for the word. */}
@@ -936,6 +951,22 @@ function Shell({
                     </Link>,
                   ];
                 })}
+              {/* Website analytics, for RENUABL staff in their own account (30 Nov 2026, Martin: "a WEBSITE analytics
+                  ICON in the top centre menu"). */}
+              {admin && (
+                <Link
+                  href="/design/analytics"
+                  aria-label="Website analytics"
+                  title="Website analytics"
+                  aria-current={path.startsWith("/design/analytics") ? "page" : undefined}
+                  className={clsx(
+                    "-my-2 mx-1 flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-sun-line text-sun-line transition hover:bg-sun-line/15",
+                    path.startsWith("/design/analytics") && "bg-sun-line !text-white hover:bg-sun-line",
+                  )}
+                >
+                  <ChartLine className="size-[22px]" aria-hidden />
+                </Link>
+              )}
               {/* The Marketplace as the blue round at the far end, where Sol was (20 Nov 2026, Martin): the two
                   rounds frame the sections. Sol heads the floating bar on the right. */}
               {(() => {
@@ -977,7 +1008,7 @@ function Shell({
                 onSetup={retail && !account.demo ? openSetup : undefined}
                 staff={account.staff ? { demo: !!account.staffViewing, hq: HQ_PATH } : undefined}
                 usage={kind !== "inspector" ? `${PATHS.settings}/usage` : undefined}
-                analytics={account.staff ? "/admin/analytics" : undefined}
+                analytics={account.staff ? "/design/analytics" : undefined}
                 addOns={retail && !account.demo}
                 on={
                   settingsOn ||
@@ -1158,6 +1189,7 @@ function Shell({
             <span className="mx-auto block h-1 w-10 rounded-full bg-line" aria-hidden />
             {/* A menu, not a summary (23 Nov 2026, Martin): you first (your profile and its settings), then this
                 month's usage, then where things come in, the rest of the product, and RENUABL's own. */}
+            {account.staff && <StaffSwitch staff={{ demo: !!account.staffViewing, hq: HQ_PATH }} className="mt-3" />}
             <MoreProfile
               email={account.email}
               firstName={account.firstName}
@@ -1194,6 +1226,16 @@ function Shell({
             })}
             <p className="px-3 pb-1 pt-5 text-[11px] font-medium uppercase tracking-[0.16em] text-muted">RENUABL</p>
             {renuablLinks.map(linkRow)}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={dark}
+              onClick={() => setDarkMode(!dark)}
+              className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-base font-medium text-ink"
+            >
+              <span className="flex-1">Dark mode</span>
+              <span className="text-sm font-normal text-muted">{dark ? "On" : "Off"}</span>
+            </button>
             <div className="mt-4 flex items-center gap-3 border-t border-line px-3 pt-4 text-base">
               <SignOut className="font-medium text-ink-2" />
             </div>

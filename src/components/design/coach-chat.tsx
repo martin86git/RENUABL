@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import clsx from "clsx";
 import {
-  ArrowLeft,
   ArrowUp,
   AudioLines,
   Camera,
@@ -29,6 +28,7 @@ import {
   ShieldCheck,
   SquareKanban,
   Trash2,
+  Users,
   X,
 } from "lucide-react";
 import { setCallDocked, useWatchedCall } from "@/lib/services/assistant-call";
@@ -38,15 +38,17 @@ import { LAUNCH_MARKET, todayInMarket } from "@/lib/domain/market";
 import {
   COACH_WINDOW_KEY,
   NO_SIZES,
+  PANE_ORDER,
   cleanCoachSizes,
   coachLayout,
+  coachPlace,
   dragCoach,
   type CoachLayout,
   type CoachPane,
   type CoachSizes,
 } from "@/lib/domain/design/coach-window";
 import { currentChatLine, type CoachChatLine } from "@/lib/domain/design/coach-threads";
-import { COACH_COPY, packetsOf, type CoachNote, type CoachTurn } from "@/lib/domain/design/coaching";
+import { COACH_COPY, INSTRUCTIONS_MAX, packetsOf, type CoachNote, type CoachTurn } from "@/lib/domain/design/coaching";
 import { callerChanged, removeCallerPhoto, saveCallerTint, uploadCallerPhoto, useCaller, useCallerInfo } from "@/lib/services/caller";
 import { DELIVERY_COPY, type Delivery } from "@/lib/domain/design/delivery";
 import { CALL_SETUP_COPY, DEFAULT_CALL_SETUP, type CallSetup } from "@/lib/domain/design/call-setup";
@@ -54,7 +56,9 @@ import { CallSetupSettings } from "./coach-call-setup";
 import { PronounceSettings, pronounceSummary } from "./coach-pronounce";
 import type { Pronunciation } from "@/lib/domain/design/pronounce";
 import type { ScriptLine } from "@/lib/domain/design/call-scripts";
-import { ScriptPicker } from "./coach-scripts";
+import { CoachRoles } from "./coach-roles";
+import { PaneHead } from "./coach-pane-head";
+import { ScriptFields } from "./coach-script-fields";
 import { roleOfKey } from "@/lib/domain/install-call";
 import { BrainSettings, DeliverySettings, RingMe, TrainingReview, TrainingStrip, useTraining, type Training } from "./coach-training";
 import { TINT_NAMES, tintOf, voiceLabel } from "@/lib/domain/design/caller";
@@ -158,6 +162,15 @@ function Beanstalk({ packets, shown, label }: { packets: string[]; shown: number
 
 /** Whether the settings beside the chat were left open, kept on the device. */
 const SETTINGS_KEY = "renuabl.design.coach-settings";
+const SETTINGS_TAB_KEY = "renuabl.design.coach-settings-tab";
+type SettingsTab = "call" | "script" | "voice" | "speak" | "words";
+const SETTINGS_TABS: { id: SettingsTab; label: string; icon: typeof Phone }[] = [
+  { id: "call", label: "Name & reason", icon: Phone },
+  { id: "script", label: "Script", icon: ScrollText },
+  { id: "voice", label: "Voice", icon: AudioLines },
+  { id: "speak", label: "Speaking", icon: MessageCircle },
+  { id: "words", label: "Words", icon: SpellCheck },
+];
 /** The deals pane beside the chat: open to start on a wide screen, then as the person left it on this device. */
 const DEALS_KEY = "renuabl.design.coach-deals";
 function readDealsOpen(): boolean {
@@ -177,8 +190,11 @@ function readSizes(): CoachSizes {
     return NO_SIZES;
   }
 }
+// The width without the page's scroll bar: the window is placed from the edge of what is drawn, not of the browser.
 const viewNow = () =>
-  typeof window === "undefined" ? { width: 1440, height: 900 } : { width: window.innerWidth, height: window.innerHeight };
+  typeof window === "undefined"
+    ? { width: 1440, height: 900 }
+    : { width: document.documentElement.clientWidth || window.innerWidth, height: window.innerHeight };
 
 /**
  * An edge dragged to resize (14 Nov 2026, Martin: resize the panes): it reports how far the pointer has moved since
@@ -301,16 +317,27 @@ function CoachWindowFor() {
   const [deals, setDeals] = useState(readDealsOpen);
   // The panel opened last: the one a phone shows in the window's place.
   const [front, setFront] = useState<CoachPane | null>(null);
-  /** The agent's call log in the chat's place (25 Nov 2026, Martin: "we need a call logs menu in the voice chat"). */
-  const [callLog, setCallLog] = useState(false);
+  /** The agent's call log (25 Nov 2026, Martin: "we need a call logs menu in the voice chat"), a panel of its own
+   * beside the chat since 1 Dec 2026 (Martin: "I dont want any menu to take away from Gary's chat"). */
+  const [calls, setCalls] = useState(false);
+  /** Its roles beside the chat (1 Dec 2026, Martin: "it shouldn't open up to chat and deals… chat, and possibly a
+   * Roles screen"): what the window opens on. */
+  const [roles, setRoles] = useState(false);
   const [picked, setPicked] = useState<AssistantDeal | null>(null);
   // The window's and its panes' sizes, dragged (14 Nov 2026, Martin), kept on the device.
   const [sizes, setSizes] = useState<CoachSizes>(readSizes);
   const [view, setView] = useState(viewNow);
   useEffect(() => {
     const on = () => setView(viewNow());
+    on();
     window.addEventListener("resize", on);
-    return () => window.removeEventListener("resize", on);
+    // The page's scroll bar coming or going changes the room without a resize.
+    const seen = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(on);
+    seen?.observe(document.documentElement);
+    return () => {
+      window.removeEventListener("resize", on);
+      seen?.disconnect();
+    };
   }, []);
   // Folded to its header bar (13 Nov 2026, Martin: minimise it, so what is behind it can be reached).
   const [small, setSmall] = useState(false);
@@ -380,11 +407,16 @@ function CoachWindowFor() {
       staying.current = false;
       return;
     }
-    setLanding(!state?.call);
-    setStartNew(!state?.call);
-    if (state && !state.call && window.innerWidth >= 1024) {
-      setDeals(true);
-      setFront("deals");
+    // Opened beside a call (1 Dec 2026, Martin): straight into the chat, the call at its side, no deals pane over it.
+    setLanding(!state?.call && !state?.beside);
+    setStartNew(!state?.call && !state?.beside);
+    if (state && !state.call && !state.beside && window.innerWidth >= 1024) {
+      // The chat and the agent's roles; its calls, deals and settings are a press away.
+      setRoles(true);
+      setCalls(false);
+      setDeals(false);
+      setSettings(false);
+      setFront("roles");
     }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [state]);
@@ -444,21 +476,29 @@ function CoachWindowFor() {
       // Private window: it opens as it would the first time.
     }
   };
-  // Slim panels to the chat's right, one or both (26 Nov 2026, Martin). On a phone the one opened last takes the
-  // window's place.
-  const toggleSettings = (open: boolean) => {
-    setSettings(open);
-    keep(SETTINGS_KEY, open);
-    setFront(open ? "settings" : deals ? "deals" : null);
+  // Panels to the chat's right, any of them together (26 Nov 2026, Martin). On a phone the one opened last takes the
+  // window's place. The header's icons only open one; each panel closes by its own X (1 Dec 2026, Martin).
+  const isOn: Record<CoachPane, boolean> = { roles, calls, deals, settings };
+  const toggle = (p: CoachPane, on: boolean) => {
+    if (p === "roles") setRoles(on);
+    if (p === "calls") setCalls(on);
+    if (p === "deals") {
+      setDeals(on);
+      keep(DEALS_KEY, on);
+    }
+    if (p === "settings") {
+      setSettings(on);
+      keep(SETTINGS_KEY, on);
+    }
+    setFront(on ? p : ([...PANE_ORDER].reverse().find((o) => o !== p && isOn[o]) ?? null));
   };
-  const toggleDeals = (open: boolean) => {
-    setDeals(open);
-    keep(DEALS_KEY, open);
-    setFront(open ? "deals" : settings ? "settings" : null);
-  };
-  const open: CoachPane[] = [...(deals ? (["deals"] as const) : []), ...(settings ? (["settings"] as const) : [])];
+  const toggleSettings = (on: boolean) => toggle("settings", on);
+  const toggleDeals = (on: boolean) => toggle("deals", on);
+  const open: CoachPane[] = PANE_ORDER.filter((p) => isOn[p]);
   const onPhone = (p: CoachPane) => (front ?? open[open.length - 1]) === p;
-  const layout = coachLayout(sizes, open, view);
+  // Where it stands and what that leaves it (1 Dec 2026, Martin: "the menu is off screen on the left").
+  const place = coachPlace(view, { besideCall: Boolean(watching) && !dockCall, dockedCall: dockCall });
+  const layout = coachLayout(sizes, open, view, place.taken);
   const resize = (next: CoachSizes) => {
     setSizes(next);
     try {
@@ -539,8 +579,21 @@ function CoachWindowFor() {
   // The box, with what it is about: at the foot of a chat, or floating in the middle of the landing (26 Nov 2026,
   // Martin: "a large voice agent icon in the middle. with also the chat box floating underneath - similar to the today
   // screen").
+  // The role open beside the chat, said over the box once the agent has more than one: notes go into that role.
+  const openRole = scripts.length > 1 && !state.call ? (scripts[0]?.name ?? null) : null;
   const composer = (
     <>
+      {openRole && (
+        <button
+          type="button"
+          onClick={() => toggle("roles", true)}
+          title="The role your chat coaches. Open another in its roles."
+          className="mb-2 inline-flex max-w-full items-center gap-1.5 rounded-full bg-sun px-2.5 py-1 text-[11.5px] font-medium text-sun-ink"
+        >
+          <Users className="size-3 shrink-0" aria-hidden />
+          <span className="truncate">Coaching: {openRole}</span>
+        </button>
+      )}
       {state.call && (
         <p className="mb-2 flex items-center gap-1.5 text-xs text-ink-2">
           <PhoneCall className="size-3.5 text-sun-line" aria-hidden />
@@ -652,6 +705,7 @@ function CoachWindowFor() {
           small
             ? undefined
             : ({
+                maxWidth: `calc(100vw - ${place.right + 16}px)`,
                 height: layout.height,
                 // On a wide screen the window's middle is the floating bar's (14 Nov 2026, Martin), never off the top.
                 "--coach-top": `max(1rem, calc(50dvh - ${layout.height / 2}px))`,
@@ -673,7 +727,9 @@ function CoachWindowFor() {
             small
               ? undefined
               : ({
-                  width: `min(${layout.chat + layout.deals + layout.settings}px, calc(100vw - 2rem))`,
+                  width: `min(${layout.chat + layout.roles + layout.calls + layout.deals + layout.settings}px, calc(100vw - ${place.right + 16}px))`,
+                  "--coach-roles": `${layout.roles}px`,
+                  "--coach-calls": `${layout.calls}px`,
                   "--coach-deals": `${layout.deals}px`,
                   "--coach-settings": `${layout.settings}px`,
                 } as React.CSSProperties)
@@ -719,23 +775,36 @@ function CoachWindowFor() {
                   {mayCoach && <RingMe caller={caller} />}
                   <button
                     type="button"
-                    onClick={() => setCallLog((v) => !v)}
-                    aria-pressed={callLog}
-                    aria-label={callLog ? `Close ${name}'s calls` : `${name}'s calls`}
-                    title={callLog ? "Back to the chat" : `${name}'s calls`}
+                    onClick={() => toggle("roles", true)}
+                    aria-pressed={roles}
+                    aria-label={`${name}'s roles`}
+                    title={`${name}'s roles`}
                     className={clsx(
                       "grid size-8 shrink-0 place-items-center rounded-full",
-                      callLog ? "bg-white text-ink" : "hover:bg-white/10",
+                      roles ? "bg-white text-ink" : "hover:bg-white/10",
+                    )}
+                  >
+                    <Users className="size-4" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggle("calls", true)}
+                    aria-pressed={calls}
+                    aria-label={`${name}'s calls`}
+                    title={`${name}'s calls`}
+                    className={clsx(
+                      "grid size-8 shrink-0 place-items-center rounded-full",
+                      calls ? "bg-white text-ink" : "hover:bg-white/10",
                     )}
                   >
                     <History className="size-4" aria-hidden />
                   </button>
                   <button
                     type="button"
-                    onClick={() => toggleDeals(!deals)}
+                    onClick={() => toggleDeals(true)}
                     aria-pressed={deals}
-                    aria-label={deals ? `Close ${name}'s deals` : `${name}'s deals`}
-                    title={deals ? "Close deals" : `${name}'s deals`}
+                    aria-label={`${name}'s deals`}
+                    title={`${name}'s deals`}
                     className={clsx(
                       "grid size-8 shrink-0 place-items-center rounded-full",
                       deals ? "bg-white text-ink" : "hover:bg-white/10",
@@ -745,10 +814,10 @@ function CoachWindowFor() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => toggleSettings(!settings)}
+                    onClick={() => toggleSettings(true)}
                     aria-pressed={settings}
-                    aria-label={settings ? `Close ${name}'s settings` : `${name}'s settings: voice and script`}
-                    title={settings ? "Close settings" : "Voice and script"}
+                    aria-label={`${name}'s settings: voice and script`}
+                    title="Voice and script"
                     className={clsx(
                       "grid size-8 shrink-0 place-items-center rounded-full",
                       settings ? "bg-white text-ink" : "hover:bg-white/10",
@@ -785,131 +854,168 @@ function CoachWindowFor() {
 
           <div className={clsx("flex min-h-0 flex-1", small && "hidden")}>
             <div className={clsx("flex min-w-0 flex-1 flex-col bg-surface", open.length > 0 && "hidden sm:flex")}>
-              {callLog ? (
-                <div className="min-h-0 flex-1 overflow-y-auto bg-canvas">
-                  <div className="flex items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2.5">
-                    <p className="text-[13px] font-semibold text-ink">{name}&apos;s calls</p>
-                    <button type="button" onClick={() => setCallLog(false)} className="tap-area text-[13px] text-ink-2 hover:text-ink">
-                      Back to the chat
-                    </button>
+              <>
+                <ContactReach open={reaching} onOpen={setReaching} />
+                {!reaching && !settings && <TrainingStrip t={training} name={name} onReview={() => toggleSettings(true)} />}
+                {landing && !reaching && (
+                  <div className="min-h-40 flex-1 overflow-y-auto px-4 py-3">
+                    <CoachWelcome
+                      caller={caller}
+                      box={composer}
+                      current={currentChatLine(turns)}
+                      past={past}
+                      onOpenChat={(id) => void chats(openCoachChat(id), true)}
+                      onForgetChat={mayCoach ? (id) => void chats(forgetCoachChat(id), false) : undefined}
+                      onPick={(d) => {
+                        setPicked(d);
+                        toggleDeals(true);
+                      }}
+                      onDeals={() => toggleDeals(true)}
+                      onTalk={() => {
+                        setLanding(false);
+                        setStartNew(false);
+                      }}
+                    />
                   </div>
-                  <CallLogPage role={caller.role ?? "sales"} name={name} />
-                </div>
-              ) : (
-                <>
-                  <ContactReach open={reaching} onOpen={setReaching} />
-                  {!reaching && !settings && <TrainingStrip t={training} name={name} onReview={() => toggleSettings(true)} />}
-                  {landing && !reaching && (
-                    <div className="min-h-40 flex-1 overflow-y-auto px-4 py-3">
-                      <CoachWelcome
-                        caller={caller}
-                        box={composer}
-                        current={currentChatLine(turns)}
-                        past={past}
-                        onOpenChat={(id) => void chats(openCoachChat(id), true)}
-                        onForgetChat={mayCoach ? (id) => void chats(forgetCoachChat(id), false) : undefined}
-                        onPick={(d) => {
-                          setPicked(d);
-                          toggleDeals(true);
-                        }}
-                        onDeals={() => toggleDeals(true)}
-                        onTalk={() => {
-                          setLanding(false);
-                          setStartNew(false);
-                        }}
-                      />
-                    </div>
-                  )}
-                  {!landing && !reaching && !state.call && (
-                    <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-1.5 text-xs">
+                )}
+                {!landing && !reaching && !state.call && (
+                  <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-1.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLanding(true);
+                        setStartNew(true);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-1 font-medium text-ink-2 hover:bg-canvas hover:text-ink"
+                    >
+                      <ChevronLeft className="size-3.5" aria-hidden />
+                      {name}&apos;s day and chats
+                    </button>
+                    {mayCoach && turns.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => {
-                          setLanding(true);
-                          setStartNew(true);
-                        }}
+                        onClick={() => void chats(newCoachChat(), true)}
                         className="inline-flex items-center gap-1 rounded-full px-2 py-1 font-medium text-ink-2 hover:bg-canvas hover:text-ink"
                       >
-                        <ChevronLeft className="size-3.5" aria-hidden />
-                        {name}&apos;s day and chats
+                        <Plus className="size-3.5" aria-hidden />
+                        New chat
                       </button>
-                      {mayCoach && turns.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => void chats(newCoachChat(), true)}
-                          className="inline-flex items-center gap-1 rounded-full px-2 py-1 font-medium text-ink-2 hover:bg-canvas hover:text-ink"
-                        >
-                          <Plus className="size-3.5" aria-hidden />
-                          New chat
-                        </button>
-                      )}
-                    </div>
-                  )}
-                  <div
-                    ref={list}
-                    className={clsx("min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3", (reaching || landing) && "hidden")}
-                  >
-                    {loaded && turns.length === 0 && (
-                      <div className="flex items-start gap-2">
-                        <CallerAvatar caller={caller} size={28} />
-                        <p className="rounded-2xl bg-surface-2 px-3 py-2 text-sm leading-snug text-ink">{COACH_COPY.hello(name)}</p>
-                      </div>
-                    )}
-                    {turns.map((t, i) =>
-                      t.role === "you" ? (
-                        <div key={i} className="flex flex-col items-end">
-                          {t.about && (
-                            <span className="mb-0.5 inline-flex items-center gap-1 text-[11px] text-muted">
-                              {/deal$/.test(t.about) ? (
-                                <SquareKanban className="size-3" aria-hidden />
-                              ) : (
-                                <PhoneCall className="size-3" aria-hidden />
-                              )}
-                              {t.about}
-                            </span>
-                          )}
-                          <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-primary px-3 py-2 text-sm leading-snug text-white">
-                            {t.text}
-                          </p>
-                        </div>
-                      ) : (
-                        <div key={i} className="flex items-start gap-2">
-                          <CallerAvatar caller={caller} size={28} />
-                          <div className="min-w-0 max-w-[88%] flex-1">
-                            <Beanstalk
-                              packets={packetsOf(t.text)}
-                              shown={reveal?.turn === i ? reveal.shown : Infinity}
-                              label={`${name} says`}
-                            />
-                            {(reveal?.turn !== i || reveal.shown >= packetsOf(t.text).length) && <Changes changes={t.changes} />}
-                            {/* A call asked for in the chat, ready to send (22 Nov 2026): only under the latest answer. */}
-                            {t.ring && i === turns.length - 1 && (reveal?.turn !== i || reveal.shown >= packetsOf(t.text).length) && (
-                              <RingCard
-                                key={t.at}
-                                ring={t.ring}
-                                book={book}
-                                picked={tapped}
-                                agent={(caller.role ?? "sales") as CallerKey}
-                                agentName={name}
-                              />
-                            )}
-                          </div>
-                        </div>
-                      ),
-                    )}
-                    {sending && (
-                      <div className="flex items-center gap-2 text-xs text-muted">
-                        <CallerAvatar caller={caller} size={28} />
-                        <span className="animate-pulse">{name} is thinking about it…</span>
-                      </div>
                     )}
                   </div>
+                )}
+                <div ref={list} className={clsx("min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3", (reaching || landing) && "hidden")}>
+                  {loaded && turns.length === 0 && (
+                    <div className="flex items-start gap-2">
+                      <CallerAvatar caller={caller} size={28} />
+                      <p className="rounded-2xl bg-surface-2 px-3 py-2 text-sm leading-snug text-ink">{COACH_COPY.hello(name)}</p>
+                    </div>
+                  )}
+                  {turns.map((t, i) =>
+                    t.role === "you" ? (
+                      <div key={i} className="flex flex-col items-end">
+                        {t.about && (
+                          <span className="mb-0.5 inline-flex items-center gap-1 text-[11px] text-muted">
+                            {/deal$/.test(t.about) ? (
+                              <SquareKanban className="size-3" aria-hidden />
+                            ) : (
+                              <PhoneCall className="size-3" aria-hidden />
+                            )}
+                            {t.about}
+                          </span>
+                        )}
+                        <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl bg-primary px-3 py-2 text-sm leading-snug text-white">
+                          {t.text}
+                        </p>
+                      </div>
+                    ) : (
+                      <div key={i} className="flex items-start gap-2">
+                        <CallerAvatar caller={caller} size={28} />
+                        <div className="min-w-0 max-w-[88%] flex-1">
+                          <Beanstalk
+                            packets={packetsOf(t.text)}
+                            shown={reveal?.turn === i ? reveal.shown : Infinity}
+                            label={`${name} says`}
+                          />
+                          {(reveal?.turn !== i || reveal.shown >= packetsOf(t.text).length) && <Changes changes={t.changes} />}
+                          {/* A call asked for in the chat, ready to send (22 Nov 2026): only under the latest answer. */}
+                          {t.ring && i === turns.length - 1 && (reveal?.turn !== i || reveal.shown >= packetsOf(t.text).length) && (
+                            <RingCard
+                              key={t.at}
+                              ring={t.ring}
+                              book={book}
+                              picked={tapped}
+                              agent={(caller.role ?? "sales") as CallerKey}
+                              agentName={name}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    ),
+                  )}
+                  {sending && (
+                    <div className="flex items-center gap-2 text-xs text-muted">
+                      <CallerAvatar caller={caller} size={28} />
+                      <span className="animate-pulse">{name} is thinking about it…</span>
+                    </div>
+                  )}
+                </div>
 
-                  {/* The box sits in the landing's middle while it shows (26 Nov 2026, Martin), else at the foot. */}
-                  {!reaching && !landing && <div className="border-t border-line p-3">{composer}</div>}
-                </>
-              )}
+                {/* The box sits in the landing's middle while it shows (26 Nov 2026, Martin), else at the foot. */}
+                {!reaching && !landing && <div className="border-t border-line p-3">{composer}</div>}
+              </>
             </div>
+            {roles && (
+              <>
+                <DragEdge
+                  label="Drag to resize the chat and the roles"
+                  orientation="vertical"
+                  className="hidden w-1.5 shrink-0 cursor-col-resize bg-line hover:bg-sun-line/60 active:bg-sun-line sm:block"
+                  {...edge("roles")}
+                />
+                <div className={clsx("min-w-0 sm:flex", onPhone("roles") ? "flex w-full sm:w-auto" : "hidden")}>
+                  <CoachRoles
+                    name={name}
+                    sales={roleOfKey(caller.role ?? "sales") === "sales"}
+                    // The open role's line follows its notes as the chat changes them.
+                    roles={scripts.map((s) =>
+                      s.id === null
+                        ? { ...s, lines: notes.length, locked: notes.filter((n) => n.locked).length, audience: setup.audience }
+                        : s,
+                    )}
+                    editable={mayCoach}
+                    onChanged={(r) => {
+                      setNotes(r.notes);
+                      setSetup(r.setup);
+                      setScripts(r.scripts);
+                    }}
+                    onSettings={() => toggle("settings", true)}
+                    onClose={() => toggle("roles", false)}
+                  />
+                </div>
+              </>
+            )}
+            {calls && (
+              <>
+                <DragEdge
+                  label="Drag to resize the calls"
+                  orientation="vertical"
+                  className="hidden w-1.5 shrink-0 cursor-col-resize bg-line hover:bg-sun-line/60 active:bg-sun-line sm:block"
+                  {...edge("calls")}
+                />
+                <div className={clsx("min-w-0 sm:flex", onPhone("calls") ? "flex w-full sm:w-auto" : "hidden")}>
+                  <aside aria-label={`${name}'s calls`} className="flex w-full shrink-0 flex-col bg-canvas sm:w-[var(--coach-calls)]">
+                    <PaneHead
+                      icon={<History className="size-4 text-sun-line" aria-hidden />}
+                      title={`${name}'s calls`}
+                      onClose={() => toggle("calls", false)}
+                    />
+                    <div className="min-h-0 flex-1 overflow-y-auto">
+                      <CallLogPage role={caller.role ?? "sales"} name={name} />
+                    </div>
+                  </aside>
+                </div>
+              </>
+            )}
             {deals && (
               <>
                 <DragEdge
@@ -993,79 +1099,96 @@ function CoachSettings(props: {
 }) {
   const { callsOn } = useCallerInfo();
   const caller = useCoachCaller();
-  // Open to start: its name and why it rings are the first things a business sets (18 Nov 2026, Martin).
-  const [whoOpen, setWhoOpen] = useState(true);
-  const [voiceOpen, setVoiceOpen] = useState(false);
-  const [speakOpen, setSpeakOpen] = useState(false);
-  const [wordsOpen, setWordsOpen] = useState(false);
+  // One part at a time, picked from tabs across the top (1 Dec 2026, Martin: every accordion open made one long list
+  // to scroll). Folder tabs, as a browser's (Martin: "i dont want them to be pills… like folder tabs - like google
+  // chrome"): the one picked is the page's own colour and joins it; the rest sit behind and narrow to make room. It opens on the name and reason, the first things a business sets, then where it was left.
+  const [tab, setTab] = useState<SettingsTab>(() => {
+    const kept = typeof window === "undefined" ? null : window.localStorage.getItem(SETTINGS_TAB_KEY);
+    return SETTINGS_TABS.some((t) => t.id === kept) ? (kept as SettingsTab) : "call";
+  });
+  const pick = (t: SettingsTab) => {
+    setTab(t);
+    try {
+      window.localStorage.setItem(SETTINGS_TAB_KEY, t);
+    } catch {
+      // Private browsing: the tab still changes, it just isn't kept.
+    }
+  };
   const [words, setWords] = useState<Pronunciation[] | null>(null);
   const [fixedOpen, setFixedOpen] = useState(false);
   const locked = props.notes.filter((n) => n.locked);
   const loose = props.notes.filter((n) => !n.locked);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const name = caller.name;
-  const card = "overflow-hidden rounded-2xl bg-surface ring-1 ring-line";
-  const head = (icon: React.ReactNode, tile: string, label: string, sub: string, open: boolean, toggle: () => void) => (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-expanded={open}
-      className="flex w-full items-center gap-3 px-3.5 py-3 text-left hover:bg-canvas/60"
-    >
-      <span className={clsx("grid size-8 shrink-0 place-items-center rounded-xl", tile)} aria-hidden>
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-ink">{label}</span>
-        <span className="block truncate text-xs text-muted">{sub}</span>
-      </span>
-      <ChevronDown className={clsx("size-4 shrink-0 text-muted transition-transform", open && "rotate-180")} aria-hidden />
-    </button>
+  // The page under the folder tabs: square at the top, where the tab picked joins it.
+  const card = "agent-page overflow-hidden rounded-b-2xl bg-surface";
+  const head = (label: string, sub: string) => (
+    <div className="border-b border-line px-4 py-3">
+      <p className="text-[15px] font-semibold text-ink">{label}</p>
+      <p className="mt-0.5 text-xs leading-snug text-ink-2">{sub}</p>
+    </div>
   );
   return (
     <aside
       aria-label={`${name}'s settings`}
       className="flex w-full shrink-0 flex-col overflow-y-auto bg-canvas sm:w-[var(--coach-settings)]"
     >
-      <button
-        type="button"
-        onClick={props.onBack}
-        className="flex items-center gap-1.5 border-b border-line bg-surface px-4 py-2.5 text-xs font-medium text-ink-2 hover:text-ink sm:hidden"
-      >
-        <ArrowLeft className="size-3.5" aria-hidden /> Back to the chat
-      </button>
+      <PaneHead
+        icon={<Settings className="size-4 text-sun-line" aria-hidden />}
+        title={props.scripts.length > 1 ? `${props.scripts[0].name} · settings` : `${name}'s settings`}
+        onClose={props.onBack}
+      />
       <div className="space-y-3 p-3">
         <TrainingReview t={props.training} caller={caller} onNotes={props.onTrainingNotes} />
 
-        <section className={card}>
-          {head(
-            <Phone className="size-4" />,
-            "bg-sun text-sun-line",
-            CALL_SETUP_COPY.title,
-            CALL_SETUP_COPY.summary(name, props.setup),
-            whoOpen,
-            () => setWhoOpen((o) => !o),
-          )}
-          {whoOpen && props.loaded && (
-            <div className="border-t border-line px-3.5 py-3">
-              <CallSetupSettings
-                key={`${caller.role ?? "sales"}|${caller.name}|${props.scripts[0]?.name ?? ""}|${props.setup.audience}|${props.setup.reason}`}
-                caller={caller}
-                business={props.business}
-                setup={props.setup}
-                editable={props.mayCoach}
-                onSaved={props.onSetup}
-              />
-            </div>
-          )}
-        </section>
+        <div
+          role="tablist"
+          aria-label={`${name}'s settings`}
+          className="agent-folders sticky top-0 z-10 -mx-3 mb-0! flex items-end gap-0.5 bg-canvas px-3 pt-2"
+        >
+          {SETTINGS_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              id={`agent-tab-${t.id}`}
+              aria-selected={tab === t.id}
+              aria-controls="agent-tab-panel"
+              onClick={() => pick(t.id)}
+              title={t.label}
+              className={clsx(
+                "agent-folder inline-flex items-center gap-1.5 text-[13px] font-semibold",
+                tab === t.id ? "agent-folder-on shrink-0" : "min-w-9 shrink",
+              )}
+            >
+              <t.icon className={clsx("size-3.5 shrink-0", tab === t.id && "text-sun-line")} aria-hidden />
+              <span className="truncate">{t.label}</span>
+            </button>
+          ))}
+        </div>
 
-        <section className={card}>
-          {head(<AudioLines className="size-4" />, "bg-surface-2 text-ink", "Voice", voiceLabel(caller.voice), voiceOpen, () =>
-            setVoiceOpen((o) => !o),
-          )}
-          {voiceOpen && (
-            <div className="border-t border-line px-3.5 py-3">
+        {tab === "call" && (
+          <section id="agent-tab-panel" role="tabpanel" aria-labelledby="agent-tab-call" className={card}>
+            {head(CALL_SETUP_COPY.title, CALL_SETUP_COPY.summary(name, props.setup))}
+            {props.loaded && (
+              <div className="px-4 py-3.5">
+                <CallSetupSettings
+                  key={`${caller.role ?? "sales"}|${caller.name}|${props.scripts[0]?.name ?? ""}|${props.setup.audience}|${props.setup.reason}`}
+                  caller={caller}
+                  business={props.business}
+                  setup={props.setup}
+                  editable={props.mayCoach}
+                  onSaved={props.onSetup}
+                />
+              </div>
+            )}
+          </section>
+        )}
+
+        {tab === "voice" && (
+          <section id="agent-tab-panel" role="tabpanel" aria-labelledby="agent-tab-voice" className={card}>
+            {head("Voice", voiceLabel(caller.voice))}
+            <div className="px-4 py-3.5">
               {props.mayCoach ? (
                 <VoicePicker
                   compact
@@ -1080,136 +1203,110 @@ function CoachSettings(props: {
               )}
               {status && <p className={clsx("mt-2 text-xs", status.ok ? "text-ink-2" : "text-danger")}>{status.text}</p>}
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
         {/* How particular words are said, for every agent (pronounce.ts, 26 Nov 2026, Martin). */}
-        <section className={card}>
-          {head(<SpellCheck className="size-4" />, "bg-surface-2 text-ink", "How words are said", pronounceSummary(words), wordsOpen, () =>
-            setWordsOpen((o) => !o),
-          )}
-          {wordsOpen && (
-            <div className="border-t border-line px-3.5 py-3">
+        {tab === "words" && (
+          <section id="agent-tab-panel" role="tabpanel" aria-labelledby="agent-tab-words" className={card}>
+            {head("How words are said", pronounceSummary(words))}
+            <div className="px-4 py-3.5">
               <PronounceSettings editable={props.mayCoach} onList={setWords} />
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
-        <section className={card}>
-          {head(
-            <MessageCircle className="size-4" />,
-            "bg-surface-2 text-ink",
-            DELIVERY_COPY.title,
-            DELIVERY_COPY.summary(props.delivery),
-            speakOpen,
-            () => setSpeakOpen((o) => !o),
-          )}
-          {speakOpen && (
-            <div className="border-t border-line px-3.5 py-3">
+        {tab === "speak" && (
+          <section id="agent-tab-panel" role="tabpanel" aria-labelledby="agent-tab-speak" className={card}>
+            {head(DELIVERY_COPY.title, DELIVERY_COPY.summary(props.delivery))}
+            <div className="px-4 py-3.5">
               <DeliverySettings delivery={props.delivery} editable={props.mayCoach} onSaved={props.onDelivery} />
               <div className="mt-3">
                 <BrainSettings caller={caller} editable={props.mayCoach} />
               </div>
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
-        <section className={card}>
-          <div className="flex items-center gap-3 px-3.5 pt-3">
-            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-sun text-sun-line" aria-hidden>
-              <ScrollText className="size-4" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-ink">Script</span>
-              <span className="block text-xs text-muted">{COACH_COPY.script(name)}</span>
-            </span>
-          </div>
-          <div className="space-y-3 px-3.5 pb-3.5 pt-3">
-            {props.loaded && props.scripts.length > 0 && (
-              <ScriptPicker
-                name={name}
-                sales={roleOfKey(caller.role ?? "sales") === "sales"}
-                scripts={props.scripts.map((s) =>
-                  s.id === null
-                    ? {
-                        ...s,
-                        lines: props.notes.length,
-                        locked: props.notes.filter((n) => n.locked).length,
-                        audience: props.setup.audience,
-                      }
-                    : s,
-                )}
-                editable={props.mayCoach}
-                onChanged={(r) => {
-                  props.onNotes(r.notes);
-                  props.onSetup(r.setup);
-                  props.onScripts(r.scripts);
-                }}
-              />
-            )}
-            {props.notes.length === 0 && <p className="rounded-xl bg-canvas px-3 py-2.5 text-xs text-muted">{COACH_COPY.empty(name)}</p>}
-            {locked.length > 0 && (
-              <div>
-                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-sun-ink">
-                  <Lock className="size-3" aria-hidden />
-                  {COACH_COPY.lockedTitle} · {locked.length}
-                </p>
-                <p className="mt-0.5 text-xs text-muted">{COACH_COPY.lockedNote(name)}</p>
-                <div className="mt-1.5 space-y-1 border-l-2 border-sun-line pl-2">
-                  {locked.map((n, i) => (
-                    <NoteRow
-                      key={n.id}
-                      n={i + 1}
-                      note={n}
-                      editable={props.mayCoach}
-                      fresh={props.fresh.has(n.id)}
-                      onNotes={props.onNotes}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-            {loose.length > 0 && (
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-                  {COACH_COPY.notesTitle} · {loose.length}
-                </p>
-                <ol className="mt-1.5 space-y-0.5">
-                  {loose.map((n, i) => (
-                    <li key={n.id}>
-                      <NoteRow n={i + 1} note={n} editable={props.mayCoach} fresh={props.fresh.has(n.id)} onNotes={props.onNotes} />
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            )}
-            {props.mayCoach && <AddScriptLine onNotes={props.onNotes} />}
-          </div>
-          {props.fixed.length > 0 && (
-            <div className="border-t border-line bg-canvas/60">
-              <button
-                type="button"
-                onClick={() => setFixedOpen((o) => !o)}
-                aria-expanded={fixedOpen}
-                className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-ink-2 hover:text-ink"
-              >
-                <ShieldCheck className="size-3.5 shrink-0 text-muted" aria-hidden />
-                <span className="flex-1">{COACH_COPY.fixedTitle}</span>
-                <ChevronDown className={clsx("size-3.5 shrink-0 transition-transform", fixedOpen && "rotate-180")} aria-hidden />
-              </button>
-              {fixedOpen && (
-                <ul className="space-y-1 px-3.5 pb-3 text-xs leading-snug text-ink-2">
-                  {props.fixed.map((f) => (
-                    <li key={f} className="flex gap-2">
-                      <span className="mt-1.5 size-1 shrink-0 rounded-full bg-muted" aria-hidden />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
+        {tab === "script" && (
+          <section id="agent-tab-panel" role="tabpanel" aria-labelledby="agent-tab-script" className={card}>
+            {head("Script", COACH_COPY.script(name))}
+            <div className="space-y-3 px-4 pb-4 pt-3.5">
+              {props.loaded && roleOfKey(caller.role ?? "sales") === "sales" && (
+                <ScriptFields
+                  key={`${props.scripts[0]?.name ?? ""}|${JSON.stringify(props.setup.brief ?? null)}`}
+                  setup={props.setup}
+                  editable={props.mayCoach}
+                  onSaved={props.onSetup}
+                />
               )}
+              {(props.notes.length > 0 || props.mayCoach) && (
+                <p className="border-t border-line pt-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">More lines</p>
+              )}
+              {props.notes.length === 0 && <p className="rounded-xl bg-canvas px-3 py-2.5 text-xs text-muted">{COACH_COPY.empty(name)}</p>}
+              {locked.length > 0 && (
+                <div>
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-sun-ink">
+                    <Lock className="size-3" aria-hidden />
+                    {COACH_COPY.lockedTitle} · {locked.length}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">{COACH_COPY.lockedNote(name)}</p>
+                  <div className="mt-1.5 space-y-1 border-l-2 border-sun-line pl-2">
+                    {locked.map((n, i) => (
+                      <NoteRow
+                        key={n.id}
+                        n={i + 1}
+                        note={n}
+                        editable={props.mayCoach}
+                        fresh={props.fresh.has(n.id)}
+                        onNotes={props.onNotes}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+              {loose.length > 0 && (
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                    {COACH_COPY.notesTitle} · {loose.length}
+                  </p>
+                  <ol className="mt-1.5 space-y-0.5">
+                    {loose.map((n, i) => (
+                      <li key={n.id}>
+                        <NoteRow n={i + 1} note={n} editable={props.mayCoach} fresh={props.fresh.has(n.id)} onNotes={props.onNotes} />
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+              {props.mayCoach && <AddScriptLine onNotes={props.onNotes} />}
             </div>
-          )}
-        </section>
+            {props.fixed.length > 0 && (
+              <div className="border-t border-line bg-canvas/60">
+                <button
+                  type="button"
+                  onClick={() => setFixedOpen((o) => !o)}
+                  aria-expanded={fixedOpen}
+                  className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-ink-2 hover:text-ink"
+                >
+                  <ShieldCheck className="size-3.5 shrink-0 text-muted" aria-hidden />
+                  <span className="flex-1">{COACH_COPY.fixedTitle}</span>
+                  <ChevronDown className={clsx("size-3.5 shrink-0 transition-transform", fixedOpen && "rotate-180")} aria-hidden />
+                </button>
+                {fixedOpen && (
+                  <ul className="space-y-1 px-3.5 pb-3 text-xs leading-snug text-ink-2">
+                    {props.fixed.map((f) => (
+                      <li key={f} className="flex gap-2">
+                        <span className="mt-1.5 size-1 shrink-0 rounded-full bg-muted" aria-hidden />
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </aside>
   );
@@ -1404,27 +1501,34 @@ function AddScriptLine({ onNotes }: { onNotes: (n: CoachNote[]) => void }) {
   };
   return (
     <div>
-      <div className="flex items-center gap-1.5 rounded-lg bg-canvas px-2 py-1 ring-1 ring-line focus-within:ring-sun-line">
-        <Plus className="size-3.5 shrink-0 text-muted" aria-hidden />
-        <input
+      <div className="agent-field rounded-lg px-2.5 py-2">
+        <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void add())}
-          maxLength={240}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              void add();
+            }
+          }}
+          rows={Math.min(8, Math.max(2, text.split("\n").length))}
+          maxLength={INSTRUCTIONS_MAX}
           placeholder={COACH_COPY.addLine}
           aria-label={COACH_COPY.addLine}
-          className="min-w-0 flex-1 bg-transparent py-0.5 text-[13px] text-ink placeholder:text-muted focus:outline-none"
+          className="block w-full resize-none bg-transparent text-[13px] leading-snug text-ink placeholder:text-muted focus:outline-none"
         />
-        {text.trim() && (
+        <div className="mt-1.5 flex items-center justify-between gap-2">
+          <span className="text-[11px] text-muted">{COACH_COPY.addLineHint}</span>
           <button
             type="button"
             onClick={() => void add()}
-            disabled={busy}
-            className="shrink-0 text-xs font-semibold text-ink hover:text-sun-line"
+            disabled={busy || !text.trim()}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-canvas disabled:bg-line disabled:text-muted"
           >
-            Add
+            <Plus className="size-3.5" aria-hidden />
+            {busy ? "Adding…" : "Add to script"}
           </button>
-        )}
+        </div>
       </div>
       {said && <p className="mt-1 text-xs text-danger">{said}</p>}
     </div>

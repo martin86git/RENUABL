@@ -7,6 +7,8 @@ import { answerInbound, handleCallEnded, handleToolCall, keepLive, voiceCallByRe
 import { isPracticeRef } from "@/lib/domain/design/practice-call";
 import { keepPracticeLive, lockInFromTraining, practiceBusiness, writeUpTraining } from "@/lib/server/design-practice-call";
 import { TRAINING_TOOL } from "@/lib/domain/design/training-call";
+import { isSiteCallRef } from "@/lib/domain/design/site-call";
+import { siteCallEnded, siteCallTool } from "@/lib/server/site-call";
 
 function sameSecret(given: string | null, expected: string): boolean {
   if (!given) return false;
@@ -36,6 +38,23 @@ export async function POST(request: Request) {
   const event = readVapiEvent(body);
 
   if (event.type === "assistant-request") return Response.json(await answerInbound(event));
+
+  // A call asked for on the business page (site-call.ts): its one tool books a demo; nothing reaches a deal.
+  if (isSiteCallRef(ref)) {
+    if (event.type === "tool-calls") {
+      const results = [];
+      for (const t of event.toolCalls) {
+        const result = await siteCallTool(ref, t.name, t.args).catch((e) => {
+          console.error("website call tool failed", e instanceof Error ? e.message : e);
+          return "That didn't work. Tell them to book a demo on the website.";
+        });
+        results.push({ toolCallId: t.id, result });
+      }
+      return Response.json({ results });
+    }
+    if (event.type === "end-of-call-report") after(() => siteCallEnded(ref));
+    return Response.json({});
+  }
 
   // A practice call with the member's own assistant: only what is said is kept, and no tool is connected.
   if (isPracticeRef(ref)) {

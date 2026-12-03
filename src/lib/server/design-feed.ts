@@ -37,6 +37,7 @@ import { dealPulses } from "./design-pulse-repo";
 import { outbox } from "./design-sol-agents";
 import { withSolCredit } from "./sol-credits";
 import { voiceOnFor } from "./voice-calls";
+import { firstNameToSay } from "@/lib/domain/real-name";
 
 const moment = (column: string) => `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 const handle = (email: string) => (email === "sol" ? "Sol" : email.split("@")[0] || email);
@@ -204,7 +205,7 @@ export async function solWritesEmail(
   if (!apiKey) return { problem: "Sol isn't set up on this site yet, so he can't write it.", status: 503 };
   const found = await jobById(member.businessId, jobId, viewer);
   if (!found) return { problem: "That deal isn't here.", status: 404 };
-  const firstName = found.customer.firstName || found.customer.name.split(/\s+/)[0] || "there";
+  const firstName = firstNameToSay(found.customer) || "there";
   const [acts, msgs] = await Promise.all([
     query<{ kind: string; text: string; at: string }>(
       `select kind, text, ${moment("at")} as at from design_activity where business_id = $1 and job_id = $2 and kind in ('email','call') order by at desc limit 4`,

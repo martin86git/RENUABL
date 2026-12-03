@@ -7,8 +7,12 @@ import {
   fieldTargets,
   guessFields,
   guessStage,
+  guessStageKey,
   hsDay,
   hubspotProgress,
+  isOldOpen,
+  oldDealsWords,
+  oldMonthsWords,
   nextAfter,
   plainFromHtml,
   readAssociations,
@@ -127,7 +131,9 @@ describe("matching", () => {
       },
       targets,
     );
-    expect(map).toEqual({ stages: { closedwon: "won", closedlost: "skip" }, fields: { nmi: "nmi" } });
+    expect(map).toEqual({ stages: { closedwon: "won", closedlost: "skip" }, fields: { nmi: "nmi" }, oldMonths: 0 });
+    expect(cleanHubSpotMap({ oldMonths: 12 }, targets).oldMonths).toBe(12);
+    expect(cleanHubSpotMap({ oldMonths: 7 }, targets).oldMonths).toBe(0);
   });
   it("keeps a choice only when it is one of ours, and dates as days", () => {
     expect(valueForField({ key: "exportLimiting", label: "", kind: "select", options: ["No", "Yes"] }, "yes")).toBe("Yes");
@@ -203,6 +209,32 @@ describe("one deal", () => {
       }),
     ).toBeNull();
   });
+  it("brings an old deal still open in HubSpot in as Lost, and leaves recent and sold ones alone", () => {
+    const today = new Date("2026-12-02T00:00:00Z");
+    const open = { stages: { ...map.stages, open1: "proposal" as const }, fields: map.fields, oldMonths: 12 };
+    const at = (dealstage: string, createdate: string, m = open) =>
+      dealFromHubSpot({ ...deal, properties: { ...deal.properties, dealstage, createdate } }, contact, {
+        map: m,
+        targets,
+        props,
+        pipelines,
+        owners,
+        today,
+      })!;
+    const old = at("open1", "2021-03-01T00:00:00Z");
+    expect(old.job.stage).toBe("lost");
+    expect(old.note).toContain("made over 1 year ago, so it came in as Lost");
+    expect(old.wonOn).toBeNull();
+    // Made eleven months ago: still being sold.
+    expect(at("open1", "2026-01-10T00:00:00Z").job.stage).toBe("proposal");
+    // A sold deal is never touched, however old.
+    expect(at("closedwon", "2020-01-01T00:00:00Z").job.stage).toBe("won");
+    // Switched off, an old open deal keeps its stage.
+    expect(at("open1", "2021-03-01T00:00:00Z", { ...open, oldMonths: 0 }).job.stage).toBe("proposal");
+    expect(isOldOpen("lead", null, 12, today)).toBe(false);
+    expect(oldMonthsWords(24)).toBe("2 years");
+    expect(oldDealsWords(1, 12)).toMatch(/^1 open deal from HubSpot was made over 1 year ago/);
+  });
   it("still comes across with no contact, named from the deal", () => {
     const d = dealFromHubSpot({ ...deal, properties: { ...deal.properties, dealstage: "123" } }, null, {
       map,
@@ -213,6 +245,24 @@ describe("one deal", () => {
     })!;
     expect(d.customer.firstName).toBe("Jo Citizen - 6.6kW + battery");
     expect(d.wonOn).toBeNull();
+  });
+  it("comes across at a stage the business added, inside the stage it sits in", () => {
+    const own = [{ id: "st_0123456789abcdef", name: "New deal signed", base: "won" as const }];
+    const mine = cleanHubSpotMap({ stages: { closedwon: own[0]!.id, x: "st_ffffffffffffffff" } }, targets, own);
+    // Only the business's own stages are taken: an id it doesn't have is dropped.
+    expect(mine.stages).toEqual({ closedwon: own[0]!.id });
+    const d = dealFromHubSpot(deal, contact, { map: mine, targets, props, pipelines, owners, own })!;
+    expect(d.job).toMatchObject({ stage: "won", subStage: own[0]!.id });
+    expect(d.wonOn).toBe("2026-02-10");
+    expect(d.note).toContain("(now New deal signed)");
+  });
+  it("guesses a HubSpot stage of the same name as one the business added or renamed", () => {
+    const own = [{ id: "st_0123456789abcdef", name: "Rebirth", base: "lead" as const }];
+    expect(guessStageKey({ id: "a", label: "rebirth", closed: false, probability: 0.1 }, own)).toBe(own[0]!.id);
+    expect(guessStageKey({ id: "b", label: "Site visit", closed: false, probability: 0.2 }, own, { designed: "Site visit" })).toBe(
+      "designed",
+    );
+    expect(guessStageKey({ id: "c", label: "Closed won", closed: true, probability: 1 }, own)).toBe("won");
   });
 });
 

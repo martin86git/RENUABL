@@ -36,6 +36,7 @@ export async function renuablCrm(): Promise<OwnCrm | null> {
 
 export interface HomeLead {
   firstName?: string | null;
+  lastName?: string | null;
   mobile?: string | null;
   email?: string | null;
   /** The home's address, when the lead page has it. */
@@ -119,7 +120,7 @@ export async function addHomeLead(lead: HomeLead, businessId?: string): Promise<
       const first = plainText(lead.firstName, 40);
       const input = cleanCustomerInput({
         firstName: first || "New lead",
-        lastName: first ? "" : `(${mobile ?? email})`,
+        lastName: first ? plainText(lead.lastName, 40) : `(${mobile ?? email})`,
         phone: mobile ?? "",
         email: email ?? "",
         address: plainText(lead.home, 200),

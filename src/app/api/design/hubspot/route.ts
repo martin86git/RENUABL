@@ -5,11 +5,20 @@ import {
   cleanHubSpotId,
   cleanHubSpotKey,
   cleanHubSpotMap,
+  cleanOldMonths,
   fieldTargets,
 } from "@/lib/domain/design/hubspot-import";
 import { answer, readBody, requireMember } from "@/lib/server/design-context";
 import { loadPrefs } from "@/lib/server/design-after-sale-repo";
-import { HubSpotProblem, bringInHubSpotDeals, checkHubSpotDeals, lookAtHubSpot } from "@/lib/server/hubspot-import";
+import { listOwnStages } from "@/lib/server/design-crm-repo";
+import {
+  HubSpotProblem,
+  bringInHubSpotDeals,
+  checkHubSpotDeals,
+  lookAtHubSpot,
+  loseOldHubSpotDeals,
+  oldOpenHubSpotDeals,
+} from "@/lib/server/hubspot-import";
 import { allow } from "@/lib/server/rate-limit";
 
 export const maxDuration = 120;
@@ -20,6 +29,8 @@ export const maxDuration = 120;
  * POST { do: "bring", key, ids, map }: up to a few deals brought in by the business's match of stages and fields.
  * POST { do: "check", key, ids, map }: what bringing those deals in would do (join a deal here, a second deal, a new
  * customer), with nothing written.
+ * POST { do: "old", months }: how many open deals already brought in are older than that with nothing on them since
+ * (the oldest few listed); { do: "old-lost", months } moves them to Lost. Neither needs the token.
  * The token comes with each call and is never kept.
  */
 export async function POST(request: Request) {
@@ -30,6 +41,15 @@ export async function POST(request: Request) {
       return Response.json({ ok: false, message: "Too many calls for now. Try again in an hour." }, { status: 429 });
     const read = await readBody(request, 200_000);
     if ("refuse" in read) return read.refuse;
+    if (read.body.do === "old" || read.body.do === "old-lost") {
+      const months = cleanOldMonths(read.body.months);
+      if (!months) return Response.json({ ok: false, message: "Choose how old." }, { status: 400 });
+      if (read.body.do === "old") return Response.json({ ok: true, months, ...(await oldOpenHubSpotDeals(who.member.businessId, months)) });
+      if (who.member.viewedBy)
+        return Response.json({ ok: false, message: "You're viewing as someone else: nothing is changed." }, { status: 403 });
+      const moved = await loseOldHubSpotDeals(who.member.businessId, months, who.member.email);
+      return Response.json({ ok: true, months, moved });
+    }
     const key = cleanHubSpotKey(read.body.key);
     if (!key) return Response.json({ ok: false, message: HUBSPOT_WORDS.badKey }, { status: 400 });
     const { businessId, email } = who.member;
@@ -41,7 +61,7 @@ export async function POST(request: Request) {
           .filter((id): id is string => Boolean(id))
           .slice(0, HUBSPOT_CHECK_BATCH);
         if (!ids.length) return Response.json({ ok: false, message: "Nothing to check." }, { status: 400 });
-        const map = cleanHubSpotMap(read.body.map, fieldTargets((await loadPrefs(businessId)).dealFields));
+        const map = cleanHubSpotMap(read.body.map, fieldTargets((await loadPrefs(businessId)).dealFields), await listOwnStages(businessId));
         return Response.json({ ok: true, checks: await checkHubSpotDeals(businessId, key, ids, map) });
       }
       if (read.body.do === "bring") {
@@ -50,7 +70,7 @@ export async function POST(request: Request) {
           .filter((id): id is string => Boolean(id))
           .slice(0, HUBSPOT_BATCH);
         if (!ids.length) return Response.json({ ok: false, message: "Nothing to bring in." }, { status: 400 });
-        const map = cleanHubSpotMap(read.body.map, fieldTargets((await loadPrefs(businessId)).dealFields));
+        const map = cleanHubSpotMap(read.body.map, fieldTargets((await loadPrefs(businessId)).dealFields), await listOwnStages(businessId));
         return Response.json({ ok: true, ...(await bringInHubSpotDeals(businessId, key, ids, map, email)) });
       }
       return Response.json({ ok: false, message: "Say what to do." }, { status: 400 });

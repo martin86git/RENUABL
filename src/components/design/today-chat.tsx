@@ -33,7 +33,6 @@ import { GoalLine, SunArc } from "./gauges";
 import { loadFeed } from "@/lib/services/deal-feed";
 import type { FeedDeal } from "@/lib/domain/design/deal-feed";
 import { TrayNeeds, dealsNeedingYou } from "./tray-needs";
-import { SolEtch } from "./sol-icon";
 import { SolBox } from "./today-pad";
 import { PerformancePanel } from "./performance-panel";
 import { loadPerfRows } from "@/lib/services/performance";
@@ -197,18 +196,7 @@ export function TodayChat(props: {
     >
       {/* 22 Nov 2026, Martin: no Sol round in the middle on a phone (he is in the foot bar), and the day with its weather
           in place of "How's the business going". */}
-      {/* 22 Nov 2026, Martin: here Sol is only the etched brain (`SolEtch`), no colour or glow, a little higher, clear of
-          the date; then "more like a white / grey… less dark", on phones too. */}
-      {/* 26 Nov 2026, Martin: on a phone the brain, date, weather and box sit a line lower in the pad (mt-6, was -mt-2). */}
-      {/* 23 Nov 2026, Martin: the brain takes the dock's colour, a pale navy on the post-sale tools. */}
-      <span
-        className={clsx(
-          "relative mt-6 mb-3 inline-flex transition-colors duration-500 sm:-mt-6 sm:mb-5",
-          post ? "text-[#b4cf5e]" : dock === "market" ? "text-[#a9c3ec]" : "text-[#c9ccd3]",
-        )}
-      >
-        <SolEtch className="size-12 sm:size-16" />
-      </span>
+      {/* 3 Dec 2026, Martin: no brain mark over the day, "i want it clean". */}
       <TodayDate today={props.today} />
 
       <div data-tour="today-sol" className="relative z-10 mt-6 w-full">

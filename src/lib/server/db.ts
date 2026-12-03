@@ -1296,6 +1296,14 @@ create table if not exists design_lead_inbox_emails (
   primary key (business_id, message_id)
 );
 create index if not exists design_lead_inbox_emails_recent on design_lead_inbox_emails (business_id, processed_at desc);
+-- What happens to a lead (2 Dec 2026): who each new deal is given to, and an email from someone with an open deal.
+alter table design_lead_inbox add column if not exists give_to text;
+alter table design_lead_inbox add column if not exists when_known text not null default 'skip';
+-- Senders whose emails are leads, each with its lead source, and senders that never are (2 Dec 2026, Martin).
+alter table design_lead_inbox add column if not exists lead_senders jsonb not null default '[]'::jsonb;
+alter table design_lead_inbox add column if not exists ignore_senders jsonb not null default '[]'::jsonb;
+alter table design_lead_inbox add column if not exists lead_subjects jsonb not null default '[]'::jsonb;
+alter table design_lead_inbox add column if not exists only_listed boolean not null default false;
 -- Routines a business builds itself (domain/design/custom-routines.ts), and each one's run on a deal, once a deal.
 create table if not exists design_routines (
   business_id text not null references businesses(id) on delete cascade,
@@ -1562,6 +1570,8 @@ alter table design_leads add column if not exists demo_remind_lead boolean not n
 alter table design_leads add column if not exists demo_by text;
 alter table design_leads add column if not exists demo_staff_reminded_at timestamptz;
 alter table design_leads add column if not exists demo_lead_reminded_at timestamptz;
+-- The deal a lead became in RENUABL's own CRM (renuabl-leads.ts); 'pending' while it is being made.
+alter table design_leads add column if not exists crm_job text;
 create table if not exists design_sol_credits (
   id text primary key,
   business_id text not null references businesses(id) on delete cascade,
@@ -1824,6 +1834,8 @@ alter table design_caller add column if not exists brain text;
 -- Its scripts (domain/design/call-scripts.ts): the name of the one in use (coach_notes and call_setup hold it), and the others filed away.
 alter table design_caller add column if not exists script_name text;
 alter table design_caller add column if not exists scripts jsonb;
+-- Roles (1 Dec 2026): the open script's description and the kinds of call it is used for; the others keep theirs in scripts.
+alter table design_caller add column if not exists script_meta jsonb;
 -- A business has two phone assistants (domain/install-call.ts CALLER_ROLES): 'sales' (every row made before) and
 -- 'admin', which rings sold customers to book their installation. One row a business a role.
 alter table design_caller add column if not exists role text not null default 'sales';
@@ -2118,6 +2130,18 @@ create table if not exists design_marketing_clicks (
   at timestamptz not null default now()
 );
 create index if not exists design_marketing_clicks_send on design_marketing_clicks (business_id, send_id);
+-- Calls from a voice agent asked for on the business page (domain/design/site-call.ts). The number is kept as a hash, to
+-- allow one call a number a day; the number itself only while the call is on, or for good when a demo is booked on it.
+create table if not exists site_calls (
+  id text primary key,
+  mobile_hash text not null,
+  mobile text,
+  vapi_call_id text,
+  booked_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists site_calls_mobile on site_calls (mobile_hash, created_at);
+create index if not exists site_calls_at on site_calls (created_at);
 `;
 
 async function ensureSchema() {

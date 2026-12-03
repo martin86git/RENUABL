@@ -274,12 +274,24 @@ export const loadAskDraft = (jobId: string) =>
   ask<{ to: string; business: string; assistant: string; draft: AskDraft }>(`/api/design/jobs/${encodeURIComponent(jobId)}/call/ask`);
 
 /** The phone assistant rings this deal's customer (in calling hours). Answers what to tell the member. */
-export const askAssistantToCall = (jobId: string, agent: CallerKey = "sales", about = "") =>
+export const askAssistantToCall = (jobId: string, agent: CallerKey = "sales", about = "", script: string | null = null) =>
   ask<{ message: string; already?: boolean }>(`/api/design/jobs/${encodeURIComponent(jobId)}/call`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ agent, ...(about.trim() ? { about: about.trim() } : {}) }),
+    // `script`: the role picked for the call (a role's id, or "open"); left out, its kind of call picks.
+    body: JSON.stringify({ agent, ...(about.trim() ? { about: about.trim() } : {}), ...(script ? { script } : {}) }),
   });
+
+/** A sales agent's role, as the Call menu lists it for picking (domain/design/call-scripts.ts). */
+export interface AgentRole {
+  id: string;
+  name: string;
+  description: string;
+  uses: string[];
+}
+
+/** Each sales agent's roles by its key; only agents with more than one are there. */
+export const loadAgentRoles = () => ask<{ roles: Record<string, AgentRole[]> }>("/api/design/caller/roles");
 
 /** The phone assistant rings this deal's customer back to ask or confirm one thing the team typed. */
 export const askAssistantToCallBack = (jobId: string, what: string) =>

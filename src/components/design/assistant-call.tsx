@@ -4,9 +4,24 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
 import Link from "next/link";
-import { ArrowUp, ArrowUpRight, ChevronDown, ChevronUp, MessageSquare, PhoneOff, PhoneOutgoing, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, ChevronDown, ChevronUp, MessageSquare, Phone, PhoneOff, PhoneOutgoing, X } from "lucide-react";
 import { TEXT_MAX } from "@/lib/domain/design/contact-reach";
-import { callNowWords, clockWords, joinRuns, phaseWords, TEAM_NOTE_MAX, teamLineWords, type LiveLine } from "@/lib/domain/live-call";
+import {
+  callerDetail,
+  callerLabel,
+  callNowWords,
+  chatOpensBeside,
+  chatTurnsToCall,
+  clockWords,
+  joinRuns,
+  phaseWords,
+  TEAM_NOTE_MAX,
+  teamLineWords,
+  type LiveCaller,
+  type LiveLine,
+  type LivePhase,
+} from "@/lib/domain/live-call";
+import { callInitials } from "@/lib/domain/design/rail-calls";
 import { LAUNCH_MARKET } from "@/lib/domain/market";
 import { CALL_HEADLINES, TEAM_ASK_MAX } from "@/lib/domain/voice-agent";
 import {
@@ -19,7 +34,7 @@ import {
   useWatchedCall,
 } from "@/lib/services/assistant-call";
 import { askAssistantToCallBack, loadDealTexts, textCustomer, useCallerInfo, type CallerState, callerFor } from "@/lib/services/caller";
-import { openCoach } from "@/lib/services/coaching";
+import { coachOpenNow, openCoach, openCoachBeside } from "@/lib/services/coaching";
 import { OtherCallsStrip } from "./live-calls";
 import { PRACTICE_ID } from "@/lib/domain/design/practice-call";
 import { CallerAvatar } from "./settings-caller";
@@ -31,6 +46,10 @@ import { CallerAvatar } from "./settings-caller";
  * signal colour with the clock lit, and the team can type to the assistant: an answer to give, or something to mention
  * (or, ticked, words to say as typed).
  */
+/** The calls whose chat has been opened beside them, and the ended calls the chat has been turned to: once each. */
+const besideDone = new WeakSet<object>();
+const turnedTo = new Set<string>();
+
 export function AssistantCallWindow() {
   const watched = useWatchedCall();
   const docked = useCallDocked();
@@ -80,6 +99,44 @@ export function CallPanel({ docked = false }: { docked?: boolean }) {
     const el = list.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [said, call?.partial?.text, folded]);
+
+  // The agent's chat opens beside its call by itself, and turns to the call once it ends (1 Dec 2026, Martin: "Talk
+  // it over" was hard to find; "when a live call occurs i would prefer that there were a chat box to its left by
+  // default"). Once a call watched, so a chat closed by hand stays closed.
+  const role = call?.role ?? watched?.role ?? "sales";
+  const callPhase = call?.phase ?? null;
+  const transcriptId = call?.transcriptId ?? null;
+  const talkOver = (call?.role ?? "sales") === "sales" && assistants.caller.named;
+  const who = call?.customer || watched?.name || "the customer";
+  useEffect(() => {
+    if (!watched || !loaded) return;
+    const practice = watched.jobId === PRACTICE_ID;
+    if (chatOpensBeside({ practice, width: window.innerWidth, done: besideDone.has(watched), phase: callPhase })) {
+      besideDone.add(watched);
+      openCoachBeside(role);
+      return;
+    }
+    besideDone.add(watched);
+    const chat = coachOpenNow();
+    const turns = chatTurnsToCall({
+      ended: callPhase === "ended",
+      transcriptId,
+      done: transcriptId ? turnedTo.has(transcriptId) : true,
+      chat: chat ? { role: chat.role ?? "sales", aboutCall: Boolean(chat.call) } : null,
+      role,
+    });
+    if (!practice && talkOver && turns && transcriptId) {
+      turnedTo.add(transcriptId);
+      openCoach(
+        {
+          jobId: watched.jobId,
+          transcriptId,
+          about: `The call with ${who}, ${new Date().toLocaleDateString("en-AU", { day: "numeric", month: "short" })}`,
+        },
+        role,
+      );
+    }
+  }, [watched, loaded, role, callPhase, transcriptId, talkOver, who]);
 
   if (!watched) return null;
 
@@ -160,6 +217,7 @@ export function CallPanel({ docked = false }: { docked?: boolean }) {
 
       {open && (
         <>
+          {!practice && <TalkingTo who={call?.who} name={customer} phase={phase} jobId={watched.jobId} />}
           {!practice && <OtherCallsStrip jobId={watched.jobId} />}
           {outcome && <p className="border-b border-line bg-surface-2 px-4 py-2 text-sm font-semibold text-ink">{outcome}</p>}
           <div
@@ -287,6 +345,7 @@ export function CallInPane({
         </p>
         {onCall && <span className="shrink-0 text-sm font-semibold tabular-nums">{clockWords(elapsed)}</span>}
       </header>
+      <TalkingTo who={call?.who} name={customer} phase={phase} jobId={jobId} />
       <div ref={list} aria-live="polite" className="max-h-64 min-h-16 space-y-2 overflow-y-auto px-3 py-2.5">
         {said === 0 ? (
           <p className="py-3 text-center text-sm text-muted">
@@ -313,6 +372,51 @@ export function CallInPane({
       {call?.canCallNow && <CallNow jobId={jobId} customer={customer} outOfHours={Boolean(call.outOfHours)} />}
       {call?.canEnd && <HangUp jobId={jobId} assistant={caller.name} customer={customer} />}
     </section>
+  );
+}
+
+/**
+ * Who the assistant is talking to (1 Dec 2026, Martin: "show who the caller is, so i can see who its talking to"): the
+ * person's initials, whole name, the number the call is on, and their deal and suburb, under the call's header. The
+ * name opens their deal. Until the server has said who, the name the call was handed over with stands in.
+ */
+function TalkingTo({ who, name, phase, jobId }: { who?: LiveCaller; name: string; phase: LivePhase; jobId: string }) {
+  // Someone not in the contacts has no name: the number they are on is the headline, and isn't said twice under it.
+  const unknown = who ? !who.known : false;
+  const full = unknown ? who?.number || "Unknown number" : who?.name || name;
+  const number = unknown ? "" : (who?.number ?? "");
+  const detail = who ? callerDetail(who) : "";
+  const live = phase === "ringing" || phase === "on-call";
+  return (
+    <div className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2.5" data-talking-to>
+      <span
+        className={clsx(
+          "grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold",
+          live ? "bg-call text-white" : "bg-surface-2 text-ink ring-1 ring-line",
+        )}
+        aria-hidden
+      >
+        {unknown ? <Phone className="size-4" /> : callInitials(full)}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+          {callerLabel(phase, Boolean(who?.inbound), !unknown)}
+        </p>
+        <Link
+          href={`/design/deals/${jobId}`}
+          className={clsx("block truncate text-[15px] font-semibold leading-tight text-ink hover:underline", unknown && "tabular-nums")}
+        >
+          {full}
+        </Link>
+        {(number || detail) && (
+          <p className="truncate text-xs text-muted">
+            {number && <span className="tabular-nums text-ink">{number}</span>}
+            {number && detail ? " · " : ""}
+            {detail}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 

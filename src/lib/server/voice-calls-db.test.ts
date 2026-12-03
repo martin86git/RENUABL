@@ -316,10 +316,38 @@ describe.skipIf(!url)("voice calls on deals (database)", () => {
     expect(lines[0].text).toBe("Spoke to them, nothing booked\nThey rang in.");
 
     // Someone we've never heard of: a new lead made from the number.
-    const stranger = (await ring("0491570199", "in_2")).assistant as { server?: { url: string } };
+    const stranger = (await ring("0491570199", "in_2")).assistant as {
+      firstMessage: string;
+      server?: { url: string };
+      model: { messages: { content: string }[]; tools: { function?: { name: string } }[] };
+    };
     const fresh = (await voice.voiceCallByRef(new URL(stranger.server!.url).searchParams.get("ref")!))!;
     expect(fresh.mobile).toBe("+61491570199");
     expect(fresh.lead.source).toBe("Rang our number");
+
+    // They are kept as "New lead (+61…)" for the team's lists, and never called that (1 Dec 2026, Martin): a plain
+    // "Hi", and the call asks who it's speaking with and keeps the name they give.
+    const nameOf = async (customerId: string) =>
+      (
+        await db.query<{ name: string; first_name: string }>(`select name, first_name from design_customers where id = $1`, [customerId])
+      )[0];
+    expect((await nameOf(fresh.customer_id)).name).toMatch(/^New lead/);
+    expect(fresh.first_name).toBeNull();
+    expect(stranger.firstMessage).toMatch(/^Hi, thanks for calling Renewable\./);
+    expect(JSON.stringify(stranger).replaceAll('\\"New lead\\"', "")).not.toMatch(/new lead/i);
+    expect(stranger.firstMessage).toMatch(/Can I ask who I'm speaking with\?$/);
+    expect(stranger.model.messages[0].content).toContain("You must ask who you're speaking with");
+    expect(stranger.model.tools.map((t) => t.function?.name)).toContain("save_name");
+    expect(await voice.handleToolCall(fresh, "save_name", { first_name: "+61491570199" }, () => undefined)).toContain(
+      "didn't read as a name",
+    );
+    expect((await nameOf(fresh.customer_id)).name).toMatch(/^New lead/);
+    expect(await voice.handleToolCall(fresh, "save_name", { first_name: "Jo", last_name: "Smith" }, () => undefined)).toContain("Jo Smith");
+    expect(await nameOf(fresh.customer_id)).toEqual({ name: "Jo Smith", first_name: "Jo" });
+    expect((await voice.voiceCallByRef(fresh.id))!.first_name).toBe("Jo");
+    // A real name on the record is never written over by what a call heard.
+    expect(await voice.handleToolCall(fresh, "save_name", { first_name: "Sam" }, () => undefined)).toContain("already has a name");
+    expect((await nameOf(fresh.customer_id)).name).toBe("Jo Smith");
 
     // Another number than ours, or a withheld one: a kind message and nothing kept.
     expect((await ring(MOBILE, "in_3", "pn_someone_else")).assistant).not.toHaveProperty("server");

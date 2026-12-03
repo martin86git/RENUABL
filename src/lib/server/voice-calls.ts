@@ -24,9 +24,13 @@ import { buildIcs, consultEvent, staffCallEvent } from "@/lib/domain/calendar";
 import { outOfCallCredit } from "@/lib/domain/call-credit";
 import { placeVapiCall } from "./vapi-call";
 import { normaliseMobile } from "@/lib/domain/contact";
+import { suburbOfAddress } from "@/lib/domain/design/deal-feed";
+import { localMobile } from "@/lib/domain/design/texts";
 import {
   MAX_LINES,
   NEVER_PLACED_MS,
+  isRealName,
+  liveCaller,
   livePhase,
   teamCommand,
   END_CALL_COMMAND,
@@ -39,7 +43,10 @@ import {
 } from "@/lib/domain/live-call";
 import { customerFacts } from "@/lib/domain/design/sol-customer";
 import { callbackRequestEmail, consultBookedEmail, installPencilledEmail } from "@/lib/domain/emails";
-import { todayInMarket } from "@/lib/domain/market";
+import { marketDateTime, todayInMarket } from "@/lib/domain/market";
+import { demoBookedEmail, demoInvite } from "@/lib/domain/design/business-leads";
+import { leadAlertRecipients } from "@/lib/domain/emails";
+import { bookDemoFromCall, htmlOf } from "./business-leads-repo";
 import { publicSiteUrl } from "@/lib/domain/site";
 import { siteUrl } from "@/lib/domain/sms";
 import {
@@ -73,11 +80,13 @@ import {
 import { dbConfigured, newId, query, transaction } from "./db";
 import { agentSettings } from "./design-routine-settings";
 import { jobById, record } from "./design-crm-repo";
+import { cleanGivenName, firstNameToSay, isPlaceholderName } from "@/lib/domain/real-name";
 import { loadBrand, publicProposal, tokenForJob } from "./design-proposal-repo";
 import { emailProvider, sendEmail } from "./email";
 import { alertNewLead, textStaff } from "./lead-alert";
 import { BRAIN_MODELS, modelOfBrain, testCallWords } from "@/lib/domain/design/caller";
 import { callerOf, scriptFor } from "./design-caller-repo";
+import { cleanScriptPick, kindOfCall } from "@/lib/domain/design/call-scripts";
 import { pencilledLine, PENCILLED_WORDS, readInstallDay, cleanCallerKey, roleOfMode, type CallerKey } from "@/lib/domain/install-call";
 import { installDaysFor, pencilInstall } from "./design-install-call";
 import { voiceStanding, type VoiceStanding } from "@/lib/domain/design/add-ons";
@@ -174,6 +183,8 @@ export interface VoiceRow {
     teamAsk?: string;
     teamAbout?: string;
     agent?: string;
+    /** The role a person picked for the call (call-scripts.ts): a role's id, or "open". */
+    script?: string;
   };
   status: "waiting" | "calling" | "booked" | "done" | "stopped";
   attempts: number;
@@ -209,6 +220,8 @@ export async function queueCall(o: {
   teamAbout?: { text: string; by: string };
   /** Which sales agent it was handed to (its key), when not the first. */
   agent?: CallerKey;
+  /** The role picked for the call as it was handed over (`cleanScriptPick`); else its kind of call picks. */
+  script?: string | null;
   /** A time the customer picked (`askedWindow`): the call is held for it, else it rings at the next calling hour. */
   at?: { from: Date; until: Date };
 }): Promise<QueueResult> {
@@ -241,7 +254,8 @@ export async function queueCall(o: {
           customer.id,
           o.mode,
           o.asked,
-          speakableName(customer.firstName || customer.name.split(" ")[0]) || null,
+          // Never a label kept in place of a name ("New lead (+61…)", real-name.ts): no name is no name.
+          speakableName(firstNameToSay(customer)) || null,
           mobile,
           customer.email || null,
           JSON.stringify({
@@ -250,6 +264,7 @@ export async function queueCall(o: {
             ...(o.teamAsk ? { teamAsk: o.teamAsk.text } : {}),
             ...(o.teamAbout && !o.teamAsk ? { teamAbout: o.teamAbout.text } : {}),
             ...(o.agent && o.agent !== "sales" && o.mode !== "install" ? { agent: o.agent } : {}),
+            ...(cleanScriptPick(o.script) && o.mode !== "install" ? { script: cleanScriptPick(o.script) } : {}),
           }),
         ],
       );
@@ -306,6 +321,23 @@ export async function takeHomeLead(lead: HomeLead, call: boolean): Promise<void>
 const keyOfCall = (row: Pick<VoiceRow, "mode" | "lead">): CallerKey =>
   roleOfMode(row.mode) === "admin" ? "admin" : cleanCallerKey(row.lead?.agent);
 
+/**
+ * Which of the agent's roles a call takes (call-scripts.ts): the one a person picked as they handed it over, else the
+ * one its kind of call belongs to. A booking call is the post-sale agent's own, so it takes the one open.
+ */
+const roleOfCall = (row: Pick<VoiceRow, "mode" | "asked" | "lead">) =>
+  row.mode === "install"
+    ? null
+    : {
+        id: cleanScriptPick(row.lead?.script),
+        kind: kindOfCall({
+          inbound: Boolean(row.lead?.inbound),
+          asked: row.asked,
+          // Handed over by a person, a routine or the team's call back; a new lead rung by itself is none of these.
+          handed: Boolean(row.lead?.teamAsk || row.lead?.teamAbout || row.lead?.agent || /^(Asked for by the team|Routine:)/.test(row.lead?.source ?? "")),
+        }),
+      };
+
 /** For the customer's proposal page: whether "Call me" is offered, and who would call. Null when it isn't. */
 export async function callMeFor(businessId: string): Promise<{ assistant: string } | null> {
   if (!(await voiceOnFor(businessId).catch(() => false))) return null;
@@ -328,7 +360,7 @@ async function briefFor(row: VoiceRow): Promise<{
   const caller = await callerOf(row.business_id, role);
   // How the business has coached its assistant, read fresh for every call.
   // (the notes, the rules locked in and how it speaks: design-caller-repo.ts `scriptFor`)
-  const script = await scriptFor(row.business_id, role);
+  const script = await scriptFor(row.business_id, role, roleOfCall(row));
   if (row.mode === "install")
     return {
       token: null,
@@ -391,7 +423,10 @@ async function placeCall(s: VoiceSettings, row: VoiceRow, window: { from: Date; 
   const scheduled = window.from.getTime() > Date.now() + 60_000;
   const body = {
     phoneNumberId: from,
-    customer: { number: row.mobile, ...(row.first_name ? { name: row.first_name } : {}) },
+    customer: {
+      number: row.mobile,
+      ...(firstNameToSay({ firstName: row.first_name }) ? { name: firstNameToSay({ firstName: row.first_name }) } : {}),
+    },
     name: `RENUABL deal ${row.id}`,
     assistant: assistantConfig({
       brief,
@@ -532,6 +567,40 @@ async function teamOf(businessId: string): Promise<string[]> {
  * One of the assistant's tools during a call. Answers in words for it to act on (Vapi wants a string). `later` takes
  * the emails off the call's critical path (the route runs it after answering).
  */
+/**
+ * The name someone gave on a call, kept on their record (1 Dec 2026, Martin: the agent greeted callers as "New lead"
+ * "rather than asking for their name"). Only a plain name, and only in place of a label such as "New lead (+61…)":
+ * a real name on the record is never written over by what a call heard.
+ */
+async function keepGivenName(row: VoiceRow, args: unknown): Promise<string> {
+  const given = cleanGivenName(args);
+  if (!given) return "That didn't read as a name. Carry on without using one; don't ask again.";
+  const whole = [given.firstName, given.lastName].filter(Boolean).join(" ");
+  const now = await query<{ first: string | null; name: string | null }>(
+    `select first_name as first, name from design_customers where business_id = $1 and id = $2`,
+    [row.business_id, row.customer_id],
+  );
+  if (!now[0]) return `Thanks. Call them ${given.firstName} from here on.`;
+  const onRecord = firstNameToSay({ firstName: now[0].first, name: now[0].name });
+  if (onRecord || !isPlaceholderName(now[0].first || now[0].name))
+    return `Their record already has a name${onRecord ? ` (${onRecord})` : ""}, so it is left as it is. Call them ${given.firstName} on this call if that's what they said.`;
+  await query(
+    `update design_customers set first_name = $3, last_name = $4, name = $5, updated_at = now() where business_id = $1 and id = $2`,
+    [row.business_id, row.customer_id, given.firstName, given.lastName, whole],
+  );
+  await query(`update voice_calls set first_name = $2, updated_at = now() where id = $1`, [row.id, given.firstName]);
+  await transaction((q) =>
+    record(q, row.business_id, {
+      customerId: row.customer_id,
+      jobId: row.job_id,
+      kind: "note",
+      text: `Gave their name on the call: ${whole}. Their record is updated.`,
+      by: row.lead.assistant || "Sol",
+    }),
+  ).catch((e) => console.error("a caller's name not written on the deal", e instanceof Error ? e.message : e));
+  return `Kept: they are ${whole} on their record now. Use ${given.firstName} from here on.`;
+}
+
 export async function handleToolCall(
   row: VoiceRow,
   name: string,
@@ -552,6 +621,9 @@ export async function handleToolCall(
         .slice(0, 6)
         .map((s) => `${s.label} (date ${s.date}, time ${s.time})`)
         .join("; ")}.`;
+    // A demo of RENUABL when the agent's objective says so (30 Nov 2026, Martin): the demo's email, invite and pipeline.
+    const demo = (await scriptFor(row.business_id, keyOfCall(row), roleOfCall(row)).catch(() => null))?.objective === "demo";
+    if (demo) return bookDemoOnCall(row, slot, assistant, later);
     await said(row, "booked", { status: "booked", call_label: slot.label });
     await event(row, "booked", { outcome: "booked", summary: slot.label });
     await onDeal(row, bookedLine(slot.label));
@@ -572,7 +644,11 @@ export async function handleToolCall(
           const ics = buildIcs([consultEvent({ id, date: slot.date, time: slot.time })]);
           await sendEmail({
             to: row.email,
-            ...consultBookedEmail({ firstName: row.first_name || "there", call: slot.label, link: `${site}/` }),
+            ...consultBookedEmail({
+              firstName: firstNameToSay({ firstName: row.first_name }) || "there",
+              call: slot.label,
+              link: `${site}/`,
+            }),
             attachments: [{ filename: "renuabl-call.ics", content: ics, contentType: "text/calendar" }],
           });
         } catch (e) {
@@ -610,6 +686,8 @@ export async function handleToolCall(
     });
     return `Done: ${day.label} is ${PENCILLED_WORDS}. Tell them exactly that, and that it isn't final until the team confirms.`;
   }
+
+  if (name === VOICE_TOOLS.name) return keepGivenName(row, args);
 
   if (name === VOICE_TOOLS.callback) {
     const about = toolWords(args, "about");
@@ -876,7 +954,7 @@ async function inboundRow(s: VoiceSettings, businessId: string, mobile: string, 
       businessId,
       jobId,
       customerId,
-      speakableName(found.customer.firstName || found.customer.name.split(" ")[0]) || null,
+      speakableName(firstNameToSay(found.customer)) || null,
       mobile,
       found.customer.email || null,
       JSON.stringify({
@@ -1028,9 +1106,27 @@ export async function liveCallFor(businessId: string, jobId: string): Promise<Li
   const now = new Date(r.now).getTime();
   const started = r.live_started_at ? new Date(r.live_started_at).getTime() : null;
   const ended = r.live_ended_at ? new Date(r.live_ended_at).getTime() : null;
+  // Who is on the other end, in full: the route has checked this member may see the deal.
+  const people = await query<{ name: string; title: string; address: string }>(
+    `select cu.name, j.title, coalesce(nullif(j.address, ''), cu.address) as address
+       from design_jobs j join design_customers cu on cu.business_id = j.business_id and cu.id = j.customer_id
+      where j.business_id = $1 and j.id = $2`,
+    [businessId, jobId],
+  );
+  const who = liveCaller({
+    name: people[0]?.name,
+    // An unknown caller's record is "New lead (<number>)", whose first word is no name.
+    firstName: isRealName(people[0]?.name) || !people[0] ? r.first_name : null,
+    number: r.mobile ? localMobile(r.mobile) : "",
+    deal: people[0]?.title,
+    suburb: suburbOfAddress(people[0]?.address ?? ""),
+    inbound: r.lead?.inbound,
+  });
   return {
     phase: livePhase({ status: r.status, liveStatus: r.live_status }),
-    customer: r.first_name ?? "",
+    // Someone not in the contacts is called by their number wherever the window names them.
+    customer: who.known ? (r.first_name ?? "") : who.number,
+    who,
     outcome: r.outcome,
     booked: r.outcome === "booked" || r.outcome === "pencilled" ? r.call_label : null,
     role: keyOfCall(r),
@@ -1270,4 +1366,55 @@ export async function endAssistantCall(
     }),
   ).catch((e) => console.error("ended call not written on the deal", e instanceof Error ? e.message : e));
   return "ended";
+}
+
+/** book_call on a call whose objective is a RENUABL demo: kept on the deal, on Demo booked, and emailed with its invite. */
+async function bookDemoOnCall(
+  row: VoiceRow,
+  slot: { date: string; time: string; label: string },
+  assistant: string,
+  later: (fn: () => Promise<void>) => void,
+): Promise<string> {
+  const label = `${slot.label}, a RENUABL demo`;
+  await said(row, "booked", { status: "booked", call_label: label });
+  await event(row, "booked", { outcome: "booked", summary: label });
+  await onDeal(row, bookedLine(label));
+  const [h, m] = slot.time.split(":").map(Number);
+  const at = marketDateTime(slot.date, h, m);
+  const by =
+    process.env.RENUABL_CRM_EMAIL?.trim().toLowerCase() ||
+    leadAlertRecipients(process.env.LEAD_ALERT_EMAILS || process.env.ALERT_EMAILS)[0] ||
+    "";
+  later(async () => {
+    const id = await bookDemoFromCall({
+      email: row.email,
+      mobile: row.mobile,
+      name: row.first_name,
+      at,
+      by,
+      note: `Demo booked by ${assistant} (automated) on a call for ${slot.label}.`,
+    }).catch((e) => {
+      console.error("demo booking not kept", e instanceof Error ? e.message : e);
+      return null;
+    });
+    await alertNewLead({
+      kind: "call",
+      name: row.first_name || "New lead",
+      email: row.email ?? undefined,
+      mobile: row.mobile,
+      details: { Stage: `Booked a RENUABL demo on a call from ${assistant} (automated)`, Demo: slot.label },
+    }).catch(() => undefined);
+    if (!row.email) return;
+    const lead = { id: id ?? `call-${row.id}`, name: row.first_name, email: row.email, business: null, mobile: row.mobile };
+    const mail = demoBookedEmail({ firstName: firstNameToSay({ firstName: row.first_name }) || null, when: slot.label, assistant });
+    await sendEmail({
+      to: row.email,
+      subject: mail.subject,
+      text: mail.text,
+      html: htmlOf(mail.text),
+      attachments: [demoInvite(lead, { at, link: null }, "lead")],
+      ...(by ? { replyTo: by } : {}),
+    }).catch((e) => console.error("demo booking email failed", e instanceof Error ? e.message : e));
+  });
+  return `Booked: a RENUABL demo on ${slot.label}.${row.email ? " A calendar invite is on its way by email." : ""}`;
 }

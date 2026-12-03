@@ -1,11 +1,14 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { Check, CircleAlert, FileSpreadsheet } from "lucide-react";
-import { STAGE_LABELS } from "@/lib/domain/design/crm";
+import type { StageNames } from "@/lib/domain/design/crm";
+import { pipelineStageChoices, pipelinesFor, stageName, type OwnStage, type StageKey } from "@/lib/domain/design/pipeline-stages";
 import {
+  atStage,
+  stageKeyFrom,
   IMPORT_FIELDS,
   IMPORT_FIELD_WORDS,
   IMPORT_LIMITS,
@@ -23,8 +26,13 @@ import {
   type ImportRow,
 } from "@/lib/domain/design/crm-import";
 import { readCsv } from "@/lib/domain/design/pylon-import";
+import { setPipelines } from "@/lib/domain/design/deal";
+import { listPipelines } from "@/lib/services/crm";
 import { bringSheetRows, readImportSheet } from "@/lib/services/crm-import";
 import { PATHS, ui } from "./design-shell";
+
+/** A row's stage words as one key: the same stage however it is cased or spaced. */
+const wordOf = (r: ImportRow) => r.stageWords.trim().toLowerCase();
 
 type Sheet = { name: string; header: string[]; body: string[][]; over: boolean };
 type Run = { in: number; already: number; failed: number; total: number; running: boolean; stopped: boolean };
@@ -45,6 +53,20 @@ export function CrmImportSettings() {
   const [failures, setFailures] = useState<{ who: string; why: string }[]>([]);
   const stop = useRef(false);
   const done = useRef(new Set<string>());
+  // The business's stages, so deals can go in at any of them, its own included (2 Dec 2026, Martin).
+  const [own, setOwn] = useState<OwnStage[]>([]);
+  const [pipes, setPipes] = useState<{ name: string; stages: string[] }[]>([]);
+  const [names, setNames] = useState<StageNames>({});
+  // Where deals with each stage word of the sheet go, as chosen here; a word not chosen goes where it reads as.
+  const [stageFor, setStageFor] = useState<Record<string, StageKey>>({});
+  useEffect(() => {
+    void listPipelines().then((res) => {
+      if (!res.ok) return;
+      setOwn(res.stages);
+      setPipes(pipelinesFor(res.pipelines, res.stages, setPipelines(res.wonLeavesSales ?? true)));
+      setNames(res.names);
+    });
+  }, []);
 
   const choose = async (file: File | undefined) => {
     if (!file) return;
@@ -53,6 +75,7 @@ export function CrmImportSettings() {
     setMap(null);
     setRun(null);
     setFailures([]);
+    setStageFor({});
     done.current = new Set();
     setBusy(true);
     let rows: string[][];
@@ -100,11 +123,25 @@ export function CrmImportSettings() {
   }, [sheet, map, mode]);
 
   const mapProblem = map ? importMapProblem(map) : null;
-  const stages = useMemo(() => {
-    const count = new Map<string, number>();
-    for (const r of read.rows) count.set(r.stage, (count.get(r.stage) ?? 0) + 1);
-    return [...count.entries()].sort((a, b) => b[1] - a[1]);
+  const keyFor = (word: string, shown: string): StageKey => stageFor[word] ?? stageKeyFrom(shown, own, names);
+  /** Each stage the sheet names (as first written), how many deals carry it, and where they go. */
+  const sheetStages = useMemo(() => {
+    const found = new Map<string, { shown: string; count: number }>();
+    for (const r of read.rows) {
+      const w = wordOf(r);
+      const was = found.get(w);
+      found.set(w, { shown: was?.shown ?? r.stageWords.trim(), count: (was?.count ?? 0) + 1 });
+    }
+    return [...found.entries()].sort((a, b) => b[1].count - a[1].count).map(([word, v]) => ({ word, ...v }));
   }, [read.rows]);
+  /** The rows as they go: each deal at the stage chosen for its sheet stage. */
+  const placed = useMemo(
+    () =>
+      mode === "deals" ? read.rows.map((r) => atStage(r, stageFor[wordOf(r)] ?? stageKeyFrom(r.stageWords, own, names), own)) : read.rows,
+    [read.rows, mode, stageFor, own, names],
+  );
+  const choices = useMemo(() => pipelineStageChoices(pipes, own, names), [pipes, own, names]);
+  const shownStage = (r: ImportRow) => stageName(r.subStage || r.stage, own, names);
 
   const setColumn = (field: ImportField, column: number) => {
     if (!sheet || !map) return;
@@ -119,7 +156,7 @@ export function CrmImportSettings() {
   const bring = async () => {
     if (!sheet) return;
     stop.current = false;
-    const todo = read.rows.filter((r) => !done.current.has(rowRef(r, mode)));
+    const todo = placed.filter((r) => !done.current.has(rowRef(r, mode)));
     let state: Run = { in: 0, already: 0, failed: 0, total: todo.length, running: true, stopped: false };
     setRun(state);
     setProblem(null);
@@ -237,7 +274,7 @@ export function CrmImportSettings() {
                   <span className="mt-0.5 block text-xs text-muted">
                     {m === "contacts"
                       ? "Each person comes in as a contact. No deals are made."
-                      : "Each row comes in as a deal on its customer, at the stage the sheet gives."}
+                      : "Each row comes in as a deal on its customer, at the stage you choose."}
                   </span>
                 </button>
               ))}
@@ -288,11 +325,42 @@ export function CrmImportSettings() {
                     </span>
                   )}
                 </p>
-                {mode === "deals" && stages.length > 0 && (
-                  <p className="mt-1 text-sm text-ink-2">
-                    {stages.map(([s, c]) => `${STAGE_LABELS[s as keyof typeof STAGE_LABELS] ?? s} ${n(c)}`).join(" · ")}
-                    {map.stage < 0 && ". With no stage column, every deal comes in as a new lead."}
-                  </p>
+                {mode === "deals" && sheetStages.length > 0 && (
+                  <fieldset className="mt-3" disabled={locked}>
+                    <legend className={ui.label}>Which stage each deal goes in</legend>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {map.stage < 0
+                        ? "The sheet has no stage column. Choose the stage these deals start in."
+                        : "Matched from the sheet's own stages where we could. Choose any of your stages."}
+                    </p>
+                    <div className="mt-2 divide-y divide-line rounded-xl border border-line">
+                      {sheetStages.map((s) => (
+                        <label key={s.word} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
+                          <span className="min-w-0 text-sm text-ink">
+                            {s.shown || (map.stage < 0 ? "Every deal" : "No stage given")}{" "}
+                            <span className="text-muted">
+                              · {n(s.count)} deal{s.count === 1 ? "" : "s"}
+                            </span>
+                          </span>
+                          <select
+                            className={clsx(ui.input, "w-56 appearance-auto")}
+                            value={keyFor(s.word, s.shown)}
+                            onChange={(e) => setStageFor((now) => ({ ...now, [s.word]: e.target.value }))}
+                          >
+                            {choices.map((g) => (
+                              <optgroup key={g.name} label={g.name}>
+                                {g.choices.map((c) => (
+                                  <option key={c.key} value={c.key}>
+                                    {c.name}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            ))}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
                 )}
                 {read.rows.length > 0 && (
                   <div className="mt-3 overflow-x-auto rounded-xl border border-line">
@@ -308,13 +376,13 @@ export function CrmImportSettings() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line">
-                        {read.rows.slice(0, 5).map((r, i) => (
+                        {placed.slice(0, 5).map((r, i) => (
                           <tr key={i}>
                             <td className="px-3 py-2 text-ink">{`${r.firstName} ${r.lastName}`.trim()}</td>
                             <td className="px-3 py-2 text-ink-2">{r.email || "--"}</td>
                             <td className="px-3 py-2 text-ink-2">{r.phone || "--"}</td>
                             {mode === "deals" && <td className="px-3 py-2 text-ink-2">{r.title || "Solar"}</td>}
-                            {mode === "deals" && <td className="px-3 py-2 text-ink-2">{STAGE_LABELS[r.stage]}</td>}
+                            {mode === "deals" && <td className="px-3 py-2 text-ink-2">{shownStage(r)}</td>}
                             {mode === "deals" && (
                               <td className="px-3 py-2 text-right tabular-nums text-ink-2">
                                 {r.value === null ? "--" : `$${n(Math.round(r.value))}`}

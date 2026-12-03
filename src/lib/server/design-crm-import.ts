@@ -16,7 +16,8 @@ import { INSTALLED_STAGES, WON_STAGES, cleanCustomerInput, cleanJobInput } from 
 import { typedFields } from "@/lib/domain/design/deal-sections";
 import { query, transaction } from "./db";
 import { loadPrefs } from "./design-after-sale-repo";
-import { createCustomer, createJob, record } from "./design-crm-repo";
+import type { OwnStage } from "@/lib/domain/design/pipeline-stages";
+import { createCustomer, createJob, listOwnStages, record } from "./design-crm-repo";
 
 let ready: Promise<void> | null = null;
 function ensureTable(): Promise<void> {
@@ -68,6 +69,7 @@ async function keepRow(
   sheet: string,
   by: string,
   fields: ReturnType<typeof typedFields>,
+  own: readonly OwnStage[],
 ): Promise<ImportOutcome> {
   const ref = rowRef(row, mode);
   const done = await query(`select 1 from design_imports where business_id = $1 and source = 'sheet' and ref = $2`, [businessId, ref]);
@@ -93,9 +95,19 @@ async function keepRow(
   const jobIn =
     mode === "deals"
       ? cleanJobInput(
-          { title: dealTitleFor(row), address: row.address, stage: row.stage, value: row.value, kw: row.kw, details },
+          {
+            title: dealTitleFor(row),
+            address: row.address,
+            stage: row.stage,
+            // A stage of the business's own only where it sits inside the stage sent; else the stage alone.
+            ...(row.subStage && own.some((s) => s.id === row.subStage && s.base === row.stage) ? { subStage: row.subStage } : {}),
+            value: row.value,
+            kw: row.kw,
+            details,
+          },
           undefined,
           fields,
+          own,
         )
       : null;
   if (jobIn && !jobIn.ok) return { result: "failed", why: jobIn.message };
@@ -126,8 +138,9 @@ async function keepRow(
     jobId = made.job?.id ?? null;
   }
 
-  const won = (WON_STAGES as readonly string[]).includes(row.stage);
-  const installed = (INSTALLED_STAGES as readonly string[]).includes(row.stage);
+  const stage = jobIn?.ok ? jobIn.value.stage : row.stage;
+  const won = (WON_STAGES as readonly string[]).includes(stage);
+  const installed = (INSTALLED_STAGES as readonly string[]).includes(stage);
   await transaction(async (q) => {
     if (jobId)
       await q(
@@ -158,10 +171,11 @@ export async function bringInSheetRows(
 ): Promise<ImportOutcome[]> {
   await ensureTable();
   const fields = typedFields((await loadPrefs(businessId)).dealFields);
+  const own = await listOwnStages(businessId);
   const out: ImportOutcome[] = [];
   for (const row of rows.slice(0, IMPORT_LIMITS.batch)) {
     try {
-      out.push(await keepRow(businessId, row, mode, sheet, by, fields));
+      out.push(await keepRow(businessId, row, mode, sheet, by, fields, own));
     } catch {
       console.error("[crm-import] a row couldn't be brought in");
       out.push({ result: "failed", why: "Something went wrong bringing this one in." });

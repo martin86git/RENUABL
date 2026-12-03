@@ -58,6 +58,7 @@ import { ProposalInsightsCard } from "./proposal-insights-card";
 import type { ProductSheetStanding } from "@/lib/domain/design/proposal-datasheets";
 import { priceAdvice } from "@/lib/domain/design/price-check";
 import { usePricePoints } from "@/lib/services/price-check";
+import { firstNameToSay } from "@/lib/domain/real-name";
 
 const STATE_WORDS: Record<ProposalState, string> = {
   live: "With the customer",
@@ -112,7 +113,7 @@ function SendToCustomer(props: {
   onClose: () => void;
 }) {
   const { view, latest } = props;
-  const first = view.customer.name.trim().split(/\s+/)[0] ?? "";
+  const first = firstNameToSay(view.customer.name);
   useEffect(() => {
     const close = (e: KeyboardEvent) => e.key === "Escape" && props.onClose();
     window.addEventListener("keydown", close);

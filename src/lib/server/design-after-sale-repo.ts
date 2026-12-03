@@ -54,6 +54,7 @@ import { record } from "./design-crm-repo";
 import { FOLLOW_UP_WORDS } from "@/lib/domain/design/proposal-lists";
 import { agentSettings } from "./design-routine-settings";
 import { loadLists } from "./design-repo";
+import { firstNameToSay } from "@/lib/domain/real-name";
 
 const moment = (column: string) => `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 const day = (column: string) => `to_char(${column}, 'YYYY-MM-DD')`;
@@ -718,7 +719,7 @@ export async function remindersDue(today: ISODate): Promise<ReminderToSend[]> {
                          where r.business_id = j.business_id and r.job_id = j.id and r.kind = 'install' and r.install_date = j.install_date)`,
     [today],
   );
-  return rows.map((r) => ({ ...r, firstName: r.name.split(" ")[0] ?? "" }));
+  return rows.map((r) => ({ ...r, firstName: firstNameToSay(r.name) }));
 }
 
 /** Marks a reminder sent, before it goes, so a second run never sends it twice. False when it was already marked. */

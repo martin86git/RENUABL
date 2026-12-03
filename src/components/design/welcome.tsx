@@ -61,8 +61,8 @@ export function Welcome({ sessionId }: { sessionId: string | null }) {
           <div className={clsx(ui.card, "space-y-4 p-6 sm:p-8")}>
             <h1 className="text-2xl font-semibold tracking-tight">Something&apos;s not right.</h1>
             <p className="text-[15px] leading-relaxed text-ink-2">{state.message}</p>
-            <Link href="/design#pricing" className={ui.primary}>
-              Back to pricing
+            <Link href="/get-started" className={ui.primary}>
+              Back to sign up
             </Link>
           </div>
         )}

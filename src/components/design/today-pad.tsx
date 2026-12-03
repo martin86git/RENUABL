@@ -269,6 +269,9 @@ export function TodayPad(props: {
     // switch (23 Nov 2026, Martin). A file still goes in here: his panel's ask carries words only.
     if (handsToPanel() && !files.length && q.trim()) {
       const replied = replyToSol(about, q);
+      // Let go of Today's box so the keyboard drops: left focused, it held the keyboard up under Sol's chat with
+      // Today showing through the gap (30 Nov 2026, Martin).
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       askSolInPanel(replied.shown ? { text: replied.said, shown: replied.shown } : q);
       return;
     }

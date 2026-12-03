@@ -24,8 +24,9 @@ import {
   X,
 } from "lucide-react";
 import clsx from "clsx";
-import { JOB_STAGES, OPEN_STAGES, STAGE_LABELS, WON_STAGES, type JobStage } from "@/lib/domain/design/crm";
+import { OPEN_STAGES, STAGE_LABELS, WON_STAGES, type JobStage } from "@/lib/domain/design/crm";
 import { DEFAULT_PIPELINE, cleanPipelineChoice, setPipelines, type PipelineChoice } from "@/lib/domain/design/deal";
+import { dealYears, inYear } from "@/lib/domain/design/deal-years";
 import {
   STAGE_NAME_MAX,
   baseAt,
@@ -136,6 +137,8 @@ export function PipelinesPage() {
   const [jobs, setJobs] = useState<JobLine[] | null>(null);
   // Whose deals: everyone's (that this member sees), their own, or no one's yet.
   const [whose, setWhose] = useState<"all" | "mine" | "none">("all");
+  // The year the deals on show were made in (2 Dec 2026, Martin: filter deals by year); null is every year.
+  const [year, setYear] = useState<number | null>(null);
   const [account] = useDesignAccount();
   const me = account?.signedIn ? account.email.toLowerCase() : "";
   const [problem, setProblem] = useState<string | null>(null);
@@ -380,8 +383,30 @@ export function PipelinesPage() {
   const onwardAt = onward && named.next ? named.next.at : null;
   const waitingThere = onwardAt ? (jobs ?? []).filter((j) => j.stage === onwardAt).length : 0;
 
-  const shown = (jobs ?? []).filter(
+  const inPipeline = (jobs ?? []).filter(
     (j) => columnOf(j, stages, own) !== null && (whose === "all" || (whose === "mine" ? j.owner === me : !j.owner)),
+  );
+  // The years to choose from are those of the deals in this pipeline, so no year is offered that would show nothing.
+  const years = dealYears(inPipeline);
+  const yearShown = year !== null && years.some((y) => y.year === year) ? year : null;
+  const shown = inPipeline.filter((j) => inYear(j.createdAt, yearShown));
+  const yearPicker = years.length > 1 && (
+    <label className="inline-flex items-center gap-2">
+      <span className="sr-only">Year the deal was made</span>
+      <select
+        className={clsx(ui.input, "h-9 min-h-9 w-36 appearance-auto")}
+        value={yearShown ?? ""}
+        onChange={(e) => setYear(e.target.value ? Number(e.target.value) : null)}
+        data-deals-year
+      >
+        <option value="">Every year</option>
+        {years.map((y) => (
+          <option key={y.year} value={y.year}>
+            {y.year} · {y.count.toLocaleString("en-AU")}
+          </option>
+        ))}
+      </select>
+    </label>
   );
   const worth = shown.reduce((n, j) => n + (j.value ?? 0), 0);
   const deal = (id: string) => `${PATHS.deals}/${id}`;
@@ -464,6 +489,7 @@ export function PipelinesPage() {
         tray={
           <>
             <WhoseMenu whose={whose} onChange={setWhose} />
+            {yearPicker}
             <span className="h-5 w-px bg-line-strong" aria-hidden />
             {views.map(({ view, name, Icon }) => (
               <button
@@ -521,6 +547,7 @@ export function PipelinesPage() {
               <option value="none">No owner yet</option>
             </select>
           </label>
+          {yearPicker}
           <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Pipeline">
             <label className="inline-flex items-center gap-2">
               <span className="sr-only">Pipeline</span>
@@ -1109,7 +1136,6 @@ function StageHead({
   onRename: (stage: StageKey, name: string) => Promise<boolean>;
   onRemove: () => void;
 }) {
-  const added = own.find((s) => s.id === stage) ?? null;
   // One of the twelve the business has renamed: ours is said under it, and a blank name puts it back.
   const renamedBuiltin = isJobStage(stage) && names[stage] ? STAGE_LABELS[stage] : null;
   const shownName = stageName(stage, own, names);
@@ -1202,7 +1228,6 @@ function StageHead({
           )}
         </span>
       </div>
-      {added && <p className="mt-0.5 text-[11px] text-muted">Counts as {labelOf(added.base, names)}</p>}
       {renamedBuiltin && name === null && <p className="mt-0.5 text-[11px] text-muted">Was {renamedBuiltin}</p>}
       {name !== null && isJobStage(stage) && (
         <p className="mt-1 text-[11px] text-muted">Renamed for everyone. Clear it to go back to {STAGE_LABELS[stage]}.</p>
@@ -1212,8 +1237,9 @@ function StageHead({
 }
 
 /**
- * The last column of a pipeline: add a stage of the business's own. Its name, where it goes, and which of the twelve
- * it counts as (for the figures, Sol and the approvals), set to the stage before it until changed.
+ * The last column of a pipeline: add a stage of the business's own, by its name and where it goes (2 Dec 2026, Martin:
+ * "there should be no counts as"). Which of the twelve it reads as for the figures, Sol and the approvals is worked out
+ * from where it sits (`baseAt`), never asked.
  */
 function AddStageColumn({
   stages,
@@ -1231,13 +1257,11 @@ function AddStageColumn({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [after, setAfter] = useState(stages.length - 1);
-  const [base, setBase] = useState<JobStage | null>(null);
   const [busy, setBusy] = useState(false);
-  const counts = base ?? baseAt(stages, after, own);
+  const counts = baseAt(stages, after, own);
   const close = () => {
     setOpen(false);
     setName("");
-    setBase(null);
   };
   const save = async () => {
     if (!name.trim() || busy) return;
@@ -1289,17 +1313,6 @@ function AddStageColumn({
             </option>
           ))}
         </select>
-      </label>
-      <label className="block text-xs text-muted">
-        Counts as
-        <select className={clsx(ui.input, "mt-1 appearance-auto")} value={counts} onChange={(e) => setBase(e.target.value as JobStage)}>
-          {JOB_STAGES.map((s) => (
-            <option key={s} value={s}>
-              {labelOf(s, names)}
-            </option>
-          ))}
-        </select>
-        <span className="mt-1 block text-[11px]">A deal here is {labelOf(counts, names)} for your figures, Sol and approvals.</span>
       </label>
       <div className="flex gap-2">
         <button className={clsx(ui.primary, "h-9 px-3 text-[13px]")} onClick={() => void save()} disabled={!name.trim() || busy}>

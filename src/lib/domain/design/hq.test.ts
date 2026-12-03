@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { cleanHqTab, isDemoOwner, isMadeUpOwner, leadKinds, leadWords, recentLeads } from "./hq";
+import { cleanHqTab, cleanRemoveIds, isDemoOwner, isMadeUpOwner, leadKinds, leadWords, recentLeads } from "./hq";
 
 describe("RENUABL admin", () => {
   it("opens on enquiries unless a known tab is asked for", () => {
     expect(cleanHqTab("tickets")).toBe("tickets");
     expect(cleanHqTab("nope")).toBe("enquiries");
     expect(cleanHqTab(undefined)).toBe("enquiries");
+    expect(cleanHqTab("deals")).toBe("deals");
+  });
+
+  it("takes only well-formed customer ids to remove, none twice", () => {
+    expect(cleanRemoveIds(["cus_abc123def", "cus_abc123def", "job_abc123def", 7, "cus_x'; drop"])).toEqual(["cus_abc123def"]);
+    expect(cleanRemoveIds("cus_abc123def")).toEqual([]);
+    expect(cleanRemoveIds(Array.from({ length: 300 }, (_, i) => `cus_${String(i).padStart(8, "0")}`))).toHaveLength(200);
   });
 
   it("names each kind of enquiry, and any it doesn't know", () => {

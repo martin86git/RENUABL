@@ -45,7 +45,7 @@ describe("the sign-up page for solar businesses", () => {
     ]);
     expect(PRICING.headline).toBe("From $39 a user. Then pay as you go.");
     expect(PRICING.team.map((t) => [t.title, t.price, t.per])).toEqual([
-      ["Your AI voice sales team", "$49", "a month for your business"],
+      ["Your voice assistant", "$49", "a month for your business"],
       ["Your AI right hand", "50", "credits a user a month, included"],
       ["Your design studio", "$3", "a site"],
       ["Your marketing department", "$59", "a month for your business"],
