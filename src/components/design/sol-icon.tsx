@@ -9,9 +9,8 @@ function sparkle(cx: number, cy: number, r: number): string {
 }
 
 /**
- * Sol's mark, small, as his round shows it (3 Nov 2026, Martin: update it everywhere): one large sun disc with no rays,
- * low and to the left, and the AI's two stars floating diagonally above it to the right. Drawn like the icons beside it
- * (24 grid, the line's colour, filled) and typed as one of them.
+ * Sol's mark, small, in the line's colour (3 Dec 2026, Martin: "use the spark everywhere"): a spark over two lines of
+ * text, Sol as written intelligence beside the voice agents' sound wave. Drawn like the icons beside it and typed as one.
  */
 export const SolIcon = forwardRef<SVGSVGElement, LucideProps>(function SolIcon(
   { size = 24, color = "currentColor", strokeWidth: _w, absoluteStrokeWidth: _abs, ...rest },
@@ -21,35 +20,16 @@ export const SolIcon = forwardRef<SVGSVGElement, LucideProps>(function SolIcon(
   void _abs;
   return (
     <svg ref={ref} width={size} height={size} viewBox="0 0 24 24" fill="none" {...rest}>
-      <circle cx="9.4" cy="14.6" r="7.4" fill={color} />
-      <path d={sparkle(18.4, 5.6, 4.6)} fill={color} />
-      <path d={sparkle(22.1, 1.9, 1.9)} fill={color} />
+      <SparkShapes fill={color} />
     </svg>
   );
 }) as LucideIcon;
 
-/**
- * Sol's mark in his own colours at small sizes, where his round would be too much (a chat line, a box): the gold-to-
- * orange sun and its stars, as over his round.
- */
+/** Sol at small sizes in his own colour, where a round would be too much (a chat line, a box): the orange spark. */
 export function SolBadgeFlat({ className }: { className?: string }) {
-  const id = useId().replace(/:/g, "");
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <defs>
-        <linearGradient id={`${id}-sun`} x1="9.4" y1="7" x2="9.4" y2="22" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#FFD27A" />
-          <stop offset="0.55" stopColor="#FF8A3D" />
-          <stop offset="1" stopColor="#FF5A1F" />
-        </linearGradient>
-        <linearGradient id={`${id}-star`} x1="14" y1="0" x2="24" y2="10" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#FFD27A" />
-          <stop offset="1" stopColor="#FF5A1F" />
-        </linearGradient>
-      </defs>
-      <circle cx="9.4" cy="14.6" r="7.4" fill={`url(#${id}-sun)`} />
-      <path d={sparkle(18.4, 5.6, 4.6)} fill={`url(#${id}-star)`} />
-      <path d={sparkle(22.1, 1.9, 1.9)} fill={`url(#${id}-star)`} />
+      <SparkShapes fill="#FF5A1F" />
     </svg>
   );
 }
@@ -81,48 +61,15 @@ export function SunBrainLines({ stroke = "white", width = 1.2 }: { stroke?: stri
 }
 
 /**
- * The flat drawing of Sol, kept for where WebGL isn't available (`SolMark` in sol-sun.tsx is the live one). Sol himself: a standalone sun (14 Nov 2026, Martin: "remove the black ring from around Sol. so he'll be standalone
- * sun… a little bit bigger… a little more ai tech. but still fundamentally the sun"). One disc, lit like a glass orb:
- * a hot pale core high and to the left, gold through the signal orange to a deeper rim, a fine highlight along its
- * top; and round it one hair-thin orbit with a small bright node travelling it, the only "machine" in the mark. No
- * rays, no dark round behind him. Sized by its box, which it fills; the colours are its own. `glow` adds the soft halo.
+ * Sol in his round (3 Dec 2026, Martin: "use the spark everywhere"): a graphite round like the voice agents', holding
+ * the spark over two lines in his orange. Fills its box. `glow` is kept for the callers that pass it and draws nothing.
  */
-export function SolMarkFlat({ className, glow = true }: { className?: string; glow?: boolean }) {
-  const id = useId().replace(/:/g, "");
+export function SolMarkFlat({ className }: { className?: string; glow?: boolean }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className ? `sol-sun ${className}` : "sol-sun"} aria-hidden>
-      <defs>
-        <radialGradient id={`${id}-sun`} cx="9.4" cy="8.2" r="13.5" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#FFF1C2" />
-          <stop offset="0.22" stopColor="#FFD27A" />
-          <stop offset="0.58" stopColor="#FF8A3D" />
-          <stop offset="0.9" stopColor="#FF5A1F" />
-          <stop offset="1" stopColor="#E8480F" />
-        </radialGradient>
-        <radialGradient id={`${id}-glow`} cx="12" cy="12" r="12" gradientUnits="userSpaceOnUse">
-          <stop offset="0.72" stopColor="#FF8A3D" stopOpacity="0.38" />
-          <stop offset="1" stopColor="#FF5A1F" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={`${id}-orbit`} x1="2" y1="20" x2="22" y2="4" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#FF5A1F" stopOpacity="0" />
-          <stop offset="0.55" stopColor="#FF8A3D" stopOpacity="0.55" />
-          <stop offset="1" stopColor="#FFD27A" />
-        </linearGradient>
-      </defs>
-      {glow && <circle cx="12" cy="12" r="12" fill={`url(#${id}-glow)`} />}
-      <circle cx="12" cy="12" r="9" fill={`url(#${id}-sun)`} />
-      {/* The brain, as on the large live sun: fine white lines softly blended into the disc, laid on the disc's box
-          (from 3 to 21, in by 2% as the live sun has it). */}
-      <g opacity={0.6} style={{ mixBlendMode: "soft-light" }} transform="translate(0.923 0.702) scale(0.2215)">
-        <SunBrainLines />
-      </g>
-      {/* The light along his top edge. */}
-      <path d="M5.9 8.6A7.2 7.2 0 0 1 13.4 4.9" stroke="#fff" strokeOpacity="0.55" strokeWidth="0.7" strokeLinecap="round" />
-      {/* His orbit: most of a ring, fading in from nothing, a small bright node at its head. It turns slowly. */}
-      <g className="sol-orbit">
-        <path d="M4.07 19.93A11.2 11.2 0 1 1 19.93 4.07" stroke={`url(#${id}-orbit)`} strokeWidth="0.55" strokeLinecap="round" />
-        <circle cx="19.93" cy="4.07" r="1.15" fill="#FFD27A" />
-        <circle cx="19.93" cy="4.07" r="0.5" fill="#fff" />
+      <circle cx="12" cy="12" r="12" fill="#3a3d43" />
+      <g transform="translate(5.4 5.4) scale(0.55)">
+        <SparkShapes fill="#FF5A1F" />
       </g>
     </svg>
   );
@@ -168,9 +115,18 @@ export function SolStars({ className }: { className?: string }) {
 export function SolSpark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden>
-      <path d="M15.5 2.5Q16 6 19.5 6.6Q16 7.2 15.5 10.7Q15 7.2 11.5 6.6Q15 6 15.5 2.5Z" fill="currentColor" />
-      <rect x="4" y="13" width="14" height="2" rx="1" fill="currentColor" />
-      <rect x="4" y="18" width="9" height="2" rx="1" fill="currentColor" />
+      <SparkShapes fill="currentColor" />
     </svg>
+  );
+}
+
+/** The spark over two lines of text on a 24 grid: one drawing for every Sol mark. */
+function SparkShapes({ fill }: { fill: string }) {
+  return (
+    <>
+      <path d="M15.5 2.5Q16 6 19.5 6.6Q16 7.2 15.5 10.7Q15 7.2 11.5 6.6Q15 6 15.5 2.5Z" fill={fill} />
+      <rect x="4" y="13" width="14" height="2" rx="1" fill={fill} />
+      <rect x="4" y="18" width="9" height="2" rx="1" fill={fill} />
+    </>
   );
 }
