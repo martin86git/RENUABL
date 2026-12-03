@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ChevronDown, ChevronUp, PhoneCall, X } from "lucide-react";
+import { Bell, BellOff, ChevronDown, ChevronUp, PhoneCall, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -20,6 +20,46 @@ import { loadSiteCalls } from "@/lib/services/hq";
 const EVERY_MS = 4_000;
 const KEEP_ENDED_MS = 2 * 60_000;
 const CLOSED_KEY = "renuabl.design.site-calls-closed";
+/** Whether the chime is muted, on this device. */
+const QUIET_KEY = "renuabl.design.site-calls-quiet";
+/** A call placed longer ago than this when first seen is shown, but not rung for (it was already under way). */
+const RING_WITHIN_MS = 90_000;
+
+/** One audio context for the page, made on first use (browsers allow it to sound once the page has been used). */
+let audio: AudioContext | null = null;
+function audioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return null;
+  audio ??= new Ctx();
+  return audio;
+}
+
+/**
+ * The chime for a test call coming in (3 Dec 2026, Martin: "add a sound when a test call comes in"): two soft rising
+ * notes, twice, made in the browser (no sound file). Silent where the browser hasn't allowed sound yet.
+ */
+function chime() {
+  const ctx = audioContext();
+  if (!ctx) return;
+  void ctx.resume().catch(() => {});
+  const start = ctx.currentTime + 0.02;
+  [0, 0.7].forEach((at) =>
+    [659.25, 880].forEach((hz, i) => {
+      const t0 = start + at + i * 0.16;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = hz;
+      gain.gain.setValueAtTime(0, t0);
+      gain.gain.linearRampToValueAtTime(0.18, t0 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.55);
+    }),
+  );
+}
 
 const closedIds = (): string[] => {
   try {
@@ -33,18 +73,29 @@ const closedIds = (): string[] => {
  * A homepage test call as it comes in, for RENUABL's staff on every page (3 Dec 2026, Martin: "i also should see the
  * call notification come in, in its own box in the bottom right, the way the default experience is for users"): the
  * number, Ringing or On the call with its clock, the words as they are said (the agent left, the caller right, a line
- * still being said faded), then how it ended and the summary, with Open in admin. The cross closes one for the visit.
+ * still being said faded), then how it ended and the summary, with Open in admin. The cross closes one for the visit. A
+ * chime sounds as each new call starts ringing; the bell mutes it on this device.
  */
 export function SiteCallAlert() {
   const [calls, setCalls] = useState<HqSiteCall[]>([]);
   const [closed, setClosed] = useState<string[]>([]);
   const [folded, setFolded] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [quiet, setQuiet] = useState(false);
+  const rung = useRef<Set<string>>(new Set());
   const words = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setClosed(closedIds());
+    setQuiet(localStorage.getItem(QUIET_KEY) === "1");
+    // Browsers let a page make sound only after it has been used: the first press or key wakes the audio up.
+    const wake = () =>
+      void audioContext()
+        ?.resume()
+        .catch(() => {});
+    window.addEventListener("pointerdown", wake, { once: true });
+    window.addEventListener("keydown", wake, { once: true });
     let gone = false;
     const read = () => {
       if (document.visibilityState !== "visible") return;
@@ -59,8 +110,23 @@ export function SiteCallAlert() {
       window.clearInterval(every);
       window.clearInterval(tick);
       document.removeEventListener("visibilitychange", read);
+      window.removeEventListener("pointerdown", wake);
+      window.removeEventListener("keydown", wake);
     };
   }, []);
+
+  // A chime once for each call that starts ringing while the page is open (not one already well under way).
+  useEffect(() => {
+    const at = new Date();
+    let ring = false;
+    for (const c of calls) {
+      if (rung.current.has(c.id)) continue;
+      if (!isLive(siteCallState(c, at))) continue;
+      rung.current.add(c.id);
+      if (at.getTime() - new Date(c.at).getTime() < RING_WITHIN_MS) ring = true;
+    }
+    if (ring && !quiet) chime();
+  }, [calls, quiet]);
 
   const at = new Date(now);
   // The newest call that is on, else one that ended in the last two minutes; never one closed this visit.
@@ -121,6 +187,20 @@ export function SiteCallAlert() {
             {call.agent && <span> · {call.agent}</span>}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            const next = !quiet;
+            setQuiet(next);
+            localStorage.setItem(QUIET_KEY, next ? "1" : "0");
+          }}
+          className="grid size-7 place-items-center rounded-full text-ink-2 hover:bg-canvas hover:text-ink"
+          aria-label={quiet ? "Turn the call sound on" : "Mute the call sound"}
+          title={quiet ? "Sound off" : "Sound on"}
+          aria-pressed={!quiet}
+        >
+          {quiet ? <BellOff className="size-4" aria-hidden /> : <Bell className="size-4" aria-hidden />}
+        </button>
         <button
           type="button"
           onClick={() => setFolded((f) => !f)}
