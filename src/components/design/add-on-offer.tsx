@@ -40,7 +40,7 @@ export function AddOnOffer({ addOn, compact = false, manage = false }: { addOn: 
   const item = view.addOns.find((a) => a.key === addOn);
   if (!item) return null;
   const words = ADD_ON_WORDS[addOn];
-  const usable = item.standing === "on" || item.standing === "included" || item.standing === "ending";
+  const usable = item.standing === "on" || item.standing === "included" || item.standing === "ending" || item.standing === "trial";
   const statusLine = item.standing === "ending" ? endingWords(addOn, item.endsAt) : standingWords(addOn, item.standing);
 
   const act = async (

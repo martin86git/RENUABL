@@ -3,7 +3,7 @@ import { addNote, contactIdByEmail, reservationNote, hubspotToken } from "@/lib/
 import { todayInMarket } from "@/lib/domain/market";
 import { creditPack, creditSolPack, recordSubscription, updateSubscription } from "@/lib/server/design-billing-repo";
 import { stripeClient, subscriptionFacts } from "@/lib/server/stripe";
-import { syncAddOnsFromStripe } from "@/lib/server/design-addons";
+import { syncAddOnsFromStripe, tagPlanAddOns } from "@/lib/server/design-addons";
 import { connectFacts } from "@/lib/server/stripe-billing";
 import { businessOfAccount, updateConnect } from "@/lib/server/design-connect-repo";
 import { recordCardPayment } from "@/lib/server/design-proposal-repo";
@@ -95,6 +95,8 @@ export async function POST(request: Request) {
     try {
       const sub = await stripe.subscriptions.retrieve(subId);
       await recordSubscription({ ...subscriptionFacts(sub), email, checkoutSession: session.id });
+      // Add-ons chosen on the plan card (free-trial.ts) are marked on their items and switched on.
+      await tagPlanAddOns(stripe, subId).catch((e) => console.error("plan add-ons not marked", e instanceof Error ? e.message : e));
     } catch (e) {
       console.error("plan sign-up not saved", session.id, e instanceof Error ? e.message : e);
       return new Response("Not saved", { status: 500 });

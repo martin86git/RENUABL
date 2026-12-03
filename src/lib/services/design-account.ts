@@ -30,6 +30,8 @@ export type DesignAccount =
       viewedBy?: string;
       /** A new retailer's owner who hasn't chosen a plan and paid yet (business-kind.ts `needsPlan`). */
       needsPlan?: boolean;
+      /** The owner's free month while it runs (free-trial.ts): the banner shows when `remind`. */
+      trial?: { endsAt: string; daysLeft: number; remind: boolean };
       /** The business has Marketing (domain/marketing/access.ts: RENUABL's own for now). */
       marketing?: boolean;
       /** Made at Get started with an email not yet confirmed (signup.ts): nothing goes to a customer until it is. */
@@ -339,8 +341,18 @@ export async function stopViewing(): Promise<void> {
 }
 
 /** Off to Stripe's secure page to pay for the plan; answers a problem in words, or goes. */
-export async function choosePlan(email: string, seats: number, code?: string): Promise<string | null> {
-  const res = await send<Answer & { url?: string }>("/api/design/subscribe", "POST", { email, seats, ...(code ? { code } : {}) });
+export async function choosePlan(
+  email: string,
+  seats: number,
+  code?: string,
+  choice?: { year: boolean; voice: boolean; marketing: boolean },
+): Promise<string | null> {
+  const res = await send<Answer & { url?: string }>("/api/design/subscribe", "POST", {
+    email,
+    seats,
+    ...(code ? { code } : {}),
+    ...choice,
+  });
   if (!res.ok || !res.url) return res.message ?? UNREACHABLE;
   window.location.assign(res.url);
   return null;

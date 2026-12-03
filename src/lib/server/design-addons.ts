@@ -9,6 +9,7 @@
  */
 import type Stripe from "stripe";
 import {
+  ADD_ON_KEYS,
   ADD_ON_MONTHLY_CENTS,
   ADD_ON_WORDS,
   addOnStanding,
@@ -26,6 +27,7 @@ import { renuablCrm } from "./renuabl-crm";
 import { billingEnforced } from "./sol-credits";
 import { gstTaxRate } from "./stripe-billing";
 import { isNotBilled } from "./design-not-billed";
+import { inFreeMonth } from "./design-free-trial";
 
 /** Whether the business has this add-on on (a row; RENUABL's own business isn't counted here, see `standingOf`). */
 export async function hasAddOn(businessId: string, addOn: string): Promise<boolean> {
@@ -33,7 +35,8 @@ export async function hasAddOn(businessId: string, addOn: string): Promise<boole
     businessId,
     addOn,
   ]);
-  return rows.length > 0;
+  // In the free month (free-trial.ts) every add-on is on.
+  return rows.length > 0 || (cleanAddOnKey(addOn) !== null && (await inFreeMonth(businessId)));
 }
 
 async function rowOf(businessId: string, key: AddOnKey): Promise<AddOnRow> {
@@ -54,8 +57,8 @@ const isOwn = async (businessId: string) =>
 /** Where the add-on stands for the business. */
 export async function standingOf(businessId: string, key: AddOnKey): Promise<AddOnStanding> {
   if (!dbConfigured()) return "off";
-  const [own, row] = await Promise.all([isOwn(businessId), rowOf(businessId, key).catch(() => null)]);
-  return addOnStanding({ own, row });
+  const [own, row, trial] = await Promise.all([isOwn(businessId), rowOf(businessId, key).catch(() => null), inFreeMonth(businessId)]);
+  return addOnStanding({ own, row, trial });
 }
 
 /** Whether the business may use the add-on now (on its plan, or RENUABL's own business). */
@@ -187,7 +190,7 @@ export async function addOnsOnForStaff(): Promise<{ businessId: string; business
 /** The Stripe product an add-on is charged under, made once in the account and found again by its metadata. */
 const productIds = new Map<AddOnKey, string>();
 
-async function addOnProduct(stripe: Stripe, key: AddOnKey): Promise<string> {
+export async function addOnProduct(stripe: Stripe, key: AddOnKey): Promise<string> {
   const known = productIds.get(key);
   if (known) return known;
   const found = (await stripe.products.list({ active: true, limit: 100 })).data.find((p) => p.metadata?.kind === `renuabl-addon-${key}`);
@@ -249,6 +252,26 @@ export async function removeFromSubscription(stripe: Stripe | null, businessId: 
       });
   }
   await endAddOn(businessId, key);
+}
+
+/**
+ * Add-ons chosen on the plan card (free-trial.ts) come to Stripe as Checkout line items, which carry no item metadata:
+ * once the sign-up is made, each item on an add-on's product is marked as that add-on, and, when the business is known,
+ * switched on here. Answers the subscription's items as the sync reads them.
+ */
+export async function tagPlanAddOns(stripe: Stripe, subscriptionId: string): Promise<{ id: string; addon: string | undefined }[]> {
+  const sub = await stripe.subscriptions.retrieve(subscriptionId);
+  const products = new Map<string, AddOnKey>();
+  for (const key of ADD_ON_KEYS) products.set(await addOnProduct(stripe, key), key);
+  const items: { id: string; addon: string | undefined }[] = [];
+  for (const i of sub.items.data) {
+    const product = typeof i.price.product === "string" ? i.price.product : i.price.product.id;
+    const key = products.get(product);
+    if (key && i.metadata?.addon !== key) await stripe.subscriptionItems.update(i.id, { metadata: { ...i.metadata, addon: key } });
+    items.push({ id: i.id, addon: key ?? i.metadata?.addon });
+  }
+  await syncAddOnsFromStripe(subscriptionId, items, false).catch(() => undefined);
+  return items;
 }
 
 /**

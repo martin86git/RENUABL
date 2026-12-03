@@ -1,5 +1,6 @@
 import { BUSINESS_TERMS_VERSION, can } from "@/lib/domain/design/account";
-import { cleanKind, needsPlan } from "@/lib/domain/design/business-kind";
+import { cleanKind, needsPlan, planLive } from "@/lib/domain/design/business-kind";
+import { freeTrialOf } from "@/lib/server/design-free-trial";
 import { isDemoEmail } from "@/lib/domain/design/demo";
 import { sampleByEmail } from "@/lib/domain/design/staff-view";
 import { subscriptionOf } from "@/lib/server/design-billing-repo";
@@ -38,7 +39,13 @@ export async function GET() {
       Boolean(sampleByEmail(access.email)) ||
       access.email.toLowerCase() === process.env.RENUABL_CRM_EMAIL?.trim().toLowerCase();
     const plan = exempt ? null : await subscriptionOf(member.businessId).catch(() => undefined);
-    const planDue = !exempt && plan !== undefined && needsPlan(cleanKind(member.businessKind), member.role, plan?.status ?? null);
+    // The free month (free-trial.ts): no plan is asked for while it runs; its owner sees a banner in its last days.
+    const trial = exempt || planLive(plan?.status) ? null : await freeTrialOf(member.businessId).catch(() => null);
+    const planDue =
+      !exempt &&
+      plan !== undefined &&
+      needsPlan(cleanKind(member.businessKind), member.role, plan?.status ?? null, Boolean(trial?.running));
+    const trialShown = trial?.running && member?.role === "owner" && !member.viewedBy ? trial : null;
     // Marketing (domain/marketing/access.ts): a retailer's add-on (add-ons.ts), RENUABL's own business always.
     const marketing = member ? await marketingOn(member.businessId).catch(() => false) : false;
     // The business's own sign-in page, remembered on this device so signing in again starts there (not while
@@ -66,6 +73,7 @@ export async function GET() {
       // The screen lock (screen-lock.ts): the shell covers itself until it is unlocked.
       ...(access.state === "ready" && access.locked ? { locked: true } : {}),
       ...(planDue ? { needsPlan: true } : {}),
+      ...(trialShown ? { trial: { endsAt: trialShown.endsAt, daysLeft: trialShown.daysLeft, remind: trialShown.remind } } : {}),
       ...(marketing ? { marketing: true } : {}),
       // A demo account (demo.ts): no plan asked for, and the shell says it is a demo.
       ...(demo ? { demo: true, ...(member?.firstName ? {} : { demoNeedsDetails: true }) } : {}),

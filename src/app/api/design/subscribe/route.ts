@@ -8,6 +8,12 @@ import { allow } from "@/lib/server/rate-limit";
 import { createPlanCheckout, stripeClient } from "@/lib/server/stripe";
 import { findPlanCode, type FoundCode } from "@/lib/server/stripe-plan-codes";
 import { PLAN_CODE_WORDS, cleanPlanCode, freeForGood } from "@/lib/domain/design/plan-codes";
+import { ADD_ON_MONTHLY_CENTS, type AddOnKey } from "@/lib/domain/design/add-ons";
+import { cleanPlanChoice, firstChargeAt } from "@/lib/domain/design/free-trial";
+import { designAccess } from "@/lib/server/design-context";
+import { freeTrialOf } from "@/lib/server/design-free-trial";
+import { addOnProduct } from "@/lib/server/design-addons";
+import type { CheckoutAddOn } from "@/lib/server/stripe";
 
 /**
  * POST { email, seats, interval }: starts a sign-up. Answers with Stripe's own secure page, where the card is taken
@@ -37,7 +43,10 @@ export async function POST(request: Request) {
     return code
       ? Response.json({ ok: true, code: code.code, words: code.words, free: freeForGood(code.coupon) })
       : Response.json({ ok: false, message: PLAN_CODE_WORDS.badCode }, { status: 422 });
-  const email = normaliseEmail(body.email);
+  // Signed in (the plan card, free-trial.ts): the plan is the signed-in owner's own, by their own email.
+  const access = await designAccess().catch(() => null);
+  const signedIn = access?.state === "ready" && !access.locked && !access.member.viewedBy ? access.member : null;
+  const email = signedIn ? normaliseEmail(signedIn.email) : normaliseEmail(body.email);
   if (!email) return Response.json({ ok: false, message: "Enter your work email address." }, { status: 422 });
   const member = dbConfigured() ? await memberByEmail(email).catch(() => null) : null;
   if (member && !billsFor(cleanKind(member.businessKind), "plan"))
@@ -61,7 +70,26 @@ export async function POST(request: Request) {
       { status: 503 },
     );
   try {
-    const url = await createPlanCheckout(stripe, { email, seats, origin: new URL(request.url).origin, code });
+    // The plan card's choices: the 12-month plan, and add-ons (Voice AI, Marketing AI) as items of their own.
+    const choice = cleanPlanChoice(body);
+    const keys: AddOnKey[] = [...(choice.voice ? (["voice"] as const) : []), ...(choice.marketing ? (["marketing"] as const) : [])];
+    const addOns: CheckoutAddOn[] = [];
+    for (const key of keys) {
+      const cents = ADD_ON_MONTHLY_CENTS[key];
+      if (cents !== null) addOns.push({ key, cents, product: await addOnProduct(stripe, key) });
+    }
+    // Chosen in the free month: Stripe's first charge is the day it ends.
+    const trial = signedIn ? await freeTrialOf(signedIn.businessId).catch(() => null) : null;
+    const url = await createPlanCheckout(stripe, {
+      email,
+      seats,
+      origin: new URL(request.url).origin,
+      code,
+      year: choice.year,
+      addOns,
+      trialEnd: firstChargeAt(trial),
+      business: signedIn?.businessId ?? null,
+    });
     return Response.json({ ok: true, url });
   } catch (e) {
     console.error("trial checkout failed", e instanceof Error ? e.message : e);

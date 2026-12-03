@@ -169,6 +169,8 @@ describe("choosing a plan at sign-up", () => {
   });
 
   it("says the retailer's price as it is, not the first month alone", () => {
-    expect(BUSINESS_KINDS.find((k) => k.kind === "retailer")!.price).toBe("$49 a user a month. Your first month is free. Cancel any time.");
+    expect(BUSINESS_KINDS.find((k) => k.kind === "retailer")!.price).toBe(
+      "First month free with Sol, Voice AI and Marketing, no card needed. Then $49 a user a month.",
+    );
   });
 });

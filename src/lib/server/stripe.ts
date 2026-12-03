@@ -2,8 +2,9 @@
 import Stripe from "stripe";
 import { DEPOSIT, depositCents } from "@/lib/domain/deposit";
 import {
+  COMMIT_MONTHS,
   COMMIT_SEAT_CENTS,
-  FIRST_MONTH_CENTS,
+  addMonthsISO,
   SEAT_MONTHLY_CENTS,
   dollars,
   packDollars,
@@ -92,34 +93,49 @@ export async function createHostedDepositCheckout(stripe: Stripe, opts: { refere
 /** What Stripe's page and the receipts call the plan. */
 const PLAN_NAME = "RENUABL for solar businesses";
 
-/**
- * The first month's price, off the first bill only: $30 a user off $59, made for this sign-up's users (an amount off
- * is off the whole bill, so it is made for each sign-up).
- */
-async function firstMonthCoupon(stripe: Stripe, seats: number): Promise<string> {
-  const coupon = await stripe.coupons.create({
-    amount_off: (SEAT_MONTHLY_CENTS - FIRST_MONTH_CENTS) * seats,
-    currency: "aud",
-    duration: "once",
-    name: `First month: ${dollars(FIRST_MONTH_CENTS)} a user`,
-    metadata: { kind: "design-first-month", seats: String(seats) },
-  });
-  return coupon.id;
+/** An add-on chosen on the plan card: its Stripe product and price a month, cents. */
+export interface CheckoutAddOn {
+  key: string;
+  product: string;
+  cents: number;
 }
 
 /**
- * A sign-up: the plan for `seats` users at $59 a user a month, the first month at $29 (`firstMonthCoupon`), the card
- * taken and the first month charged now. Returns the page's URL. Yearly is no longer sold (plans.ts), so it is always
- * monthly; the 12-month plan is chosen afterwards in Billing (`commitToTwelveMonths`).
+ * A sign-up (3 Dec 2026, Martin: the free month first, then the card): the plan for `seats` users at $49 a user a month,
+ * or $39 on the 12-month plan (`year`), and any add-ons chosen on the plan card as items of their own. Chosen during the
+ * free month (free-trial.ts), Stripe's first charge is the day it ends (`trialEnd`), so nothing is charged early; after
+ * it, the first month is charged now. A code (plan-codes.ts) is a discount on top. Returns the page's URL.
  */
 export async function createPlanCheckout(
   stripe: Stripe,
-  opts: { email: string; seats: number; interval?: BillingInterval; origin: string; code?: FoundCode | null },
+  opts: {
+    email: string;
+    seats: number;
+    interval?: BillingInterval;
+    origin: string;
+    code?: FoundCode | null;
+    year?: boolean;
+    addOns?: CheckoutAddOn[];
+    /** Unix seconds: when the free month ends and the first charge is made. */
+    trialEnd?: number | null;
+    business?: string | null;
+  },
 ): Promise<string> {
-  // A code (plan-codes.ts) takes the place of the first month's price; free for good asks for no card.
   const code = opts.code ?? null;
+  const tax = await gstTaxRate(stripe);
+  const seatCents = opts.year ? COMMIT_SEAT_CENTS : SEAT_MONTHLY_CENTS;
+  const firstBill = new Date((opts.trialEnd ?? Math.floor(Date.now() / 1000)) * 1000).toISOString().slice(0, 10);
+  const term: Record<string, string> = opts.year
+    ? { term: "commit", commit_from: firstBill, commit_until: addMonthsISO(firstBill, COMMIT_MONTHS) }
+    : {};
+  const addOns = opts.addOns ?? [];
+  const extras = addOns.reduce((n, a) => n + a.cents, 0);
+  const monthly = seatCents * opts.seats + extras;
+  const when = opts.trialEnd
+    ? `Nothing is charged today. Your first bill is on ${new Date(opts.trialEnd * 1000).toLocaleDateString("en-AU", { day: "numeric", month: "long", timeZone: "Australia/Melbourne" })}, when your free month ends.`
+    : "Your first month is charged today.";
   const session = await stripe.checkout.sessions.create({
-    discounts: code ? [{ promotion_code: code.id }] : [{ coupon: await firstMonthCoupon(stripe, opts.seats) }],
+    ...(code ? { discounts: [{ promotion_code: code.id }] } : {}),
     mode: "subscription",
     customer_email: opts.email,
     payment_method_collection: code && freeForGood(code.coupon) ? "if_required" : "always",
@@ -129,18 +145,33 @@ export async function createPlanCheckout(
     line_items: [
       {
         quantity: opts.seats,
-        tax_rates: [await gstTaxRate(stripe)],
+        tax_rates: [tax],
         price_data: {
           currency: "aud",
-          unit_amount: SEAT_MONTHLY_CENTS,
+          unit_amount: seatCents,
           recurring: { interval: "month" },
-          product_data: { name: PLAN_NAME, description: "A user. Includes GST." },
+          product_data: {
+            name: PLAN_NAME,
+            description: opts.year ? "A user, on the 12-month plan. Includes GST." : "A user. Includes GST.",
+          },
         },
       },
+      ...addOns.map((a) => ({
+        quantity: 1,
+        tax_rates: [tax],
+        price_data: { currency: "aud", product: a.product, unit_amount: a.cents, recurring: { interval: "month" as const } },
+      })),
     ],
     subscription_data: {
       description: INVOICE_FOOTER,
-      metadata: { kind: "design-plan", email: opts.email },
+      ...(opts.trialEnd ? { trial_end: opts.trialEnd } : {}),
+      metadata: {
+        kind: "design-plan",
+        email: opts.email,
+        ...term,
+        ...(addOns.length ? { addons: addOns.map((a) => a.key).join(",") } : {}),
+        ...(opts.business ? { business: opts.business } : {}),
+      },
     },
     metadata: { kind: "design-plan", email: opts.email, ...(code ? { code: code.code } : {}) },
     custom_text: {
@@ -148,14 +179,12 @@ export async function createPlanCheckout(
         message: code
           ? freeForGood(code.coupon)
             ? `Code ${code.code}: ${PLAN_CODE_WORDS.forever}`
-            : `Code ${code.code}: ${code.words}, then ${dollars(SEAT_MONTHLY_CENTS)} a user a month. Cancel any time.`
-          : FIRST_MONTH_CENTS === 0
-            ? `Your first month is FREE: nothing is charged today. Then ${dollars(SEAT_MONTHLY_CENTS)} a user a month, or ${dollars(COMMIT_SEAT_CENTS)} if you choose the 12-month plan. Cancel any time before the month ends and you pay nothing.`
-            : `Your first month, ${dollars(FIRST_MONTH_CENTS)} a user, is charged today; then ${dollars(SEAT_MONTHLY_CENTS)} a user a month, or ${dollars(COMMIT_SEAT_CENTS)} if you choose the 12-month plan. Cancel any time.`,
+            : `Code ${code.code}: ${code.words}. ${when}`
+          : `${when} Then ${dollars(monthly)} a month, including GST${addOns.some((a) => a.key === "voice") ? ", plus calls and texts beyond the free ones" : ""}.${opts.year ? " The 12-month plan runs for 12 months." : " Cancel any time."}`,
       },
     },
     success_url: `${opts.origin}/design/welcome?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${opts.origin}/design#pricing`,
+    cancel_url: `${opts.origin}/design`,
   });
   if (!session.url) throw new Error("Stripe returned no checkout URL");
   return session.url;

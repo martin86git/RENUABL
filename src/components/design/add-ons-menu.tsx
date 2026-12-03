@@ -37,7 +37,7 @@ function standing(view: AddOnsView | null, key: AddOnRow): "on" | "asked" | "off
   if (!view) return "off";
   if (key === "sol") return view.solPlan ? "asked" : "off";
   const s = view.addOns.find((a) => a.key === key)?.standing;
-  if (s === "on" || s === "included" || s === "ending") return "on";
+  if (s === "on" || s === "included" || s === "ending" || s === "trial") return "on";
   return s === "requested" ? "asked" : "off";
 }
 

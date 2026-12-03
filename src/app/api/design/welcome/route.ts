@@ -8,6 +8,7 @@ import { dbConfigured, query } from "@/lib/server/db";
 import { emailProvider, sendEmail } from "@/lib/server/email";
 import { allow } from "@/lib/server/rate-limit";
 import { stripeClient, subscriptionFacts } from "@/lib/server/stripe";
+import { tagPlanAddOns } from "@/lib/server/design-addons";
 
 /**
  * POST { sessionId }: back from Stripe after signing up. Checks with Stripe that the sign-up went through, keeps the
@@ -27,12 +28,14 @@ export async function POST(request: Request) {
   if (typeof sessionId !== "string" || !/^cs_[A-Za-z0-9_]{10,200}$/.test(sessionId)) return Response.json({ ok: false }, { status: 400 });
 
   let email: string | null = null;
+  let subId: string | null = null;
   try {
     const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ["subscription"] });
     if (session.metadata?.kind !== "design-plan" || session.status !== "complete")
       return Response.json({ ok: false, message: "That sign-up didn't go through. Start again from the pricing." }, { status: 404 });
     email = (session.customer_details?.email ?? session.metadata?.email ?? "").toLowerCase() || null;
     const sub = session.subscription && typeof session.subscription !== "string" ? session.subscription : null;
+    subId = sub?.id ?? null;
     if (email && sub) await recordSubscription({ ...subscriptionFacts(sub), email, checkoutSession: session.id });
   } catch (e) {
     console.error("welcome: checkout not read", e instanceof Error ? e.message : e);
@@ -45,6 +48,9 @@ export async function POST(request: Request) {
   const access = await designAccess().catch(() => null);
   if (access?.state === "ready" && !access.locked && access.member.email.toLowerCase() === email && access.member.role === "owner") {
     await claimSubscriptions(access.member.businessId, email);
+    // Add-ons chosen on the plan card (free-trial.ts) switched on now the plan is the business's.
+    if (subId)
+      await tagPlanAddOns(stripe, subId).catch((e) => console.error("plan add-ons not marked", e instanceof Error ? e.message : e));
     return Response.json({ ok: true, email, claimed: true });
   }
 

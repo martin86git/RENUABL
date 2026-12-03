@@ -9,7 +9,7 @@
  * which of the designer's addresses a member may use (`apiAllowed`, checked in requireMember). Pure, tested.
  */
 import { marketplaceOpen } from "./marketplace-launch";
-import { SEAT_MONTHLY_CENTS, dollars, firstMonthWords } from "./plans";
+import { SEAT_MONTHLY_CENTS, dollars } from "./plans";
 
 export const BUSINESS_KINDS = [
   {
@@ -17,7 +17,8 @@ export const BUSINESS_KINDS = [
     label: "Solar retailer",
     about: "You sell and run the whole job: leads, designs, proposals, ordering and installation.",
     // 5 Nov 2026, Martin: "From $29" read as the price; it is only the first month.
-    price: `${dollars(SEAT_MONTHLY_CENTS)} a user a month. Your first month is ${firstMonthWords}. Cancel any time.`,
+    // 3 Dec 2026, Martin: the first month free with Sol, Voice AI and Marketing, no card (free-trial.ts).
+    price: `First month free with Sol, Voice AI and Marketing, no card needed. Then ${dollars(SEAT_MONTHLY_CENTS)} a user a month.`,
   },
   {
     kind: "installer",
@@ -196,6 +197,10 @@ const ENDED = new Set(["canceled", "incomplete_expired"]);
  * chooses the plan, and never one with a plan that hasn't ended. RENUABL's own business and the sample businesses
  * staff look through are left out by the caller.
  */
-export function needsPlan(kind: BusinessKind, role: string, planStatus: string | null): boolean {
-  return billsFor(kind, "plan") && role === "owner" && (planStatus === null || ENDED.has(planStatus));
+export function needsPlan(kind: BusinessKind, role: string, planStatus: string | null, inFreeMonth = false): boolean {
+  // In its free month (free-trial.ts, 3 Dec 2026) a retailer goes in with no card; the plan is asked for once it ends.
+  return billsFor(kind, "plan") && role === "owner" && !inFreeMonth && (planStatus === null || ENDED.has(planStatus));
 }
+
+/** Whether a plan is live (not ended), so nothing more is asked for. */
+export const planLive = (planStatus: string | null | undefined): boolean => Boolean(planStatus) && !ENDED.has(planStatus!);

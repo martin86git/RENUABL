@@ -17,6 +17,7 @@ import {
 } from "@/lib/domain/design/plans";
 import { creditSource, includedThisMonth, monthOf, solBalance, type SolBalance, type SolUse } from "@/lib/domain/design/sol-credits";
 import { isNotBilled } from "./design-not-billed";
+import { freeTrialOf } from "./design-free-trial";
 import { newId, query, transaction } from "./db";
 
 type Q = Parameters<Parameters<typeof transaction>[0]>[0];
@@ -329,10 +330,20 @@ export async function recordLead(
  * and none were left, so it is only counted). A pack bought is a row of its own (source "pack"), once a Checkout.
  */
 
+/**
+ * The plan Sol's credits are read from: the business's own, else, in its free month (free-trial.ts), the trial's.
+ */
+async function creditPlan(businessId: string, plan: Subscription | null): Promise<{ status: string; seats: number } | null> {
+  const live = plan && !["canceled", "incomplete_expired"].includes(plan.status) ? plan : null;
+  if (live) return live;
+  const trial = await freeTrialOf(businessId).catch(() => null);
+  return trial?.running ? { status: "trialing", seats: 1 } : plan;
+}
+
 /** Where the business's Sol credits stand this month. */
 export async function solBalanceOf(businessId: string, today: string): Promise<SolBalance> {
   const [plan, rows] = await Promise.all([
-    subscriptionOf(businessId),
+    subscriptionOf(businessId).then((p) => creditPlan(businessId, p)),
     query<{ used: string | null; bought: string | null }>(
       `select coalesce(-sum(change) filter (where source = 'included' and month = $2), 0) as used,
               coalesce(sum(change) filter (where source in ('pack', 'bought')), 0) as bought
@@ -351,6 +362,7 @@ async function balanceIn(q: Q, businessId: string, today: string): Promise<SolBa
         businessId,
       ])
     )[0] ?? null;
+  const forCredits = await creditPlan(businessId, plan);
   const row = (
     await q<{ used: string | null; bought: string | null }>(
       `select coalesce(-sum(change) filter (where source = 'included' and month = $2), 0) as used,
@@ -359,7 +371,7 @@ async function balanceIn(q: Q, businessId: string, today: string): Promise<SolBa
       [businessId, monthOf(today)],
     )
   )[0];
-  return solBalance(includedThisMonth(plan), Number(row?.used ?? 0), Number(row?.bought ?? 0));
+  return solBalance(includedThisMonth(forCredits), Number(row?.used ?? 0), Number(row?.bought ?? 0));
 }
 
 /**

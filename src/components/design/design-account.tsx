@@ -2,18 +2,17 @@
 
 import { SignInForm, signInNote } from "./sign-in-form";
 import { PASSWORD_MIN } from "@/lib/domain/design/password";
-import { FIRST_MONTH_CENTS, MAX_SELF_SERVE_SEATS, PLAN_WORDS, SEAT_MONTHLY_CENTS, SEAT_NOTE, dollars } from "@/lib/domain/design/plans";
+import { PLAN_WORDS, SEAT_MONTHLY_CENTS, SEAT_NOTE, dollars } from "@/lib/domain/design/plans";
 import { BUSINESS_KINDS, type BusinessKind } from "@/lib/domain/design/business-kind";
 import { NAME_MAX, PROFILE_WORDS } from "@/lib/domain/design/profile";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Check, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Wordmark } from "@/components/ui/primitives";
 import { BUSINESS_TERMS_MISSING, BUSINESS_TERMS_PATH, PERMISSIONS, ROLES, can, type MemberPermissions } from "@/lib/domain/design/account";
 import {
   ACCOUNT_EVENT,
   addMember,
-  choosePlan,
   designAccount,
   forgetDesignAccount,
   loadMembers,
@@ -31,13 +30,11 @@ import {
   type DesignAccount,
   type MemberLine,
 } from "@/lib/services/design-account";
-import { PlanCodeField, type AppliedCode } from "./plan-code-field";
-import { PLAN_CODE_WORDS } from "@/lib/domain/design/plan-codes";
+import { PlanCard } from "./plan-card";
 import { MemberAvatar } from "./member-avatar";
 import { SignInPageSection } from "./sign-in-page-section";
 import { ScreenLockSection } from "./screen-lock-settings";
 import { OwnerOnlySection } from "./owner-only-section";
-import { flushAnalytics, trackEvent } from "@/lib/services/site-analytics";
 import { importDeviceWork, listSavedRoofs, rememberRoof, type DesignRoof } from "@/lib/services/design-store";
 
 const SIGN_IN = "/design/sign-in";
@@ -319,125 +316,17 @@ const PLAN_SKIP = "renuabl.design.plan-skip";
  * business's and the designer opens. Staff may step past it for the tab.
  */
 function PlanStep({ account, onSkip }: { account: Extract<DesignAccount, { signedIn: true }>; onSkip: () => void }) {
-  const [seats, setSeats] = useState(1);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [code, setCode] = useState<AppliedCode | null>(null);
-  const go = async () => {
-    setBusy(true);
-    setProblem(null);
-    trackEvent("checkout-open");
-    flushAnalytics();
-    const failed = await choosePlan(account.email, seats, code?.code);
-    if (failed) {
-      setBusy(false);
-      setProblem(failed);
-    }
-  };
-  const step = (by: number) => setSeats((n) => Math.min(MAX_SELF_SERVE_SEATS, Math.max(1, n + by)));
+  // Asked once the free month is over (free-trial.ts, 3 Dec 2026): the same plan card the banner opens.
   return (
     <Frame>
       <p className={eyebrow}>{account.business?.name ?? "Your business"}</p>
-      {/* The first month leads (30 Nov 2026, Martin: "Make the words FREE stand out. All I'm seeing is I need to pay"). */}
-      {FIRST_MONTH_CENTS === 0 && !code ? (
-        <>
-          <p className="mt-4 inline-flex items-center rounded-full bg-positive px-3 py-1 text-[12px] font-bold uppercase tracking-[0.14em] text-white">
-            First month free
-          </p>
-          <h1 className="mt-3 text-[30px] leading-tight tracking-tight text-ink">
-            Try RENUABL <span className="font-semibold text-positive">free</span> for a month.
-          </h1>
-          <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
-            Nothing to pay today. Then {dollars(SEAT_MONTHLY_CENTS)} a user a month, only if you stay.
-          </p>
-        </>
-      ) : (
-        <>
-          <h1 className="mt-3 text-[30px] leading-tight tracking-tight text-ink">Choose your plan.</h1>
-          <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{PLAN_WORDS.offer}</p>
-        </>
-      )}
-      <div className={`${card} mt-6 space-y-4`}>
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-sm font-medium text-ink">Users</span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 p-1">
-            <button
-              type="button"
-              className="h-8 w-8 rounded-full text-lg text-ink-2 hover:bg-surface"
-              onClick={() => step(-1)}
-              aria-label="One fewer user"
-            >
-              −
-            </button>
-            <span className="w-8 text-center text-[15px] font-medium tabular-nums text-ink" aria-live="polite">
-              {seats}
-            </span>
-            <button
-              type="button"
-              className="h-8 w-8 rounded-full text-lg text-ink-2 hover:bg-surface"
-              onClick={() => step(1)}
-              aria-label="One more user"
-            >
-              +
-            </button>
-          </span>
-        </div>
-        {code ? (
-          <p className="border-t border-line pt-4 text-[14px] text-ink">
-            {code.free ? PLAN_CODE_WORDS.forever : `${code.words}, then ${dollars(SEAT_MONTHLY_CENTS * seats)} a month.`}
-          </p>
-        ) : (
-          <dl className="space-y-1.5 border-t border-line pt-4 text-[14px]">
-            {FIRST_MONTH_CENTS === 0 && (
-              <div className="-mx-2 mb-2 flex items-center justify-between gap-3 rounded-xl bg-positive/10 px-3 py-3 ring-1 ring-positive/30">
-                <dt className="text-[15px] font-semibold text-ink">Due today</dt>
-                <dd className="text-[26px] font-bold leading-none tabular-nums text-positive">$0</dd>
-              </div>
-            )}
-            <div className="flex justify-between gap-3">
-              <dt className="text-ink-2">Your first month</dt>
-              <dd
-                className={
-                  FIRST_MONTH_CENTS === 0
-                    ? "text-[15px] font-bold uppercase tracking-wide text-positive"
-                    : "font-medium tabular-nums text-ink"
-                }
-              >
-                {FIRST_MONTH_CENTS === 0 ? "Free" : dollars(FIRST_MONTH_CENTS * seats)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-ink-2">Then each month</dt>
-              <dd className="tabular-nums text-ink">{dollars(SEAT_MONTHLY_CENTS * seats)}</dd>
-            </div>
-          </dl>
-        )}
-        <PlanCodeField applied={code} onApply={setCode} />
-        <p className="text-[12px] leading-relaxed text-muted">
-          {PLAN_WORDS.startExplained} {PLAN_WORDS.gst}
-        </p>
-      </div>
-      {problem && (
-        <p className="mt-4 text-[13px] text-danger" role="alert">
-          {problem}
-        </p>
-      )}
-      <p className="mt-6 flex items-start gap-2 rounded-xl bg-surface-2 px-4 py-3 text-[14px] leading-relaxed text-ink">
-        <Check className="mt-0.5 h-4 w-4 shrink-0 text-positive" aria-hidden />
-        <span>{PLAN_WORDS.tryFirstMonth}</span>
+      <h1 className="mt-3 text-[30px] leading-tight tracking-tight text-ink">Choose your plan.</h1>
+      <p className="mt-3 text-[15px] leading-relaxed text-ink-2">
+        Your free month is over. Pick what you want to keep: {dollars(SEAT_MONTHLY_CENTS)} a user a month, or less on the 12-month plan.
       </p>
-      <button type="button" className={`${primary} mt-4 w-full`} onClick={() => void go()} disabled={busy}>
-        {busy
-          ? "Opening the secure payment page…"
-          : code?.free
-            ? "Continue"
-            : FIRST_MONTH_CENTS === 0 && !code
-              ? "Start my free month"
-              : "Continue to payment"}
-      </button>
-      {FIRST_MONTH_CENTS === 0 && !code && (
-        <p className="mt-2 text-center text-[12px] text-muted">Your card is needed for after the free month. Nothing is charged today.</p>
-      )}
+      <div className="mt-6">
+        <PlanCard email={account.email} />
+      </div>
       <p className="mt-3 text-center text-[12px] text-muted">{PLAN_WORDS.enterprise}</p>
       <div className="mt-8 flex flex-wrap items-center gap-3 text-[13px] text-muted">
         <span>Signed in as {account.email}.</span>

@@ -6,7 +6,7 @@
  *
  * Prices (16 Nov 2026, Martin; Calls & Texts raised 21 Nov 2026): **Calls & Texts** (key `voice`) $49 a month, with the
  * business number, 30 voice-agent minutes and 30 texts free, beyond them charged at cost plus margin (voice-usage.ts);
- * **Growth** (key `marketing`) $59 a month: custom proposals
+ * **Growth** (key `marketing`, Marketing AI) $49 a month (3 Dec 2026; $59 before): custom proposals
  * and marketing email, 2,000 emails a month, then $10 per 5,000 more (`GROWTH_EMAILS`). Custom proposals are no longer
  * sold apart: they come with Growth (`CUSTOM_PROPOSALS` is its key). Prices are Martin's to set; one set to null is
  * "Price on request": pressing Add to your plan asks for it (kept
@@ -33,7 +33,8 @@ export const cleanAddOnKey = (raw: unknown): AddOnKey | null => (ADD_ON_KEYS.inc
  */
 export const ADD_ON_MONTHLY_CENTS: Record<AddOnKey, number | null> = {
   voice: 4900,
-  marketing: 5900,
+  // Marketing AI at $49 (3 Dec 2026, Martin), was $59.
+  marketing: 4900,
 };
 
 /** What Calls & Texts includes free each month; beyond it, minutes and texts are charged (voice-usage.ts). */
@@ -99,6 +100,8 @@ export type AddOnStanding =
   | "included"
   /** On the business's plan. */
   | "on"
+  /** In the business's free month (free-trial.ts): usable, nothing charged, until the month ends. */
+  | "trial"
   /** Cancelled with notice given: still on and billed until the notice ends (`AddOnRow.endsAt`). */
   | "ending"
   /** Asked for while unpriced: waiting for RENUABL to confirm the price and switch it on. */
@@ -106,21 +109,23 @@ export type AddOnStanding =
   /** Not on the plan: offered. */
   | "off";
 
-export function addOnStanding(given: { own: boolean; row: AddOnRow }): AddOnStanding {
+export function addOnStanding(given: { own: boolean; row: AddOnRow; trial?: boolean }): AddOnStanding {
   if (given.own) return "included";
   if (given.row?.status === "on") return given.row.endsAt ? "ending" : "on";
+  if (given.trial) return "trial";
   if (given.row?.status === "requested") return "requested";
   return "off";
 }
 
 /** Whether the business may use the add-on now. */
-export const addOnUsable = (standing: AddOnStanding): boolean => standing === "included" || standing === "on" || standing === "ending";
+export const addOnUsable = (standing: AddOnStanding): boolean =>
+  standing === "included" || standing === "on" || standing === "ending" || standing === "trial";
 
 /** What pressing Add to your plan does: buy it now (priced), ask for it (unpriced), or nothing to do. */
 export type AddOnAction = "buy" | "request" | "none";
 
 export function addOnAction(standing: AddOnStanding, cents: number | null): AddOnAction {
-  if (standing !== "off") return "none";
+  if (standing !== "off" && standing !== "trial") return "none";
   return cents === null ? "request" : "buy";
 }
 
@@ -158,6 +163,8 @@ export function standingWords(key: AddOnKey, standing: AddOnStanding): string {
       return `${name} is included for RENUABL's own business.`;
     case "on":
       return `${name} is on your plan.`;
+    case "trial":
+      return `${name} is on for your free month. Choose it when you pick your plan to keep it.`;
     case "ending":
       return `${name} is cancelled and stays on until its notice ends.`;
     case "requested":
