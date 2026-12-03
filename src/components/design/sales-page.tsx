@@ -114,6 +114,7 @@ const PAGE_LINKS = [
   { href: "#voice", label: "Voice assistant" },
   { href: "#interface", label: "The interface" },
   { href: "#pricing", label: "Pricing" },
+  { href: "/sol", label: "Setting up Sol" },
 ] as const;
 
 /**
