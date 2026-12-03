@@ -14,6 +14,11 @@ export interface Update {
 
 export const UPDATES: readonly Update[] = [
   {
+    day: "2026-12-03",
+    area: "Deals",
+    words: "A deal shows the roof on the right and keeps the name in view as you scroll. Sol's card there has an X.",
+  },
+  {
     day: "2026-12-02",
     area: "CRM",
     words: "Lead inbox: list senders that are always leads, ones that never are, and subject words. It checks twice a day.",

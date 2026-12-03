@@ -112,7 +112,8 @@ export function DealBanner({
 
   return (
     <section className="overflow-hidden rounded-[24px] bg-primary max-sm:rounded-[20px] text-white shadow-[0_8px_30px_rgba(11,11,12,0.10)]">
-      <div className="grid sm:grid-cols-[minmax(0,1fr)_minmax(0,34%)]">
+      {/* From xl the roof stands on its own beside the deal (DealRoofCard), so the banner is who it is for alone. */}
+      <div className="grid sm:grid-cols-[minmax(0,1fr)_minmax(0,34%)] xl:grid-cols-1">
         <div
           className={clsx(
             "min-w-0",
@@ -172,7 +173,7 @@ export function DealBanner({
         {/* The roof, a third of the banner: the design on it, and the battery on its wall when there is one. */}
         <div
           className={clsx(
-            "relative bg-black/20",
+            "relative bg-black/20 xl:hidden",
             compact ? "min-h-[6.5rem]" : "min-h-[8.5rem]",
             roofOpen ? "max-sm:min-h-[17rem]" : "max-sm:min-h-[4.5rem]",
             "transition-[min-height] duration-300",
@@ -248,6 +249,112 @@ export function DealBanner({
         </div>
       </div>
     </section>
+  );
+}
+
+/** The roof picture from above, or null with no place on the map. */
+function roofPicture(job: Job): string | null {
+  return job.lat !== null && job.lng !== null
+    ? `/api/design/roof?lat=${job.lat.toFixed(6)}&lng=${job.lng.toFixed(6)}&size=${ROOF_IMAGE.width}x${ROOF_IMAGE.height}`
+    : null;
+}
+
+/** The deal's design as drawn on its roof (the design signed for, else the primary), read again when it is saved. */
+export function useDealDrawing(job: Job | null, designVersion: number): JobDrawing | null {
+  const [drawing, setDrawing] = useState<JobDrawing | null>(null);
+  const jobId = job?.id;
+  const projectId = job?.projectId;
+  useEffect(() => {
+    if (!jobId || !projectId) return;
+    let gone = false;
+    void loadJobCard(jobId).then((r) => {
+      if (!gone && r.ok) setDrawing(r.card.layout ?? null);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [jobId, projectId, designVersion]);
+  return drawing;
+}
+
+/**
+ * The home from above, standing beside the deal (3 Dec 2026, Martin: "a vertical home rooftop snapshot… to sit on the
+ * right hand side of the deal page. it can be slightly smaller"): the roof with its design drawn on it, who and where,
+ * and the designer a press away. It stays in view as the deal scrolls. Shown from xl, where the banner drops its roof.
+ */
+export function DealRoofCard({
+  job,
+  customer,
+  drawing,
+  onDesign,
+  onPlace,
+}: {
+  job: Job;
+  customer: Customer;
+  drawing: JobDrawing | null;
+  onDesign: (() => void) | null;
+  onPlace: () => void;
+}) {
+  const picture = roofPicture(job);
+  const where = job.address || customer.address;
+  return (
+    <aside
+      aria-label="Their roof"
+      className="overflow-hidden rounded-[24px] bg-surface shadow-[0_8px_30px_rgba(11,11,12,0.08)] ring-2 ring-sun-line/45"
+    >
+      <div className="relative aspect-[3/4] bg-surface-2">
+        {picture ? (
+          <svg
+            viewBox={bannerView(drawing?.viewBox ?? null, 0.75, 1.25)}
+            preserveAspectRatio="xMidYMid slice"
+            className="absolute inset-0 h-full w-full"
+            role="img"
+            aria-label={drawing ? "The roof with its design" : "The roof from above"}
+          >
+            <image href={picture} x={0} y={0} width={ROOF_IMAGE.width} height={ROOF_IMAGE.height} />
+            {/* Made on the server from the design's numbers and fixed words only (jobDrawing). */}
+            {drawing && <g dangerouslySetInnerHTML={{ __html: drawing.marks }} />}
+          </svg>
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
+            <MapPin className="size-6 text-muted" aria-hidden />
+            <p className="text-[13px] text-muted">Not on the map yet</p>
+          </div>
+        )}
+        {picture && onDesign && (
+          <button
+            type="button"
+            onClick={onDesign}
+            aria-label={job.projectId ? "Open the design" : "Design this roof"}
+            className="absolute inset-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sun-line"
+          />
+        )}
+      </div>
+      <div className="p-4">
+        <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted">Their roof</p>
+        <p className="mt-1 truncate text-[15px] font-medium text-ink">{customer.name}</p>
+        <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-ink-2">{where || "No address yet"}</p>
+        {picture ? (
+          onDesign && (
+            <button
+              type="button"
+              onClick={onDesign}
+              className="mt-3 inline-flex h-8 items-center rounded-full bg-sun px-3 text-[12.5px] font-medium text-sun-ink ring-1 ring-sun-line/40 hover:ring-sun-line"
+            >
+              {job.projectId ? "Open in the designer" : "Design this roof"}
+            </button>
+          )
+        ) : (
+          <button
+            type="button"
+            onClick={onPlace}
+            className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-full bg-surface-2 px-3 text-[12.5px] font-medium text-ink ring-1 ring-line hover:ring-ink/30"
+          >
+            <MapPin className="size-3.5 text-sun-line" aria-hidden /> Find the address
+          </button>
+        )}
+      </div>
+    </aside>
   );
 }
 
