@@ -28,6 +28,8 @@ import { stripeClient } from "@/lib/server/stripe";
 import { voiceStandingFor } from "@/lib/server/voice-calls";
 import { cleanCap } from "@/lib/domain/design/voice-usage";
 import { capOf, setCap, usageOf } from "@/lib/server/design-voice-usage";
+import { cleanSolPlan, solPlanOf, solPlanRequestNote } from "@/lib/domain/design/sol-plans";
+import { askForSolPlan, solPlanAsked, withdrawSolPlan } from "@/lib/server/design-sol-plan";
 
 const PRIVATE = { "cache-control": "private, no-store" };
 
@@ -41,13 +43,14 @@ export async function GET() {
     const who = await requireMember("design");
     if ("refuse" in who) return who.refuse;
     const { businessId, role, permissions } = who.member;
-    const [addOns, number, voice, plan, usage, cap] = await Promise.all([
+    const [addOns, number, voice, plan, usage, cap, solPlan] = await Promise.all([
       addOnsOf(businessId),
       numberOf(businessId).catch(() => null),
       voiceStandingFor(businessId).catch(() => "not-set-up" as const),
       subscriptionOf(businessId).catch(() => null),
       usageOf(businessId).catch(() => ({ minutes: 0, texts: 0 })),
       capOf(businessId).catch(() => null),
+      solPlanAsked(businessId).catch(() => null),
     ]);
     return Response.json(
       {
@@ -62,6 +65,8 @@ export async function GET() {
         // This month's minutes and texts, and the spending cap in cents (voice-usage.ts).
         usage,
         capCents: cap,
+        // The Sol plan asked for while Sol's plans are placeholders (sol-plans.ts): nothing charged.
+        solPlan,
       },
       { headers: PRIVATE },
     );
@@ -114,6 +119,23 @@ export async function POST(request: Request) {
       if (cents === null) return Response.json({ ok: false, message: "Type a cap in whole dollars, up to $5,000." }, { status: 422 });
       await setCap(businessId, cents);
       return Response.json({ ok: true, capCents: cents });
+    }
+
+    // Sol's monthly plans are placeholders: choosing one is asked for, RENUABL's staff told, nothing charged.
+    if (read.body.do === "sol-plan") {
+      const plan = cleanSolPlan(read.body.plan);
+      if (!plan) return Response.json({ ok: false, message: "Pick a plan." }, { status: 422 });
+      if (!retailer) return Response.json({ ok: false, message: "Sol's plans are for retailers." }, { status: 409 });
+      await askForSolPlan(businessId, plan, email);
+      await tellStaff({
+        subject: `Sol plan asked for: ${solPlanOf(plan).name} · ${businessName}`,
+        text: solPlanRequestNote({ plan, business: businessName, by: email }),
+      }).catch(() => false);
+      return Response.json({ ok: true, requested: true });
+    }
+    if (read.body.do === "sol-plan-off") {
+      await withdrawSolPlan(businessId);
+      return Response.json({ ok: true });
     }
 
     if (read.body.do === "number") {

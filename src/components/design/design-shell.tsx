@@ -1009,6 +1009,7 @@ function Shell({
                 staff={account.staff ? { demo: !!account.staffViewing, hq: HQ_PATH } : undefined}
                 usage={kind !== "inspector" ? `${PATHS.settings}/usage` : undefined}
                 analytics={account.staff ? "/design/analytics" : undefined}
+                addOns={retail && !account.demo}
                 on={
                   settingsOn ||
                   path.startsWith(PATHS.updates) ||

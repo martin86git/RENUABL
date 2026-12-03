@@ -28,6 +28,7 @@ import {
   Undo2,
   WandSparkles,
   X,
+  Check,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -434,14 +435,27 @@ export function SolController(props: {
       Undo
     </button>
   );
-  const done = (
+  // Done drops the controls away (3 Dec 2026, Martin: "there needs to be a done or tick button to press to drop down the
+  // dock panel when you no longer need it"; the cross read as something else): it picks none, so the plate goes.
+  const done = upright ? (
     <button
       type="button"
       onClick={props.onDone}
-      aria-label="Pick none"
-      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white/10 hover:bg-white/15"
+      aria-label="Done: put the controls away"
+      className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-white pl-2 pr-3 text-[12.5px] font-semibold text-[#1d1f23] shadow-[0_4px_12px_rgba(0,0,0,0.3)] active:scale-95 motion-reduce:active:scale-100"
     >
-      <X className="size-3.5" aria-hidden />
+      <Check className="size-4" strokeWidth={2.5} aria-hidden />
+      Done
+    </button>
+  ) : (
+    <button
+      type="button"
+      onClick={props.onDone}
+      aria-label="Done: put the controls away"
+      title="Done"
+      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-[#1d1f23] hover:bg-white/90"
+    >
+      <Check className="size-4" strokeWidth={2.5} aria-hidden />
     </button>
   );
 

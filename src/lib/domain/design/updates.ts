@@ -15,6 +15,11 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-03",
+    area: "Settings",
+    words: "Add-ons in the settings menu: switch on Sol AI, Voice AI or Marketing to see their plans.",
+  },
+  {
+    day: "2026-12-03",
     area: "Deals",
     words: "A deal shows the roof on the right and keeps the name in view as you scroll. Sol's card there has an X.",
   },

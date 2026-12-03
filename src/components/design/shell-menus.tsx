@@ -48,6 +48,7 @@ import { loadUsageBrief, type MeterNow } from "@/lib/services/usage";
 import { openUsagePop, usagePopReady } from "./usage-pop";
 import { METER_WORDS, percentWords } from "@/lib/domain/design/usage";
 import { CONNECT_RESULTS } from "@/lib/domain/design/my-calendar";
+import { AddOnPopHost, AddOnsSection } from "./add-ons-menu";
 
 /**
  * The menus round the edges of every screen (31 Oct 2026, as Primero's; 3 Nov 2026, Martin: a quieter top right). Top
@@ -439,6 +440,8 @@ export function ProfileMenu(props: {
   usage?: string;
   /** RENUABL staff only: renuabl.com.au's own website analytics (/admin/analytics). */
   analytics?: string;
+  /** A retailer's add-ons (Sol AI, Voice AI, Marketing), each a switch opening its plans. */
+  addOns?: boolean;
   /** RENUABL staff: the switch between their own account (RENUABL admin) and the demo account, and which is on. */
   staff?: { demo: boolean; hq: string };
 }) {
@@ -491,6 +494,13 @@ export function ProfileMenu(props: {
           {props.staff && <StaffSwitch staff={props.staff} className="mx-1 mb-2" />}
           {row("Settings", props.settings, SlidersHorizontal)}
           {row("Your account", props.account, UserRound)}
+          {props.addOns && (
+            <>
+              <div className="my-1 border-t border-line" />
+              <AddOnsSection onPick={() => setOpen(false)} />
+              <div className="my-1 border-t border-line" />
+            </>
+          )}
           {usageHref && meters && (
             // Plan usage at a glance (23 Nov 2026, Martin, from instant.one's menu): each allowance and how much is used.
             <Link
@@ -570,6 +580,7 @@ export function ProfileMenu(props: {
           </div>
         </div>
       )}
+      {props.addOns && <AddOnPopHost />}
     </div>
   );
 }

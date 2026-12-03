@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import type { AddOnKey, AddOnStanding, VoiceStanding } from "@/lib/domain/design/add-ons";
+import type { SolPlanKey } from "@/lib/domain/design/sol-plans";
 
 export interface AddOnsView {
   addOns: { key: AddOnKey; standing: AddOnStanding; cents: number | null; endsAt?: string | null }[];
@@ -18,6 +19,8 @@ export interface AddOnsView {
   usage?: { minutes: number; texts: number };
   /** The spending cap beyond the free allowance, in cents. */
   capCents?: number | null;
+  /** The Sol plan asked for, while Sol's plans are placeholders (nothing charged). */
+  solPlan?: SolPlanKey | null;
 }
 
 export const ADD_ONS_CHANGED = "renuabl:addons";
@@ -50,6 +53,8 @@ export const addAddOn = (key: AddOnKey) => send({ do: "add", key });
 export const removeAddOn = (key: AddOnKey) => send({ do: "remove", key });
 export const keepAddOn = (key: AddOnKey) => send({ do: "keep", key });
 export const getBusinessNumber = () => send({ do: "number" });
+export const askSolPlan = (plan: SolPlanKey) => send({ do: "sol-plan", plan });
+export const withdrawSolPlan = () => send({ do: "sol-plan-off" });
 export const setSpendingCap = (dollars: string) => send({ do: "cap", dollars });
 
 let shared: Promise<AddOnsView | null> | null = null;
