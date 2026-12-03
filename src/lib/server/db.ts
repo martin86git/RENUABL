@@ -2149,6 +2149,10 @@ alter table site_calls add column if not exists seconds integer;
 alter table site_calls add column if not exists ended_reason text;
 alter table site_calls add column if not exists summary text;
 alter table site_calls add column if not exists transcript text;
+alter table site_calls add column if not exists live_status text;
+alter table site_calls add column if not exists started_at timestamptz;
+alter table site_calls add column if not exists lines jsonb not null default '[]'::jsonb;
+alter table site_calls add column if not exists partial jsonb;
 `;
 
 async function ensureSchema() {

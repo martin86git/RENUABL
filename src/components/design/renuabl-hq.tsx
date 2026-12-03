@@ -22,7 +22,7 @@ import {
 import { STAFF_STATE_WORDS } from "@/lib/domain/design/support";
 import { answerTicket, loadHq, loadSiteCalls, removeOwnCustomers, type HqView } from "@/lib/services/hq";
 import { SiteCalls } from "./hq-site-calls";
-import { callsToday, siteCallState } from "@/lib/domain/design/hq";
+import { callsToday, isLive, siteCallState } from "@/lib/domain/design/hq";
 import { useDesignAccount } from "./design-account";
 import { PageHead, ui } from "./design-shell";
 import { InboxPage } from "./inbox";
@@ -169,7 +169,7 @@ export function RenuablHq() {
         {HQ_TABS.map((t) => {
           const Icon = TAB_ICONS[t.id];
           const on = t.id === tab;
-          const live = t.id === "calls" && !!view?.calls.some((c) => siteCallState(c, new Date()) === "calling");
+          const live = t.id === "calls" && !!view?.calls.some((c) => isLive(siteCallState(c, new Date())));
           return (
             <button
               key={t.id}

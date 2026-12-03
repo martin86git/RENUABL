@@ -83,8 +83,8 @@ export const isDemoOwner = (owner: string | null) => !!owner && owner.toLowerCas
 
 /**
  * A test call asked for on the homepage (site-call.ts), as RENUABL admin lists it (3 Dec 2026, Martin: "test calls from
- * the renuabl.com.au homepage should appear immediately in the admin login"). The number is whole only while the call is
- * on, or when a demo was booked on it; after that only its last three digits are kept.
+ * the renuabl.com.au homepage should appear immediately in the admin login"). The whole number is kept (3 Dec 2026, Martin:
+ * "Keep whole number"); calls from before then show only their last three digits.
  */
 export interface HqSiteCall {
   id: string;
@@ -98,21 +98,56 @@ export interface HqSiteCall {
   summary: string | null;
   transcript: string | null;
   booked: boolean;
+  /** Vapi's status as the call happens (queued, ringing, in-progress, forwarding, ended), when it has said. */
+  liveStatus: string | null;
+  /** When it was answered. */
+  startedAt: string | null;
+  /** What is said, line by line, as it is said; `partial` is a line still being said. */
+  lines: SiteCallLine[];
+  partial: SiteCallLine | null;
+}
+
+export interface SiteCallLine {
+  role: "assistant" | "customer";
+  text: string;
+}
+
+/** Lines read back from the database: only the two speakers, plain text. */
+export function cleanSiteLines(raw: unknown): SiteCallLine[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((l) => {
+    const line = cleanSiteLine(l);
+    return line ? [line] : [];
+  });
+}
+
+export function cleanSiteLine(raw: unknown): SiteCallLine | null {
+  const l = raw as { role?: unknown; text?: unknown } | null;
+  if (!l || (l.role !== "assistant" && l.role !== "customer") || typeof l.text !== "string" || !l.text.trim()) return null;
+  return { role: l.role, text: l.text.trim().slice(0, 1000) };
 }
 
 /** How long after it was placed a call with no report is still counted as on (the call's own cap, and some room). */
 export const CALL_ON_MINUTES = 6;
 
-export type SiteCallState = "calling" | "booked" | "ended" | "unknown";
+export type SiteCallState = "ringing" | "calling" | "booked" | "ended" | "unknown";
 
-export function siteCallState(c: Pick<HqSiteCall, "at" | "endedAt" | "booked">, now: Date): SiteCallState {
-  if (c.booked) return "booked";
-  if (c.endedAt) return "ended";
-  return now.getTime() - new Date(c.at).getTime() < CALL_ON_MINUTES * 60_000 ? "calling" : "unknown";
+export function siteCallState(
+  c: Pick<HqSiteCall, "at" | "endedAt" | "booked"> & Partial<Pick<HqSiteCall, "liveStatus">>,
+  now: Date,
+): SiteCallState {
+  if (c.endedAt || c.liveStatus === "ended") return c.booked ? "booked" : "ended";
+  if (now.getTime() - new Date(c.at).getTime() >= CALL_ON_MINUTES * 60_000) return c.booked ? "booked" : "unknown";
+  if (c.liveStatus === "in-progress" || c.liveStatus === "forwarding") return "calling";
+  return c.liveStatus ? "ringing" : "calling";
 }
 
+/** Whether a call is ringing or on now. */
+export const isLive = (s: SiteCallState) => s === "ringing" || s === "calling";
+
 export const SITE_CALL_STATE_WORDS: Record<SiteCallState, string> = {
-  calling: "Calling now",
+  ringing: "Ringing",
+  calling: "On the call",
   booked: "Booked a demo",
   ended: "Ended",
   unknown: "No report from the call",

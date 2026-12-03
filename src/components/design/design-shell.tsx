@@ -60,6 +60,7 @@ import { ComputerCallBar } from "./computer-call";
 import { SolTabs } from "./sol-tabs";
 import { AssistantCallWindow } from "./assistant-call";
 import { LiveCallsTray } from "./live-calls";
+import { SiteCallAlert } from "./site-call-alert";
 import { CoachWindow } from "./coach-chat";
 import { ColleagueWindow } from "./colleague";
 import { RailAgents } from "./rail-agents";
@@ -737,6 +738,8 @@ function Shell({
       <AssistantCallWindow />
       {/* Every call it has under way: a pill while any is ringing or on, opening one, or all of them side by side. */}
       {retail && <LiveCallsTray />}
+      {/* For RENUABL's staff: a homepage test call as it comes in, in its own box bottom right (3 Dec 2026, Martin). */}
+      {admin && <SiteCallAlert />}
       {/* Talking to the phone assistant to coach it, opened from its face on the rail, Settings or a call. */}
       <CoachWindow />
       <ColleagueWindow />

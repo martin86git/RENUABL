@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { cleanSiteLines } from "./hq";
 import { HQ_TABS, callLengthWords, callNumberWords, callsToday, cleanHqTab, endedWords, siteCallState } from "./hq";
 
 const now = new Date("2026-12-03T03:00:00Z");
@@ -15,6 +16,10 @@ describe("the homepage's test calls in RENUABL admin", () => {
     expect(siteCallState({ at: ago(30), endedAt: null, booked: false }, now)).toBe("unknown");
     expect(siteCallState({ at: ago(3), endedAt: ago(1), booked: false }, now)).toBe("ended");
     expect(siteCallState({ at: ago(3), endedAt: ago(1), booked: true }, now)).toBe("booked");
+    expect(siteCallState({ at: ago(1), endedAt: null, booked: false, liveStatus: "ringing" }, now)).toBe("ringing");
+    expect(siteCallState({ at: ago(1), endedAt: null, booked: false, liveStatus: "in-progress" }, now)).toBe("calling");
+    expect(siteCallState({ at: ago(1), endedAt: null, booked: true, liveStatus: "in-progress" }, now)).toBe("calling");
+    expect(siteCallState({ at: ago(1), endedAt: null, booked: false, liveStatus: "ended" }, now)).toBe("ended");
   });
 
   it("shows the whole number only while it is kept, else its last three digits", () => {
@@ -35,5 +40,12 @@ describe("the homepage's test calls in RENUABL admin", () => {
 
   it("counts the last day's calls for the tab", () => {
     expect(callsToday([{ at: ago(10) }, { at: ago(60 * 23) }, { at: ago(60 * 25) }], now)).toBe(2);
+  });
+
+  it("keeps only the two speakers' words", () => {
+    expect(
+      cleanSiteLines([{ role: "assistant", text: " Hi " }, { role: "team", text: "x" }, { role: "customer", text: "" }, "junk"]),
+    ).toEqual([{ role: "assistant", text: "Hi" }]);
+    expect(cleanSiteLines(null)).toEqual([]);
   });
 });

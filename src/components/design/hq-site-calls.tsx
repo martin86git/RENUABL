@@ -7,6 +7,7 @@ import {
   callLengthWords,
   callNumberWords,
   endedWords,
+  isLive,
   siteCallState,
   type HqSiteCall,
 } from "@/lib/domain/design/hq";
@@ -44,7 +45,7 @@ export function SiteCalls({ calls }: { calls: HqSiteCall[] }) {
         const ended = endedWords(c.endedReason);
         const length = callLengthWords(c.seconds);
         return (
-          <li key={c.id} className={clsx(ui.card, "px-5 py-4", state === "calling" && "ring-2 ring-positive")}>
+          <li key={c.id} className={clsx(ui.card, "px-5 py-4", isLive(state) && "ring-2 ring-positive")}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <p className="font-semibold tabular-nums text-ink">{callNumberWords(c)}</p>
               <p className="text-xs text-muted">{when(c.at)}</p>
@@ -53,14 +54,10 @@ export function SiteCalls({ calls }: { calls: HqSiteCall[] }) {
               <span
                 className={clsx(
                   "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium",
-                  state === "calling"
-                    ? "bg-positive/15 text-positive"
-                    : state === "booked"
-                      ? "bg-sun text-sun-ink"
-                      : "bg-surface-2 text-ink-2",
+                  isLive(state) ? "bg-positive/15 text-positive" : state === "booked" ? "bg-sun text-sun-ink" : "bg-surface-2 text-ink-2",
                 )}
               >
-                {state === "calling" && <span className="size-1.5 animate-pulse rounded-full bg-positive" aria-hidden />}
+                {isLive(state) && <span className="size-1.5 animate-pulse rounded-full bg-positive" aria-hidden />}
                 {SITE_CALL_STATE_WORDS[state]}
               </span>
               {c.agent && <span>with {c.agent}</span>}

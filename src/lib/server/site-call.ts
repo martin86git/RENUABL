@@ -2,8 +2,8 @@
  * Server only. A call from RENUABL's own voice agent to a visitor of the business page (domain/design/site-call.ts):
  * placed at Vapi from RENUABL's number, with its own short assistant. Guards against ringing someone over and over or
  * running up calls: Australian mobiles only, Melbourne's daytime only, one call a number a day, a cap a day for the
- * site, and the route's own limit a visitor. The number is kept only while the call is on (as a hash after), or when
- * the visitor books a demo on it, which becomes a "Book a demo" lead for staff.
+ * site, and the route's own limit a visitor. The number is kept with the call for RENUABL admin's Test calls (3 Dec 2026,
+ * Martin: "Keep whole number"); a demo booked on it also becomes a "Book a demo" lead for staff.
  */
 import { createHash } from "node:crypto";
 import {
@@ -21,6 +21,7 @@ import {
   siteCallPrompt,
   type SiteCallRefusal,
 } from "@/lib/domain/design/site-call";
+import type { LiveEvent } from "@/lib/domain/live-call";
 import { fastVoice, HELLO_AFTER_SECONDS, NO_AUDIO, transcriberFor, VOICE_SECRET_HEADER } from "@/lib/domain/voice-agent";
 import { modelOfBrain, type CallerBrain } from "@/lib/domain/design/caller";
 import { dbConfigured, newId, query } from "./db";
@@ -58,10 +59,6 @@ export async function startSiteCall(mobile: string): Promise<{ ok: true; agent: 
   const s = voiceSettings();
   if (!s || !dbConfigured()) return { ok: false, why: "off" };
   const hash = hashOf(mobile);
-  // Numbers are only held while their call is on; anything older than an hour without a booking is let go.
-  await query(
-    `update site_calls set mobile = null where mobile is not null and booked_at is null and created_at < now() - interval '1 hour'`,
-  );
   const [again, ever, today] = await Promise.all([
     query<{ n: number }>(
       `select count(*)::int as n from site_calls where mobile_hash = $1 and created_at > now() - make_interval(hours => $2)`,
@@ -127,7 +124,8 @@ export async function startSiteCall(mobile: string): Promise<{ ok: true; agent: 
     artifactPlan: NO_AUDIO,
     endCallMessage: "Thanks, bye for now.",
     maxDurationSeconds: SITE_CALL_SECONDS,
-    serverMessages: ["tool-calls", "end-of-call-report"],
+    // Its status and words too, for staff's box as the call happens (3 Dec 2026, Martin).
+    serverMessages: ["tool-calls", "end-of-call-report", "status-update", "transcript"],
     server: { url: `${s.site}/api/voice/vapi?ref=${encodeURIComponent(id)}`, headers: { [VOICE_SECRET_HEADER]: s.secret } },
   };
   try {
@@ -184,8 +182,8 @@ export async function siteCallTool(ref: string, name: string, args: unknown): Pr
 }
 
 /**
- * From the webhook: the call is over, so the number is let go unless a demo was booked on it, and what it came to is
- * kept for RENUABL admin's Test calls (3 Dec 2026, Martin: "test calls from the renuabl.com.au homepage should appear
+ * From the webhook: the call is over, and what it came to is kept with it (the number too, since 3 Dec 2026) for
+ * RENUABL admin's Test calls (3 Dec 2026, Martin: "test calls from the renuabl.com.au homepage should appear
  * immediately in the admin login").
  */
 export async function siteCallEnded(
@@ -193,7 +191,7 @@ export async function siteCallEnded(
   report: { durationSeconds?: number | null; endedReason?: string; summary?: string; transcript?: string } = {},
 ): Promise<void> {
   await query(
-    `update site_calls set mobile = case when booked_at is null then null else mobile end, ended_at = coalesce(ended_at, now()),
+    `update site_calls set ended_at = coalesce(ended_at, now()),
        seconds = $2, ended_reason = nullif($3, ''), summary = nullif($4, ''), transcript = nullif($5, '') where id = $1`,
     [
       ref,
@@ -203,4 +201,40 @@ export async function siteCallEnded(
       (report.transcript ?? "").slice(0, 12000),
     ],
   ).catch(() => {});
+}
+
+/** Lines a test call keeps of what was said, as the practice call does. */
+const MAX_SITE_LINES = 120;
+
+/**
+ * From the webhook: where a test call stands and what is said, as it happens, for the box staff see in the bottom right
+ * (3 Dec 2026, Martin: "i also should see the call notification come in, in its own box in the bottom right").
+ */
+export async function keepSiteLive(ref: string, e: LiveEvent): Promise<void> {
+  try {
+    if (e.kind === "status") {
+      await query(
+        `update site_calls set live_status = $2,
+           started_at = case when $2 = 'in-progress' then coalesce(started_at, now()) else started_at end,
+           ended_at = case when $2 = 'ended' then coalesce(ended_at, now()) else ended_at end,
+           partial = case when $2 = 'ended' then null else partial end
+         where id = $1`,
+        [ref, e.status],
+      );
+      return;
+    }
+    const line = JSON.stringify({ role: e.role, text: e.text });
+    if (!e.final) {
+      await query(`update site_calls set partial = $2 where id = $1`, [ref, line]);
+      return;
+    }
+    await query(
+      `update site_calls set lines = lines || jsonb_build_array($2::jsonb),
+         partial = case when partial->>'role' = $3 then null else partial end
+       where id = $1 and jsonb_array_length(lines) < $4`,
+      [ref, line, e.role, MAX_SITE_LINES],
+    );
+  } catch (err) {
+    console.error("website call not kept live", err instanceof Error ? err.message : err);
+  }
 }
