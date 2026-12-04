@@ -161,6 +161,8 @@ describe("settings and the search", () => {
       ignoreSenders: [],
       leadSubjects: [],
       onlyListed: false,
+      answers: false,
+      answerWait: 15,
     });
     expect(cleanLeadInboxInput({ giveTo: " Jo@X.example ", known: "note" })).toMatchObject({ giveTo: "jo@x.example", known: "note" });
     expect(cleanLeadInboxInput({ giveTo: "not an email", known: "anything" })).toMatchObject({ giveTo: null, known: "skip" });

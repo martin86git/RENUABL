@@ -6,6 +6,8 @@ import clsx from "clsx";
 import { ArrowRight, CircleAlert, Inbox, Plus, RefreshCw } from "lucide-react";
 import {
   CHECK_TIMES_WORDS,
+  DEFAULT_MAIL_WAIT,
+  MAIL_WAITS,
   KNOWN_CHOICES,
   KNOWN_WORDS,
   LOOKBACK_DAYS,
@@ -14,7 +16,8 @@ import {
   type LeadInboxEntry,
 } from "@/lib/domain/design/lead-inbox";
 import { connectGmailHere } from "@/lib/services/inbox";
-import { checkLeadInbox, loadLeadInbox, saveLeadInbox, type LeadInboxView } from "@/lib/services/lead-inbox";
+import { mailStateWords, movesFor, solSignOff, type MailItem, type MailMove } from "@/lib/domain/design/sol-mailbox";
+import { checkLeadInbox, loadLeadInbox, moveSolMail, saveLeadInbox, type LeadInboxView } from "@/lib/services/lead-inbox";
 import { ui } from "./design-shell";
 import { LeadSourcesFields, type LeadSources } from "./settings-lead-sources";
 
@@ -45,6 +48,8 @@ export function LeadInboxSettings() {
   const [label, setLabel] = useState("");
   const [giveTo, setGiveTo] = useState("");
   const [known, setKnown] = useState<KnownChoice>("skip");
+  const [answers, setAnswers] = useState(false);
+  const [wait, setWait] = useState<number>(DEFAULT_MAIL_WAIT);
   const [sources, setSources] = useState<LeadSources>(NO_SOURCES);
   const [busy, setBusy] = useState<"save" | "check" | "connect" | null>(null);
   const [said, setSaid] = useState<string | null>(null);
@@ -63,6 +68,8 @@ export function LeadInboxSettings() {
       setLabel(res.settings.label ?? "");
       setGiveTo(res.settings.giveTo ?? "");
       setKnown(res.settings.known);
+      setAnswers(res.settings.answers ?? false);
+      setWait(res.settings.answerWait ?? DEFAULT_MAIL_WAIT);
       setSources({
         leadSenders: res.settings.leadSenders ?? [],
         ignoreSenders: res.settings.ignoreSenders ?? [],
@@ -86,6 +93,8 @@ export function LeadInboxSettings() {
       giveTo: giveTo || null,
       known,
       ...sources,
+      answers,
+      answerWait: wait,
     });
     setBusy(null);
     if (!res.ok) return setProblem(res.message);
@@ -123,7 +132,7 @@ export function LeadInboxSettings() {
     const res = await checkLeadInbox();
     setBusy(null);
     if (!res.ok) return setProblem(res.message);
-    setView((v) => (v ? { ...v, recent: res.recent, lastRun: res.run, lastRunAt: new Date().toISOString() } : v));
+    setView((v) => (v ? { ...v, recent: res.recent, mail: res.mail, lastRun: res.run, lastRunAt: new Date().toISOString() } : v));
     if (res.run.problem) setProblem(res.run.problem);
     else setSaid(runWords(res.run));
   };
@@ -135,6 +144,8 @@ export function LeadInboxSettings() {
       (label.trim() || null) !== s.label ||
       (giveTo || null) !== s.giveTo ||
       known !== s.known ||
+      answers !== (s.answers ?? false) ||
+      wait !== (s.answerWait ?? DEFAULT_MAIL_WAIT) ||
       !sameSources(sources, {
         leadSenders: s.leadSenders ?? [],
         ignoreSenders: s.ignoreSenders ?? [],
@@ -145,11 +156,12 @@ export function LeadInboxSettings() {
   return (
     <div className={clsx(ui.page, "max-w-3xl")}>
       <p className={ui.eyebrow}>Settings · CRM</p>
-      <h1 className="mt-2 text-[28px] leading-tight tracking-tight text-ink">Lead inbox</h1>
+      <h1 className="mt-2 text-[28px] leading-tight tracking-tight text-ink">Sol&rsquo;s mailbox</h1>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">
-        Choose the mailbox your enquiries arrive in. Twice a day, at {CHECK_TIMES_WORDS}, Sol reads what&rsquo;s new there and turns each
-        lead into a customer and a deal at Lead, with the email on the deal. He passes over automated emails, your own and spam. An existing
-        customer is never changed.
+        Choose the mailbox your enquiries arrive in, or give Sol one of his own, such as sol@yourbusiness.com.au (create it in Google
+        Workspace and connect it here). Twice a day, at {CHECK_TIMES_WORDS}, Sol reads what&rsquo;s new there and turns each lead into a
+        customer and a deal at Lead, with the email on the deal. If you switch it on, he answers the rest too. He passes over automated
+        emails, your own and spam. An existing customer is never changed.
       </p>
 
       {!view && !problem && <p className="mt-6 text-sm text-muted">Loading…</p>}
@@ -271,6 +283,44 @@ export function LeadInboxSettings() {
                   </div>
                 </div>
               </div>
+              <div className="mt-5 rounded-xl border border-line bg-canvas p-4">
+                <label className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    className="mt-1 size-4 accent-[var(--sun-line)]"
+                    checked={answers}
+                    onChange={(e) => setAnswers(e.target.checked)}
+                  />
+                  <span>
+                    <span className="block text-[15px] font-medium text-ink">Sol answers the rest</span>
+                    <span className="mt-0.5 block text-sm leading-relaxed text-ink-2">
+                      Emails that aren&rsquo;t new leads (a customer writing back, a question, a supplier) are read by Sol. He writes a
+                      reply and sends it from {box.split("|")[1] || "this mailbox"} in the same thread, signed as Sol, after a countdown and
+                      only in your sending hours. Before it goes you can hold it, change it or stop it. Anything about a price, a booking, a
+                      fault, a complaint or anything to agree is left for your team, and he emails whoever connected the mailbox. A
+                      customer&rsquo;s email still goes on their deal.
+                    </span>
+                  </span>
+                </label>
+                {answers && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 pl-7 text-sm text-ink-2">
+                    <label htmlFor="mail-wait">A reply waits</label>
+                    <select
+                      id="mail-wait"
+                      className={clsx(ui.input, "w-auto py-1.5")}
+                      value={wait}
+                      onChange={(e) => setWait(Number(e.target.value))}
+                    >
+                      {MAIL_WAITS.map((m) => (
+                        <option key={m} value={m}>
+                          {m} minutes
+                        </option>
+                      ))}
+                    </select>
+                    <span>before Sol sends it. Each reply takes 3 Sol credits.</span>
+                  </div>
+                )}
+              </div>
               <div className="mt-5 flex flex-wrap items-center gap-2">
                 {s?.on ? (
                   <>
@@ -318,6 +368,9 @@ export function LeadInboxSettings() {
         </p>
       )}
 
+      {view && (view.mail ?? []).length > 0 && (
+        <SolReplies items={view.mail} onChange={(mail) => setView((v) => (v ? { ...v, mail } : v))} onProblem={setProblem} />
+      )}
       {view && <Recent entries={view.recent} />}
     </div>
   );
@@ -338,12 +391,14 @@ function Recent({ entries }: { entries: LeadInboxEntry[] }) {
                 <p className="truncate text-xs text-muted">
                   {e.from} · {when(e.at)}
                 </p>
-                <p className={clsx("mt-0.5 text-xs", e.outcome === "taken" ? "text-positive" : "text-ink-2")}>
-                  {e.outcome === "taken"
-                    ? `New lead${e.customer ? `: ${e.customer}` : ""} · ${e.reason}`
-                    : e.jobId
-                      ? `${e.customer ? `${e.customer} · ` : ""}${e.reason}`
-                      : `Passed over · ${e.reason}`}
+                <p className={clsx("mt-0.5 text-xs", e.outcome === "skipped" ? "text-ink-2" : "text-positive")}>
+                  {e.outcome === "answered"
+                    ? e.reason
+                    : e.outcome === "taken"
+                      ? `New lead${e.customer ? `: ${e.customer}` : ""} · ${e.reason}`
+                      : e.jobId
+                        ? `${e.customer ? `${e.customer} · ` : ""}${e.reason}`
+                        : `Passed over · ${e.reason}`}
                 </p>
               </div>
               {e.jobId && (
@@ -355,6 +410,139 @@ function Recent({ entries }: { entries: LeadInboxEntry[] }) {
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+const MOVE_WORDS: Record<MailMove, string> = {
+  send: "Send now",
+  hold: "Hold",
+  release: "Let Sol send it",
+  edit: "Change",
+  dismiss: "Don't send",
+  done: "Done",
+};
+
+/** Sol's replies with their countdowns, and the emails he left for the team. */
+function SolReplies({
+  items,
+  onChange,
+  onProblem,
+}: {
+  items: MailItem[];
+  onChange: (mail: MailItem[]) => void;
+  onProblem: (p: string | null) => void;
+}) {
+  const [, tick] = useState(0);
+  const [open, setOpen] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => clearInterval(t);
+  }, []);
+
+  const move = async (item: MailItem, m: MailMove) => {
+    if (m === "edit") return setEditing({ id: item.id, text: item.reply });
+    setBusy(item.id);
+    onProblem(null);
+    const res = await moveSolMail(item.id, m);
+    setBusy(null);
+    if ("mail" in res && res.mail) onChange(res.mail);
+    if (!res.ok) onProblem(res.message);
+  };
+  const saveEdit = async () => {
+    if (!editing) return;
+    setBusy(editing.id);
+    const res = await moveSolMail(editing.id, "edit", editing.text);
+    setBusy(null);
+    if ("mail" in res && res.mail) onChange(res.mail);
+    if (!res.ok) return onProblem(res.message);
+    setEditing(null);
+  };
+
+  return (
+    <div className="mt-6 rounded-2xl border border-line bg-surface p-5">
+      <p className="text-[15px] font-medium text-ink">Sol&rsquo;s replies</p>
+      <p className="mt-1 text-xs text-muted">Waiting, held and for your team first, then what went.</p>
+      <ul className="mt-3 divide-y divide-line">
+        {items.map((m) => {
+          const words = mailStateWords(m);
+          const live = m.state === "counting" || m.state === "held" || m.state === "team" || m.state === "failed";
+          return (
+            <li key={m.id} className="py-3 text-sm">
+              <div className="flex items-start justify-between gap-3">
+                <button type="button" className="min-w-0 text-left" onClick={() => setOpen(open === m.id ? null : m.id)}>
+                  <p className="truncate text-ink">{m.subject}</p>
+                  <p className="truncate text-xs text-muted">
+                    {m.toName ? `${m.toName} · ` : ""}
+                    {m.to}
+                    {m.customer ? ` · customer: ${m.customer}` : ""}
+                  </p>
+                  {m.about && <p className="mt-0.5 text-xs text-ink-2">{m.about}</p>}
+                </button>
+                <span
+                  className={clsx(
+                    "shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium",
+                    m.state === "counting" && "bg-sun text-sun-ink",
+                    m.state === "team" && "bg-warning-soft text-ink",
+                    m.state === "failed" && "bg-warning-soft text-ink",
+                    m.state === "sent" && "bg-positive-soft text-positive",
+                    (m.state === "held" || m.state === "dismissed") && "bg-surface-2 text-muted",
+                  )}
+                >
+                  {words}
+                </span>
+              </div>
+              {m.problem && live && <p className="mt-1 text-xs text-warning">{m.problem}</p>}
+              {(open === m.id || (live && m.state !== "team")) && m.reply && editing?.id !== m.id && (
+                <pre className="mt-2 whitespace-pre-wrap rounded-xl bg-canvas p-3 font-sans text-[13px] leading-relaxed text-ink-2">
+                  {m.reply}
+                  {"\n\n"}
+                  <span className="text-muted">{solSignOff("your business")}</span>
+                </pre>
+              )}
+              {editing?.id === m.id && (
+                <div className="mt-2">
+                  <textarea
+                    className={clsx(ui.input, "min-h-40")}
+                    value={editing.text}
+                    onChange={(e) => setEditing({ id: m.id, text: e.target.value })}
+                  />
+                  <div className="mt-2 flex gap-2">
+                    <button type="button" className={ui.primary} disabled={busy === m.id} onClick={() => void saveEdit()}>
+                      Save and hold
+                    </button>
+                    <button type="button" className={ui.quiet} onClick={() => setEditing(null)}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+              {movesFor(m.state).length > 0 && editing?.id !== m.id && (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {movesFor(m.state).map((mv) => (
+                    <button
+                      key={mv}
+                      type="button"
+                      className={clsx(mv === "send" ? ui.primary : ui.quiet, "px-3 py-1.5 text-xs")}
+                      disabled={busy === m.id}
+                      onClick={() => void move(m, mv)}
+                    >
+                      {MOVE_WORDS[mv]}
+                    </button>
+                  ))}
+                  {m.jobId && (
+                    <Link href={`/design/deals/${m.jobId}`} className={clsx(ui.link, "text-xs")}>
+                      Open deal
+                    </Link>
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

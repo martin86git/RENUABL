@@ -32,6 +32,7 @@ import {
   cleanLeadSenders,
   cleanLeadSubjects,
   checkDue,
+  cleanMailWait,
   leadSenderOf,
   skipByRule,
   type LeadSender,
@@ -51,6 +52,7 @@ import { findCustomerByMobile } from "./renuabl-crm";
 import { GmailOff, searchMessages, type GmailMessage } from "./gmail";
 import { autocomplete, placeAddress } from "./google-places";
 import { withSolCredit } from "./sol-credits";
+import { answerEmail, type MailDeps } from "./design-sol-mailbox";
 
 /** Who writes the lead inbox's deals and notes on the record. */
 export const LEAD_INBOX_BY = "lead-inbox";
@@ -79,10 +81,13 @@ export async function leadInboxOf(businessId: string): Promise<LeadInboxState> {
     ignoreSenders: unknown;
     leadSubjects: unknown;
     onlyListed: boolean;
+    answers: boolean;
+    answerWait: number;
   }>(
     `select owner_email as owner, address, label, is_on as on, ${moment("on_at")} as "onAt", ${moment("last_run_at")} as "lastRunAt", last_run as "lastRun",
             give_to as "giveTo", when_known as known, lead_senders as "leadSenders", ignore_senders as "ignoreSenders",
-            lead_subjects as "leadSubjects", only_listed as "onlyListed"
+            lead_subjects as "leadSubjects", only_listed as "onlyListed",
+            answers, answer_wait as "answerWait"
        from design_lead_inbox where business_id = $1`,
     [businessId],
   );
@@ -101,6 +106,8 @@ export async function leadInboxOf(businessId: string): Promise<LeadInboxState> {
       ignoreSenders: cleanIgnoreSenders(r.ignoreSenders),
       leadSubjects: cleanLeadSubjects(r.leadSubjects),
       onlyListed: r.onlyListed === true,
+      answers: r.answers === true,
+      answerWait: cleanMailWait(r.answerWait),
     },
     lastRunAt: r.lastRunAt,
     lastRun: r.lastRun,
@@ -150,8 +157,8 @@ export async function saveLeadInbox(
     return { ok: false, message: "New deals can only be given to someone in your business." };
   await query(
     `insert into design_lead_inbox (business_id, owner_email, address, label, is_on, on_at, by_email, updated_at, give_to, when_known,
-                                    lead_senders, ignore_senders, lead_subjects, only_listed)
-       values ($1,$2,$3,$4,$5, case when $5 then now() end, $6, now(), $7, $8, $9::jsonb, $10::jsonb, $11::jsonb, $12)
+                                    lead_senders, ignore_senders, lead_subjects, only_listed, answers, answer_wait)
+       values ($1,$2,$3,$4,$5, case when $5 then now() end, $6, now(), $7, $8, $9::jsonb, $10::jsonb, $11::jsonb, $12, $13, $14)
      on conflict (business_id) do update set
        on_at = case when excluded.is_on and (not design_lead_inbox.is_on or design_lead_inbox.address is distinct from excluded.address
                   or design_lead_inbox.label is distinct from excluded.label) then now()
@@ -159,7 +166,7 @@ export async function saveLeadInbox(
        owner_email = excluded.owner_email, address = excluded.address, label = excluded.label, is_on = excluded.is_on,
        by_email = excluded.by_email, updated_at = now(), give_to = excluded.give_to, when_known = excluded.when_known,
        lead_senders = excluded.lead_senders, ignore_senders = excluded.ignore_senders, lead_subjects = excluded.lead_subjects,
-       only_listed = excluded.only_listed`,
+       only_listed = excluded.only_listed, answers = excluded.answers, answer_wait = excluded.answer_wait`,
     [
       businessId,
       input.owner,
@@ -173,6 +180,8 @@ export async function saveLeadInbox(
       JSON.stringify(input.ignoreSenders ?? []),
       JSON.stringify(input.leadSubjects ?? []),
       input.onlyListed ?? false,
+      input.answers === true,
+      cleanMailWait(input.answerWait),
     ],
   );
   return { ok: true };
@@ -185,7 +194,7 @@ export async function recentLeadEmails(businessId: string, limit = RECENT_SHOWN)
             e.outcome, e.reason, e.job_id as "jobId", c.name as customer
        from design_lead_inbox_emails e
        left join design_customers c on c.business_id = e.business_id and c.id = e.customer_id
-      where e.business_id = $1 and e.outcome in ('taken', 'skipped')
+      where e.business_id = $1 and e.outcome in ('taken', 'skipped', 'answered')
       order by e.processed_at desc limit $2`,
     [businessId, limit],
   );
@@ -219,7 +228,14 @@ async function claim(businessId: string, e: LeadEmail, address: string): Promise
   return rows.length > 0;
 }
 
-const finish = (businessId: string, id: string, outcome: "taken" | "skipped", reason: string, customerId?: string, jobId?: string) =>
+const finish = (
+  businessId: string,
+  id: string,
+  outcome: "taken" | "skipped" | "answered",
+  reason: string,
+  customerId?: string,
+  jobId?: string,
+) =>
   query(
     `update design_lead_inbox_emails set outcome = $3, reason = $4, customer_id = $5, job_id = $6, processed_at = now()
       where business_id = $1 and message_id = $2`,
@@ -276,6 +292,8 @@ export interface LeadInboxDeps {
   read?: (e: LeadEmail, businessName: string) => Promise<LeadReading | "out" | null>;
   place?: (address: string) => Promise<{ address: string; lat: number; lng: number } | null>;
   now?: Date;
+  /** Sol's mailbox's reading and sending, for the emails that aren't leads (tests). */
+  mail?: MailDeps;
 }
 
 async function readWithSol(
@@ -391,7 +409,7 @@ async function noteOnDeal(businessId: string, e: LeadEmail, mailbox: string, who
  * Safe to run twice at once and again: each email is dealt with once.
  */
 export async function syncLeadInbox(businessId: string, deps: LeadInboxDeps = {}): Promise<LeadInboxRun> {
-  const run: LeadInboxRun = { looked: 0, taken: 0, skipped: 0, waiting: 0, problem: null };
+  const run: LeadInboxRun = { looked: 0, taken: 0, skipped: 0, answered: 0, waiting: 0, problem: null };
   const { settings } = await leadInboxOf(businessId);
   if (!settings.on || !settings.owner || !settings.address) return { ...run, problem: "The lead inbox is switched off." };
   const boxes = await businessMailboxes(businessId);
@@ -400,6 +418,7 @@ export async function syncLeadInbox(businessId: string, deps: LeadInboxDeps = {}
     return keepRun(businessId, run);
   }
   const names = await query<{ name: string }>(`select name from businesses where id = $1`, [businessId]);
+  const businessName = names[0]?.name ?? "the business";
   const members = await query<{ email: string }>(`select lower(email) as email from business_members where business_id = $1`, [businessId]);
   const ownAddresses = [...boxes.map((b) => b.address), ...members.map((m) => m.email)];
   let messages: GmailMessage[];
@@ -460,6 +479,29 @@ export async function syncLeadInbox(businessId: string, deps: LeadInboxDeps = {}
         onlyListed: settings.onlyListed,
       });
       const fromSender = leadSenderOf(e, settings.leadSenders);
+      // Sol's mailbox (sol-mailbox.ts): with Sol answering, an email from a person that isn't a new lead is answered or
+      // flagged by him (a customer's is also put on their deal), in place of being passed over or only noted.
+      const answer = async (): Promise<boolean> => {
+        const person = contactOf(e);
+        if (!settings.answers || !person || !settings.owner || !settings.address) return false;
+        const got = await answerEmail(
+          { id: businessId, name: businessName },
+          e,
+          person,
+          { owner: settings.owner, address: settings.address, wait: settings.answerWait },
+          { ...deps.mail, now: deps.mail?.now ?? deps.now },
+        );
+        if (got === null || got === "out") {
+          run.waiting++;
+          await letGo(businessId, e.id);
+          if (got === "out") run.problem = "Sol is out of credits: the rest wait until there are more.";
+          return true;
+        }
+        run.answered = (run.answered ?? 0) + 1;
+        await finish(businessId, e.id, "answered", got.said);
+        return true;
+      };
+      if (rule === "customer" && (await answer())) continue;
       if (rule) {
         if (
           rule === "customer" &&
@@ -480,6 +522,7 @@ export async function syncLeadInbox(businessId: string, deps: LeadInboxDeps = {}
         continue;
       }
       if (!reading.isLead) {
+        if (await answer()) continue;
         await skip("not-lead", reading.why);
         continue;
       }
@@ -491,6 +534,7 @@ export async function syncLeadInbox(businessId: string, deps: LeadInboxDeps = {}
       }
       const known = await knownCustomer(businessId, email, mobile);
       if (known?.open) {
+        if (await answer()) continue;
         if (settings.known === "note" && (await noteOnDeal(businessId, e, settings.address, { customerId: known.id }))) {
           run.skipped++;
           continue;

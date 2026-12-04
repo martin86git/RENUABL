@@ -481,6 +481,26 @@ export async function sendFromGmail(
   if (!res.ok) throw new Error(`Gmail ${res.status}`);
 }
 
+/**
+ * Sends a reply from a connected Gmail mailbox into the thread it answers (Sol's mailbox, sol-mailbox.ts): the
+ * In-Reply-To and References headers carry the email's Message-ID, and Gmail is given the thread's id, so it shows as
+ * one conversation on both sides. Only a Gmail mailbox connected with gmail.modify; Outlook isn't threaded here.
+ */
+export async function replyFromGmail(
+  member: Who,
+  box: string,
+  mail: ComposedEmail,
+  thread: { threadId: string; inReplyTo: string | null },
+): Promise<void> {
+  const address = box.toLowerCase();
+  if (!(await changeableAddresses(member)).includes(address)) {
+    if ((await gmailAddresses(member)).includes(address)) throw new ReadOnlyMailbox(`Connect ${address} again to send from it here.`);
+    throw new GmailOff(`Gmail (${address}) isn't connected.`);
+  }
+  const raw = rawEmail(address, mail, [], "", thread.inReplyTo).toString("base64url");
+  await gmail(member, address, "messages/send", { raw, threadId: thread.threadId });
+}
+
 /** The unread count of every mailbox the member has connected together, as Gmail keeps each. */
 export async function unreadCount(member: Who): Promise<number> {
   const boxes = await gmailAddresses(member);

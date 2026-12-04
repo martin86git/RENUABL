@@ -241,7 +241,14 @@ export interface ComposedFile {
  * The email as Gmail takes it (RFC 2822, as bytes): the words in plain text and HTML (lists, links, the chosen size),
  * pictures inside the email under the words and other files attached. Kept plain text alone when there's nothing more.
  */
-export function rawEmail(from: string, mail: ComposedEmail, files: readonly ComposedFile[] = [], picturesHtml = ""): Buffer {
+export function rawEmail(
+  from: string,
+  mail: ComposedEmail,
+  files: readonly ComposedFile[] = [],
+  picturesHtml = "",
+  /** The Message-ID of the email this answers, so it joins that thread (sol-mailbox.ts). */
+  inReplyTo: string | null = null,
+): Buffer {
   const bound = (n: string) => `renuabl-${n}-${Buffer.from(`${from}${mail.subject}${files.length}`).toString("hex").slice(0, 16)}`;
   const text = [
     'Content-Type: text/plain; charset="UTF-8"',
@@ -277,6 +284,7 @@ export function rawEmail(from: string, mail: ComposedEmail, files: readonly Comp
     `To: ${mail.to.join(", ")}`,
     ...(mail.cc.length ? [`Cc: ${mail.cc.join(", ")}`] : []),
     `Subject: ${headerWord(mail.subject)}`,
+    ...(inReplyTo && /^<[^<>\s]{3,400}>$/.test(inReplyTo) ? [`In-Reply-To: ${inReplyTo}`, `References: ${inReplyTo}`] : []),
     "MIME-Version: 1.0",
   ].join("\r\n");
   return Buffer.from(`${head}\r\n${whole}`, "utf8");

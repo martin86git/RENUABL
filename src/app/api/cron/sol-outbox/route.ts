@@ -2,6 +2,7 @@ import { dbConfigured } from "@/lib/server/db";
 import { fireDue, sendingBusinesses } from "@/lib/server/design-sol-agents";
 import { lineUpHellos } from "@/lib/server/design-hello";
 import { leadInboxBusinesses, syncLeadInbox } from "@/lib/server/design-lead-inbox";
+import { businessesWithDueMail, sendDueMail } from "@/lib/server/design-sol-mailbox";
 import { syncXero, xeroBusinessesDue } from "@/lib/server/design-xero";
 import { routineBusinesses, runCustomRoutines } from "@/lib/server/design-custom-routines";
 import { sendDemoReminders } from "@/lib/server/business-leads-repo";
@@ -35,6 +36,13 @@ export async function GET(request: Request) {
     });
     leads += run?.taken ?? 0;
   }
+  // Sol's mailbox (sol-mailbox.ts): his replies whose countdown has run out, sent inside the business's hours.
+  let replied = 0;
+  for (const business of await businessesWithDueMail().catch(() => [] as { id: string; name: string }[]))
+    replied += await sendDueMail(business).catch((e) => {
+      console.error("Sol's mailbox couldn't send for a business", e instanceof Error ? e.message : e);
+      return 0;
+    });
   // Routines a business built itself (custom-routines.ts): new deals started, each run moved on. Their emails go into
   // Sol's outbox with a time, so the next run of this cron sends them inside the hours.
   let routines = 0;
@@ -57,5 +65,5 @@ export async function GET(request: Request) {
     console.error("demo reminders couldn't be sent", e instanceof Error ? e.message : e);
     return 0;
   });
-  return Response.json({ ok: true, sent, leads, routines, demoReminders, paid });
+  return Response.json({ ok: true, sent, leads, replied, routines, demoReminders, paid });
 }

@@ -9,6 +9,9 @@ import {
   syncLeadInbox,
 } from "@/lib/server/design-lead-inbox";
 import { allow } from "@/lib/server/rate-limit";
+import { MAIL_MOVES, type MailMove } from "@/lib/domain/design/sol-mailbox";
+import { mailQueue, moveMailItem } from "@/lib/server/design-sol-mailbox";
+import { query } from "@/lib/server/db";
 
 export const maxDuration = 120;
 
@@ -18,6 +21,9 @@ export const maxDuration = 120;
  * to), recent, lastRunAt, lastRun }.
  * POST { do: "save", on, owner, address, label, giveTo, known }: keeps the setting.
  * POST { do: "check" }: checks the mailbox now, as the ten-minute cron does.
+ * POST { do: "mail", id, move, reply? }: a person's move on one of Sol's replies or flags (sol-mailbox.ts): send now,
+ * hold, let Sol send it, don't send, change the words (which holds it), or done with a flagged one.
+ * GET also answers `mail`: Sol's mailbox queue, newest first.
  * Never from a demo (demo.ts) or while viewing as someone.
  */
 export async function GET() {
@@ -25,13 +31,14 @@ export async function GET() {
     const who = await requireMember("prices");
     if ("refuse" in who) return who.refuse;
     const id = who.member.businessId;
-    const [state, mailboxes, recent, people] = await Promise.all([
+    const [state, mailboxes, recent, people, mail] = await Promise.all([
       leadInboxOf(id),
       businessMailboxes(id),
       recentLeadEmails(id),
       leadInboxPeople(id),
+      mailQueue(id),
     ]);
-    return Response.json({ ok: true, ...state, mailboxes, recent, people });
+    return Response.json({ ok: true, ...state, mailboxes, recent, people, mail });
   });
 }
 
@@ -42,7 +49,7 @@ export async function POST(request: Request) {
     const { member } = who;
     if (member.viewedBy)
       return Response.json({ ok: false, message: "You're viewing as someone else: nothing is changed." }, { status: 403 });
-    const read = await readBody(request, 4_000);
+    const read = await readBody(request, 8_000);
     if ("refuse" in read) return read.refuse;
     if (read.body.do === "save") {
       if (!allow(request, "lead-inbox-save", 120))
@@ -55,7 +62,22 @@ export async function POST(request: Request) {
       if (!allow(request, "lead-inbox-check", 30))
         return Response.json({ ok: false, message: "Checked a lot just now. Try again shortly." }, { status: 429 });
       const run = await syncLeadInbox(member.businessId);
-      return Response.json({ ok: true, run, recent: await recentLeadEmails(member.businessId) });
+      return Response.json({ ok: true, run, recent: await recentLeadEmails(member.businessId), mail: await mailQueue(member.businessId) });
+    }
+    if (read.body.do === "mail") {
+      if (!allow(request, "sol-mail-move", 120))
+        return Response.json({ ok: false, message: "Try again in a little while." }, { status: 429 });
+      const id = typeof read.body.id === "string" ? read.body.id.slice(0, 40) : "";
+      const move = read.body.move as MailMove;
+      if (!id || !MAIL_MOVES.includes(move)) return Response.json({ ok: false, message: "Say what to do." }, { status: 400 });
+      const names = await query<{ name: string }>(`select name from businesses where id = $1`, [member.businessId]);
+      const business = { id: member.businessId, name: names[0]?.name ?? "the business" };
+      const reply = typeof read.body.reply === "string" ? read.body.reply : undefined;
+      const got = await moveMailItem(business, id, move, member.email, reply);
+      const mail = await mailQueue(member.businessId);
+      if (got === "gone") return Response.json({ ok: false, message: "That one has already moved on.", mail }, { status: 409 });
+      if (got === "failed") return Response.json({ ok: false, message: "Gmail couldn't send it just now.", mail }, { status: 502 });
+      return Response.json({ ok: true, mail });
     }
     return Response.json({ ok: false, message: "Say what to do." }, { status: 400 });
   });

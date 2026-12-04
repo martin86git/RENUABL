@@ -27,6 +27,12 @@ export const NOTE_WORDS_MAX = 4_000;
 /** How many of the latest emails the settings page lists. */
 export const RECENT_SHOWN = 20;
 
+/** Minutes one of Sol's replies waits for a person to look before he sends it (sol-mailbox.ts), then the hours. */
+export const MAIL_WAITS = [5, 15, 30, 60] as const;
+export const DEFAULT_MAIL_WAIT = 15;
+export const cleanMailWait = (raw: unknown): number =>
+  MAIL_WAITS.includes(raw as (typeof MAIL_WAITS)[number]) ? (raw as number) : DEFAULT_MAIL_WAIT;
+
 export interface LeadInboxSettings {
   on: boolean;
   /** The member whose connected mailbox it is. */
@@ -49,6 +55,9 @@ export interface LeadInboxSettings {
   leadSubjects: string[];
   /** Read only emails from a lead sender or with a lead subject word; everything else is passed over unread. */
   onlyListed: boolean;
+  /** Sol's mailbox (sol-mailbox.ts): whether Sol answers the emails that aren't leads, and how long a reply waits. */
+  answers: boolean;
+  answerWait: number;
 }
 
 /** A sender whose emails are leads: an address, or a domain (`solarquotes.com.au` covers every address there). */
@@ -189,11 +198,13 @@ export const LEAD_INBOX_OFF: LeadInboxSettings = {
   ignoreSenders: [],
   leadSubjects: [],
   onlyListed: false,
+  answers: false,
+  answerWait: DEFAULT_MAIL_WAIT,
 };
 
 /** What the settings page may set; the lists left out are kept empty. */
 export type LeadInboxInput = Pick<LeadInboxSettings, "on" | "owner" | "address" | "label" | "giveTo" | "known"> &
-  Partial<Pick<LeadInboxSettings, "leadSenders" | "ignoreSenders" | "leadSubjects" | "onlyListed">>;
+  Partial<Pick<LeadInboxSettings, "leadSenders" | "ignoreSenders" | "leadSubjects" | "onlyListed" | "answers" | "answerWait">>;
 
 /** A Gmail label as typed: letters, digits, spaces and - _ / . &, up to 60. Empty is none. */
 export function cleanLabel(raw: unknown): string | null {
@@ -227,6 +238,8 @@ export function cleanLeadInboxInput(raw: unknown): LeadInboxInput {
     leadSubjects,
     // Reading only the lists needs a list, else nothing would ever be read.
     onlyListed: r.onlyListed === true && (leadSenders.length > 0 || leadSubjects.length > 0),
+    answers: r.answers === true,
+    answerWait: cleanMailWait(r.answerWait),
   };
 }
 
@@ -253,6 +266,8 @@ export interface LeadEmail {
   /** ISO. */
   at: string;
   words: string;
+  /** Its Message-ID header, so a reply can join its thread (sol-mailbox.ts). */
+  messageId?: string;
 }
 
 const decode = (b64url: string) => Buffer.from(b64url, "base64url").toString("utf8");
@@ -324,6 +339,7 @@ export function readLeadEmail(m: { id: string; threadId: string; internalDate?: 
     subject: tidyWords(headerOf(payload, "Subject"), 200) || "(no subject)",
     at: new Date(Number(m.internalDate ?? 0) || Date.now()).toISOString(),
     words: tidyWords(withoutCss(words)),
+    messageId: headerOf(payload, "Message-ID") || undefined,
   };
 }
 
@@ -514,7 +530,7 @@ export interface LeadInboxEntry {
   from: string;
   subject: string;
   at: string;
-  outcome: "taken" | "skipped";
+  outcome: "taken" | "skipped" | "answered";
   /** Why it was skipped (`SKIP_WORDS`), or what was read for a lead. */
   reason: string;
   jobId: string | null;
@@ -526,6 +542,8 @@ export interface LeadInboxRun {
   looked: number;
   taken: number;
   skipped: number;
+  /** Answered or flagged by Sol (sol-mailbox.ts). Older runs have none. */
+  answered?: number;
   /** Left for the next check (Sol busy, or out of credits). */
   waiting: number;
   problem: string | null;
@@ -536,6 +554,7 @@ export function runWords(r: LeadInboxRun): string {
   if (r.problem) return r.problem;
   const parts = [
     r.taken && `${r.taken} new lead${r.taken === 1 ? "" : "s"}`,
+    r.answered && `${r.answered} answered or flagged by Sol`,
     r.skipped && `${r.skipped} passed over`,
     r.waiting && `${r.waiting} to read on the next check`,
   ].filter(Boolean);

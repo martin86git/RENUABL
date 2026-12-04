@@ -1313,6 +1313,36 @@ alter table design_lead_inbox add column if not exists lead_senders jsonb not nu
 alter table design_lead_inbox add column if not exists ignore_senders jsonb not null default '[]'::jsonb;
 alter table design_lead_inbox add column if not exists lead_subjects jsonb not null default '[]'::jsonb;
 alter table design_lead_inbox add column if not exists only_listed boolean not null default false;
+-- Sol's mailbox (domain/design/sol-mailbox.ts): whether Sol answers what isn't a lead, and how long a reply waits.
+alter table design_lead_inbox add column if not exists answers boolean not null default false;
+alter table design_lead_inbox add column if not exists answer_wait int not null default 15;
+-- Each email Sol answered or flagged, with his reply and its countdown, once an email.
+create table if not exists design_sol_mail (
+  id text primary key,
+  business_id text not null references businesses(id) on delete cascade,
+  message_id text not null,
+  thread_id text not null,
+  rfc_id text,
+  address text not null,
+  owner_email text not null,
+  to_email text not null,
+  to_name text not null default '',
+  subject text not null default '',
+  words text not null default '',
+  about text not null default '',
+  reply text not null default '',
+  state text not null,
+  fires_at timestamptz,
+  customer_id text,
+  job_id text,
+  problem text,
+  created_at timestamptz not null default now(),
+  done_at timestamptz,
+  done_by text,
+  unique (business_id, message_id)
+);
+create index if not exists design_sol_mail_recent on design_sol_mail (business_id, created_at desc);
+create index if not exists design_sol_mail_due on design_sol_mail (state, fires_at) where state = 'counting';
 -- Routines a business builds itself (domain/design/custom-routines.ts), and each one's run on a deal, once a deal.
 create table if not exists design_routines (
   business_id text not null references businesses(id) on delete cascade,

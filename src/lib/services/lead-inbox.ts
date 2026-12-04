@@ -1,6 +1,7 @@
 "use client";
 
 import type { LeadInboxEntry, LeadInboxInput, LeadInboxRun, LeadInboxSettings } from "@/lib/domain/design/lead-inbox";
+import type { MailItem, MailMove } from "@/lib/domain/design/sol-mailbox";
 import { ask } from "./crm";
 
 export interface LeadInboxView {
@@ -9,6 +10,8 @@ export interface LeadInboxView {
   /** The business's people a new deal can be given to. */
   people: { email: string; name: string }[];
   recent: LeadInboxEntry[];
+  /** Sol's mailbox: his replies and flags, newest first. */
+  mail: MailItem[];
   lastRunAt: string | null;
   lastRun: LeadInboxRun | null;
 }
@@ -22,4 +25,14 @@ export const saveLeadInbox = (s: LeadInboxInput) =>
 
 /** Checks the mailbox now. */
 export const checkLeadInbox = () =>
-  ask<{ run: LeadInboxRun; recent: LeadInboxEntry[] }>("/api/design/lead-inbox", { method: "POST", body: { do: "check" } });
+  ask<{ run: LeadInboxRun; recent: LeadInboxEntry[]; mail: MailItem[] }>("/api/design/lead-inbox", {
+    method: "POST",
+    body: { do: "check" },
+  });
+
+/** A person's move on one of Sol's replies or flags. */
+export const moveSolMail = (id: string, move: MailMove, reply?: string) =>
+  ask<{ mail: MailItem[] }>("/api/design/lead-inbox", {
+    method: "POST",
+    body: { do: "mail", id, move, ...(reply !== undefined ? { reply } : {}) },
+  });

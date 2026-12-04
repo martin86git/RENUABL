@@ -320,6 +320,67 @@ describe.skipIf(!url)("the lead inbox (database)", () => {
     expect(await li.leadInboxBusinesses(new Date(now.getTime() + 25 * 3_600_000))).toContain(a);
   });
 
+  it("Sol's mailbox: answers what isn't a lead after a countdown, flags what needs a person", async () => {
+    await li.saveLeadInbox(
+      a,
+      { on: true, owner: A, address: BOX, label: null, giveTo: null, known: "note", answers: true, answerWait: 5 },
+      A,
+    );
+    expect((await li.leadInboxOf(a)).settings).toMatchObject({ answers: true, answerWait: 5 });
+    const sm = await import("./design-sol-mailbox");
+    const sent: string[] = [];
+    const now = new Date("2026-12-07T00:00:00Z"); // Monday 11am in Melbourne: inside the hours.
+    const run = await li.syncLeadInbox(a, {
+      fetch: async () => [
+        mail("bbbb00000001", "Kim Known <kim@example.com>", "Battery life?", "How long does a battery last?"),
+        mail("bbbb00000002", "Ash Asker <ash@example.com>", "Price?", "What would 10 kW cost me?"),
+        mail("bbbb00000003", "Out <ooo@example.com>", "Out of office", "Away until Monday"),
+      ],
+      read: async () => reading({ isLead: false, why: "Not a lead" }),
+      place: async () => null,
+      now,
+      mail: {
+        now,
+        read: async (e) =>
+          e.id === "bbbb00000001"
+            ? { action: "reply", why: "General question", about: "Battery life", reply: "Hi Kim,\n\nAbout 10 to 15 years." }
+            : e.id === "bbbb00000002"
+              ? { action: "team", why: "A price", about: "Wants a price for 10 kW", reply: "" }
+              : { action: "none", why: "Out of office", about: "", reply: "" },
+      },
+    });
+    expect(run).toMatchObject({ answered: 3, waiting: 0 });
+    const queue = await sm.mailQueue(a);
+    const kim = queue.find((q) => q.to === "kim@example.com")!;
+    expect(kim.state).toBe("counting");
+    expect(kim.subject).toBe("Re: Battery life?");
+    expect(Date.parse(kim.firesAt!)).toBe(now.getTime() + 5 * 60_000);
+    expect(kim.customer).toBe("Kim Known");
+    expect(queue.find((q) => q.to === "ash@example.com")?.state).toBe("team");
+    expect(queue.some((q) => q.to === "ooo@example.com")).toBe(false);
+    // Kim's email is on her deal once, by Sol's mailbox (not a second note from the lead inbox).
+    const notes = await db.query<{ text: string }>(
+      `select text from design_activity where business_id = $1 and kind = 'note' and text like '%Battery life?%'`,
+      [a],
+    );
+    expect(notes.length).toBe(1);
+
+    // Not yet due: nothing goes. Then due: it goes once, in its thread.
+    const send = async (r: { to: string; threadId: string }) => void sent.push(`${r.to}|${r.threadId}`);
+    const business = { id: a, name: "Alpha Solar" };
+    expect(await sm.sendDueMail(business, now, { send })).toBe(0);
+    const later = new Date(now.getTime() + 6 * 60_000);
+    expect(await sm.sendDueMail(business, later, { send })).toBe(1);
+    expect(await sm.sendDueMail(business, later, { send })).toBe(0);
+    expect(sent).toEqual(["kim@example.com|bbbb00000001"]);
+
+    // A flagged one is done by a person; another business can't touch them.
+    const ash = queue.find((q) => q.to === "ash@example.com")!;
+    expect(await sm.moveMailItem({ id: b, name: "Beta" }, ash.id, "done", B)).toBe("gone");
+    expect(await sm.moveMailItem(business, ash.id, "done", A)).toBe("done");
+    expect(await sm.mailQueue(b)).toEqual([]);
+  });
+
   it("says when it is switched off", async () => {
     await li.saveLeadInbox(a, { on: false, owner: A, address: BOX, label: null, giveTo: null, known: "skip" }, A);
     expect((await li.syncLeadInbox(a, { fetch: async () => [] })).problem).toMatch(/switched off/);
