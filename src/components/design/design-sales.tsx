@@ -142,6 +142,11 @@ export function PipelinesPage() {
   const [account] = useDesignAccount();
   const me = account?.signedIn ? account.email.toLowerCase() : "";
   const [problem, setProblem] = useState<string | null>(null);
+  // How many deals each column (and the list) draws (4 Dec 2026, Martin: 16,000 HubSpot records froze the board): the
+  // first `PER_COLUMN`, then more on a press. Counts and sums are always of every deal.
+  const [drawn, setDrawn] = useState<Record<string, number>>({});
+  const drawnOf = (key: string) => drawn[key] ?? PER_COLUMN;
+  const drawMore = (key: string) => setDrawn((d) => ({ ...d, [key]: (d[key] ?? PER_COLUMN) + PER_COLUMN * 4 }));
   const [choice, setChoice] = useState<PipelineChoice>(DEFAULT_PIPELINE);
   // The pipelines the business keeps and the stages it added; the name being typed for a new or renamed pipeline.
   const [kept, setKept] = useState<KeptPipeline[]>([]);
@@ -756,7 +761,7 @@ export function PipelinesPage() {
                 <ul className="no-scrollbar flex min-h-24 flex-col gap-2 max-sm:min-h-0 max-sm:flex-1 max-sm:overflow-y-auto max-sm:overscroll-y-contain max-sm:pb-2">
                   {!jobs && !problem && <li className="px-2 py-3 text-xs text-muted">Loading…</li>}
                   {jobs && column.length === 0 && <li className="px-2 py-3 text-xs text-muted">Nothing here.</li>}
-                  {column.map((job) => (
+                  {column.slice(0, drawnOf(stage)).map((job) => (
                     <li
                       key={job.id}
                       draggable
@@ -826,6 +831,9 @@ export function PipelinesPage() {
                       />
                     </li>
                   ))}
+                  <li>
+                    <ShowMore left={column.length - drawnOf(stage)} onMore={() => drawMore(stage)} />
+                  </li>
                 </ul>
               </section>
             );
@@ -895,7 +903,7 @@ export function PipelinesPage() {
                     {sum ? <span className="ml-auto font-medium normal-case tracking-normal tabular-nums">{shortDollars(sum)}</span> : null}
                   </h2>
                   <ul className="divide-y divide-line overflow-hidden rounded-xl bg-surface ring-1 ring-line">
-                    {column.map((job) => {
+                    {column.slice(0, drawnOf(`p:${stage}`)).map((job) => {
                       const pulse = pulses[job.id];
                       return (
                         <li key={job.id} onClick={() => router.push(dealOf(job))} className="cursor-pointer px-3 py-2 active:bg-surface-2">
@@ -936,6 +944,9 @@ export function PipelinesPage() {
                         </li>
                       );
                     })}
+                    <li>
+                      <ShowMore left={column.length - drawnOf(`p:${stage}`)} onMore={() => drawMore(`p:${stage}`)} />
+                    </li>
                   </ul>
                 </section>
               );
@@ -1035,7 +1046,7 @@ export function PipelinesPage() {
                     </td>
                   </tr>
                 )}
-                {shown.map((job) => (
+                {shown.slice(0, drawnOf("list")).map((job) => (
                   <tr
                     key={job.id}
                     onClick={() => router.push(dealOf(job))}
@@ -1091,6 +1102,13 @@ export function PipelinesPage() {
                     <td className="px-5 py-3 tabular-nums text-ink-2">{shortDate(job.updatedAt)}</td>
                   </tr>
                 ))}
+                {shown.length > drawnOf("list") && (
+                  <tr>
+                    <td colSpan={cols} className="px-5 py-2">
+                      <ShowMore left={shown.length - drawnOf("list")} onMore={() => drawMore("list")} />
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -1437,5 +1455,25 @@ function WhoseMenu({ whose, onChange }: { whose: Whose; onChange: (w: Whose) => 
         </div>
       )}
     </div>
+  );
+}
+
+/** How many deals a column or the list draws before "Show more". */
+const PER_COLUMN = 60;
+
+/** The button under a column or list that has more deals than it draws. */
+function ShowMore({ left, onMore }: { left: number; onMore: () => void }) {
+  if (left <= 0) return null;
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onMore();
+      }}
+      className="w-full rounded-md py-2 text-[13px] font-medium text-ink-2 hover:bg-surface hover:text-ink"
+    >
+      Show more · {left.toLocaleString("en-AU")} not shown
+    </button>
   );
 }

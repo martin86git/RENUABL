@@ -1,17 +1,20 @@
 import { CUSTOMERS_FULL, cleanCustomerInput, cleanJobInput } from "@/lib/domain/design/crm";
 import { answer, readBody, requireMember } from "@/lib/server/design-context";
-import { createCustomer, listCustomers } from "@/lib/server/design-crm-repo";
+import { LIST_PAGE, createCustomer, listCustomers, pageOf } from "@/lib/server/design-crm-repo";
 
 /**
  * GET: the business's customers, whoever something last happened with first,
  * each with how many jobs they have and the one stage to show beside them.
  * The first time a business asks, its sample customer is added.
  */
-export async function GET() {
+export async function GET(request: Request) {
   return answer(async () => {
     const who = await requireMember("design");
     if ("refuse" in who) return who.refuse;
-    return Response.json({ ok: true, customers: await listCustomers(who.member.businessId) });
+    // A page at a time (?page=n), as the jobs: a business with thousands of customers is more than one answer may carry.
+    const page = pageOf(request);
+    const rows = await listCustomers(who.member.businessId, { offset: page * LIST_PAGE, limit: LIST_PAGE + 1 });
+    return Response.json({ ok: true, customers: rows.slice(0, LIST_PAGE), more: rows.length > LIST_PAGE });
   });
 }
 

@@ -301,9 +301,22 @@ export type CustomerLine = Customer & {
   unsubscribed: boolean;
 };
 
+/**
+ * One page of a long list (4 Dec 2026, Martin: 16,000 HubSpot records left the pipeline on Loading): every deal or
+ * customer of a business that size is several times the 4.5 MB Vercel lets a function answer, so the routes answer
+ * `LIST_PAGE` at a time and the browser asks for each page in turn.
+ */
+export type ListPage = { offset: number; limit: number };
+export const LIST_PAGE = 2500;
+/** The page a list request asks for (?page=n), 0 for none or anything else. */
+export const pageOf = (request: Request) => {
+  const n = Number(new URL(request.url).searchParams.get("page") ?? 0);
+  return Number.isInteger(n) && n >= 0 && n < 1000 ? n : 0;
+};
+
 /** The business's customers, whoever something last happened with first. */
-export async function listCustomers(businessId: string): Promise<CustomerLine[]> {
-  await ensureSamples(businessId);
+export async function listCustomers(businessId: string, page?: ListPage): Promise<CustomerLine[]> {
+  if (!page?.offset) await ensureSamples(businessId);
   const rows = await query<
     Customer & { stages: JobStage[]; parts: { kw: number | null; title: string; details: Record<string, string> }[]; unsubscribed: boolean }
   >(
@@ -315,8 +328,8 @@ export async function listCustomers(businessId: string): Promise<CustomerLine[]>
        left join lateral (select max(at) as last from design_activity where business_id = $1 and customer_id = c.id) a on true
       where c.business_id = $1
       order by greatest(c.updated_at, coalesce(a.last, c.updated_at)) desc, c.id
-      limit $2`,
-    [businessId, MAX_CUSTOMERS],
+      limit $2 offset $3`,
+    [businessId, page?.limit ?? MAX_CUSTOMERS, page?.offset ?? 0],
   );
   return rows.map(({ stages, parts, ...customer }) => ({
     ...customer,
@@ -525,13 +538,19 @@ export async function addActivity(
 // ---------------------------------------------------------------------------
 
 /** Every job the business has, the most recently changed first, each with its customer's name. */
-export async function listJobs(businessId: string, viewer?: DealViewer): Promise<(Job & { customerName: string; sample: boolean })[]> {
-  await ensureSamples(businessId);
+export async function listJobs(
+  businessId: string,
+  viewer?: DealViewer,
+  page?: ListPage,
+): Promise<(Job & { customerName: string; sample: boolean })[]> {
+  if (!page?.offset) await ensureSamples(businessId);
+  const at = seenParams(viewer).length + 2;
   return query(
     `select ${JOB}, c.name as "customerName", (c.sample and c.source <> 'Example deal') as "sample"
        from design_jobs j join design_customers c on c.business_id = j.business_id and c.id = j.customer_id
-      where j.business_id = $1 and ${seen(viewer, 2)} order by j.updated_at desc, j.id limit 20000`,
-    [businessId, ...seenParams(viewer)],
+      where j.business_id = $1 and ${seen(viewer, 2)} order by j.updated_at desc, j.id
+      limit $${at} offset $${at + 1}`,
+    [businessId, ...seenParams(viewer), page?.limit ?? 20000, page?.offset ?? 0],
   );
 }
 

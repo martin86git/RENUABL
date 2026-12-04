@@ -91,7 +91,28 @@ export interface Overview {
   mine: Pick<Activity, "kind" | "by">[];
 }
 
-export const listCustomers = () => ask<{ customers: CustomerLine[] }>("/api/design/customers");
+export const listCustomers = async (): Promise<Answer<{ customers: CustomerLine[] }>> => {
+  const pages = await allPages<CustomerLine, "customers">("/api/design/customers", "customers");
+  return pages.ok ? { ok: true, customers: pages.rows } : pages;
+};
+
+/**
+ * Every page of a long list (4 Dec 2026, Martin: 16,000 HubSpot records left the pipeline on Loading): the server answers
+ * a few thousand rows at a time, so a business of any size loads; asked one page after another until none is left.
+ */
+async function allPages<T, K extends string>(
+  path: string,
+  key: K,
+): Promise<{ ok: true; rows: T[] } | { ok: false; message: string; signedOut?: boolean }> {
+  const rows: T[] = [];
+  for (let page = 0; page < 1000; page++) {
+    const res = await ask<Record<K, T[]> & { more?: boolean }>(`${path}?page=${page}`);
+    if (!res.ok) return res;
+    rows.push(...res[key]);
+    if (!res.more) break;
+  }
+  return { ok: true, rows };
+}
 /** A new customer. `deal: false` adds them alone, without the first job an address otherwise starts. */
 export const createCustomer = (input: CustomerInput & { deal?: boolean; owner?: string | null }) =>
   ask<{ customer: Customer; job: Job | null }>("/api/design/customers", { method: "POST", body: input });
@@ -106,7 +127,10 @@ export const addActivity = (customerId: string, entry: { kind: "note" | "call" |
     body: entry,
   });
 
-export const listJobs = () => ask<{ jobs: JobLine[] }>("/api/design/jobs");
+export const listJobs = async (): Promise<Answer<{ jobs: JobLine[] }>> => {
+  const pages = await allPages<JobLine, "jobs">("/api/design/jobs", "jobs");
+  return pages.ok ? { ok: true, jobs: pages.rows } : pages;
+};
 export const createJob = (input: {
   customerId: string;
   title: string;
