@@ -132,9 +132,16 @@ const stageSelect =
  * column); the move is saved at once and written to the customer's history.
  * Which pipeline and view this person last used are remembered on their device.
  */
+/** The deals the pipeline last showed in this tab, so coming back to it never starts on Loading. */
+let lastJobs: JobLine[] | null = null;
+
 export function PipelinesPage() {
   const router = useRouter();
-  const [jobs, setJobs] = useState<JobLine[] | null>(null);
+  // The deals last shown, straight away on coming back to the page, while they are read again.
+  const [jobs, setJobs] = useState<JobLine[] | null>(lastJobs);
+  useEffect(() => {
+    if (jobs) lastJobs = jobs;
+  }, [jobs]);
   // Whose deals: everyone's (that this member sees), their own, or no one's yet.
   const [whose, setWhose] = useState<"all" | "mine" | "none">("all");
   // The year the deals on show were made in (2 Dec 2026, Martin: filter deals by year); null is every year.

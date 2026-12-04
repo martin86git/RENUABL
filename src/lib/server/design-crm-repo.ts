@@ -248,7 +248,16 @@ export async function noteDesignSaved(businessId: string, projectId: string, des
  * so two requests at once add them once, and deleting them later doesn't
  * bring them back.
  */
+/** Businesses this server instance already knows have had their samples, so the check isn't a write on every read. */
+const samplesDone = new Set<string>();
+
 export async function ensureSamples(businessId: string): Promise<void> {
+  if (samplesDone.has(businessId)) return;
+  const had = await query<{ added: boolean }>(`select samples_added_at is not null as added from businesses where id = $1`, [businessId]);
+  if (had[0]?.added) {
+    samplesDone.add(businessId);
+    return;
+  }
   await transaction(async (q) => {
     const first = await q(`update businesses set samples_added_at = now() where id = $1 and samples_added_at is null returning id`, [
       businessId,

@@ -16,7 +16,7 @@ export function dbConfigured() {
   return Boolean(dbUrl());
 }
 
-const g = globalThis as unknown as { __renuablPool?: Pool; __renuablSchema?: Promise<void> };
+const g = globalThis as unknown as { __renuablPool?: Pool; __renuablSchema?: Promise<void>; __renuablForceSchema?: boolean };
 
 function pool(): Pool {
   const url = dbUrl();
@@ -24,11 +24,12 @@ function pool(): Pool {
   // One small pool per server instance; Neon's pooled connection string handles the rest.
   // A connection that won't open in 10 s fails (and is asked again) rather than hanging the request.
   // A query that doesn't come back in 60 s fails on our side (4 Dec 2026: the front page hung until Vercel's 504), so a
-  // stuck query can never hold a request, or one of the pool's three connections, for good.
+  // stuck query can never hold a request, or one of the pool's connections, for good. Ten connections (4 Dec 2026, was three):
+  // a page asks a dozen things at once, and three made them queue behind each other.
   if (!g.__renuablPool) {
     g.__renuablPool = new Pool({
       connectionString: url,
-      max: 3,
+      max: 10,
       idleTimeoutMillis: 10_000,
       connectionTimeoutMillis: 10_000,
       query_timeout: 60_000,
@@ -2164,14 +2165,37 @@ alter table site_calls add column if not exists partial jsonb;
 alter table site_calls add column if not exists control_url text;
 `;
 
+/** A short fingerprint of SCHEMA: when the database already holds it, its 390-odd statements are not run again. */
+function schemaKey(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return `${text.length}-${h.toString(16)}`;
+}
+const SCHEMA_KEY = schemaKey(SCHEMA);
+
+/**
+ * Makes sure the tables are there. Every new server instance used to run the whole of SCHEMA before its first query
+ * (hundreds of statements, some taking table locks), which held up the first answer of every route. Now one read says
+ * whether the database already has this SCHEMA; only a changed SCHEMA, or a new database, runs it.
+ */
 async function ensureSchema() {
-  g.__renuablSchema ??= pool()
-    .query(SCHEMA)
-    .then(() => undefined)
-    .catch((e) => {
-      g.__renuablSchema = undefined;
-      throw e;
-    });
+  g.__renuablSchema ??= (async () => {
+    const db = pool();
+    const now = await db
+      .query<{ key: string }>(`select key from renuabl_schema_version where id = 1`)
+      .then((r) => r.rows[0]?.key ?? null)
+      .catch(() => null);
+    if (now === SCHEMA_KEY && !g.__renuablForceSchema) return;
+    await db.query(SCHEMA);
+    await db.query(
+      `create table if not exists renuabl_schema_version (id integer primary key, key text not null, at timestamptz not null default now());
+       insert into renuabl_schema_version (id, key) values (1, '${SCHEMA_KEY}') on conflict (id) do update set key = excluded.key, at = now();`,
+    );
+    g.__renuablForceSchema = false;
+  })().catch((e) => {
+    g.__renuablSchema = undefined;
+    throw e;
+  });
   return g.__renuablSchema;
 }
 
@@ -2207,6 +2231,8 @@ export async function resetDbForTests() {
   await g.__renuablPool?.end();
   g.__renuablPool = undefined;
   g.__renuablSchema = undefined;
+  // Tests may have dropped tables: the next query runs SCHEMA whatever the database says it holds.
+  g.__renuablForceSchema = true;
 }
 
 /** A random id with a prefix, e.g. "pa_k3j9…". */
