@@ -103,16 +103,29 @@ export const listCustomers = async (): Promise<Answer<{ customers: CustomerLine[
 async function allPages<T, K extends string>(
   path: string,
   key: K,
+  onPage?: (rows: T[]) => void,
 ): Promise<{ ok: true; rows: T[] } | { ok: false; message: string; signedOut?: boolean }> {
   const rows: T[] = [];
-  for (let page = 0; page < 1000; page++) {
-    const res = await ask<Record<K, T[]> & { more?: boolean }>(`${path}?page=${page}`);
-    if (!res.ok) return res;
-    rows.push(...res[key]);
-    if (!res.more) break;
+  const one = (page: number) => ask<Record<K, T[]> & { more?: boolean }>(`${path}?page=${page}`);
+  const first = await one(0);
+  if (!first.ok) return first;
+  rows.push(...first[key]);
+  let more = Boolean(first.more);
+  // The pages after the first are asked for PAGES_AT_ONCE together (4 Dec 2026, Martin: the pipeline "still slow":
+  // 16,000 deals were seven pages asked one after another), each batch kept in order.
+  for (let page = 1; more && page < 1000; page += PAGES_AT_ONCE) {
+    onPage?.([...rows]);
+    const batch = await Promise.all(Array.from({ length: PAGES_AT_ONCE }, (_, i) => one(page + i)));
+    for (const res of batch) {
+      if (!res.ok) return res;
+      rows.push(...res[key]);
+      more = Boolean(res.more);
+      if (!more) break;
+    }
   }
   return { ok: true, rows };
 }
+const PAGES_AT_ONCE = 3;
 /** A new customer. `deal: false` adds them alone, without the first job an address otherwise starts. */
 export const createCustomer = (input: CustomerInput & { deal?: boolean; owner?: string | null }) =>
   ask<{ customer: Customer; job: Job | null }>("/api/design/customers", { method: "POST", body: input });
@@ -127,8 +140,9 @@ export const addActivity = (customerId: string, entry: { kind: "note" | "call" |
     body: entry,
   });
 
-export const listJobs = async (): Promise<Answer<{ jobs: JobLine[] }>> => {
-  const pages = await allPages<JobLine, "jobs">("/api/design/jobs", "jobs");
+/** Every job; `onPage` is given the jobs so far while later pages are still coming, so a list can show the newest first. */
+export const listJobs = async (onPage?: (jobs: JobLine[]) => void): Promise<Answer<{ jobs: JobLine[] }>> => {
+  const pages = await allPages<JobLine, "jobs">("/api/design/jobs", "jobs", onPage);
   return pages.ok ? { ok: true, jobs: pages.rows } : pages;
 };
 export const createJob = (input: {

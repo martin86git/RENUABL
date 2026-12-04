@@ -196,7 +196,9 @@ export function PipelinesPage() {
     } catch {
       // Nothing kept, or the browser won't say: the Sales pipeline, as cards.
     }
-    void listJobs().then((res) => {
+    // With nothing shown yet, the newest deals show as soon as their page comes (most open ones are on it).
+    const showSoFar = lastJobs ? undefined : (so: JobLine[]) => !gone && setJobs(so);
+    void listJobs(showSoFar).then((res) => {
       if (gone) return;
       if (res.ok) setJobs(res.jobs);
       else setProblem(res.message);
