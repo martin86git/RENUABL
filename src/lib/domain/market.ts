@@ -15,16 +15,20 @@ export const LAUNCH_MARKET = {
   capitalPlace: { lat: -37.8136, lng: 144.9631 },
 } as const;
 
+// The formatters, each made once (4 Dec 2026): building one is slow, and lists of thousands of deals read dates through them.
+let dateFormat: Intl.DateTimeFormat | null = null;
+let offsetFormat: Intl.DateTimeFormat | null = null;
+
 /** Today's date in the market, independent of the server's own time zone (Vercel runs in UTC). */
 export function todayInMarket(now: Date = new Date()): ISODate {
   // en-CA formats as YYYY-MM-DD.
-  return new Intl.DateTimeFormat("en-CA", { timeZone: LAUNCH_MARKET.timeZone }).format(now);
+  dateFormat ??= new Intl.DateTimeFormat("en-CA", { timeZone: LAUNCH_MARKET.timeZone });
+  return dateFormat.format(now);
 }
 
 function offsetMinutes(at: Date): number {
-  const name = new Intl.DateTimeFormat("en-AU", { timeZone: LAUNCH_MARKET.timeZone, timeZoneName: "longOffset" })
-    .formatToParts(at)
-    .find((p) => p.type === "timeZoneName")?.value; // e.g. "GMT+11:00"
+  offsetFormat ??= new Intl.DateTimeFormat("en-AU", { timeZone: LAUNCH_MARKET.timeZone, timeZoneName: "longOffset" });
+  const name = offsetFormat.formatToParts(at).find((p) => p.type === "timeZoneName")?.value; // e.g. "GMT+11:00"
   const m = name?.match(/GMT([+-])(\d{2}):(\d{2})/);
   if (!m) return 0;
   return (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3]));

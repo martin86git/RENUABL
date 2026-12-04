@@ -115,20 +115,32 @@ export async function dealPulses(businessId: string, viewer?: DealViewer, now = 
     ),
   ]);
   const opened = new Set(opens.map((o) => o.job));
+  // Each deal's lines found by its id, not by searching every line for every deal (4 Dec 2026: a business of 16,000
+  // deals brought in from HubSpot made that millions of comparisons and held the pipeline on Loading).
+  const byJob = <T extends { job: string }>(rows: T[]) => {
+    const map = new Map<string, T[]>();
+    for (const row of rows) map.set(row.job, [...(map.get(row.job) ?? []), row]);
+    return (id: string) => map.get(id) ?? [];
+  };
+  const messagesOf = byJob(messages);
+  const activityOf = byJob(activity);
+  const proposalOf = new Map(proposals.map((p) => [p.job, p]));
   const out: Record<string, DealPulse> = {};
   for (const j of jobs) {
     const clock = dealClock(j.createdAt, now);
     if (!clock) continue;
-    const proposal = proposals.find((p) => p.job === j.id);
+    const proposal = proposalOf.get(j.id);
+    const said = messagesOf(j.id);
+    const done = activityOf(j.id);
     const heat = dealHeat({
       now,
       clock,
-      theirs: messages.filter((m) => m.job === j.id && m.theirs).map((m) => ({ at: m.at, text: m.text })),
+      theirs: said.filter((m) => m.theirs).map((m) => ({ at: m.at, text: m.text })),
       ours: [
-        ...messages.filter((m) => m.job === j.id && !m.theirs).map((m) => ({ at: m.at })),
-        ...activity.filter((a) => a.job === j.id && a.kind === "email").map((a) => ({ at: a.at })),
+        ...said.filter((m) => !m.theirs).map((m) => ({ at: m.at })),
+        ...done.filter((a) => a.kind === "email").map((a) => ({ at: a.at })),
       ],
-      calls: activity.filter((a) => a.job === j.id && a.kind === "call").map((a) => ({ at: a.at })),
+      calls: done.filter((a) => a.kind === "call").map((a) => ({ at: a.at })),
       proposalOut: Boolean(proposal),
       proposalOpened: Boolean(proposal?.opened),
       emailOpened: opened.has(j.id),

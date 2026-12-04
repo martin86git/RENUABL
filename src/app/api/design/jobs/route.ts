@@ -1,14 +1,19 @@
 import { JOBS_FULL, cleanJobInput } from "@/lib/domain/design/crm";
 import { answer, readBody, requireMember, viewerOf } from "@/lib/server/design-context";
-import { createJob, customerById, listJobs, setJobOwner } from "@/lib/server/design-crm-repo";
+import { LIST_PAGE, createJob, customerById, listJobs, pageOf, setJobOwner } from "@/lib/server/design-crm-repo";
 import { mayOwnDeals } from "@/lib/server/design-repo";
 
-/** GET: every job the business has, the most recently changed first, each with its customer's name. */
-export async function GET() {
+/**
+ * GET ?page=n: the business's jobs, the most recently changed first, each with its customer's name, `LIST_PAGE` at a
+ * time (a business with thousands of deals is more than one answer may carry); `more` says another page follows.
+ */
+export async function GET(request: Request) {
   return answer(async () => {
     const who = await requireMember("design");
     if ("refuse" in who) return who.refuse;
-    return Response.json({ ok: true, jobs: await listJobs(who.member.businessId, viewerOf(who.member)) });
+    const page = pageOf(request);
+    const jobs = await listJobs(who.member.businessId, viewerOf(who.member), { offset: page * LIST_PAGE, limit: LIST_PAGE + 1 });
+    return Response.json({ ok: true, jobs: jobs.slice(0, LIST_PAGE), more: jobs.length > LIST_PAGE });
   });
 }
 

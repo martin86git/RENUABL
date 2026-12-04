@@ -26,16 +26,16 @@ export interface DealClock {
 
 const DAY = 86_400_000;
 /** An instant's calendar day in the market, as a count of days, so a lead in at 11 pm is a day old the next morning. */
+// One formatter, made once: building one is slow, and a business's every deal is read through it (4 Dec 2026).
+let dayFormat: Intl.DateTimeFormat | null = null;
 const marketDay = (at: Date) => {
-  const [y, m, d] = new Intl.DateTimeFormat("en-CA", {
+  dayFormat ??= new Intl.DateTimeFormat("en-CA", {
     timeZone: LAUNCH_MARKET.timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  })
-    .format(at)
-    .split("-")
-    .map(Number);
+  });
+  const [y, m, d] = dayFormat.format(at).split("-").map(Number);
   return Math.round(Date.UTC(y, m - 1, d) / DAY);
 };
 
