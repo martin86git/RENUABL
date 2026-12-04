@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   const lat = Number(u.searchParams.get("lat"));
   const lng = Number(u.searchParams.get("lng"));
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inAustralia(lat, lng)) return new Response(null, { status: 400 });
-  if (!allow(request, "design-roof", 20)) return new Response(null, { status: 429 });
+  if (!allow(request, "design-roof", 200)) return new Response(null, { status: 429 });
   try {
     return (
       (await satelliteImage({ line: "", suburb: "", state: "", postcode: "", lat, lng }, "designer")) ?? new Response(null, { status: 404 })

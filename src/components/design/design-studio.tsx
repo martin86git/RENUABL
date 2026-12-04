@@ -14,7 +14,7 @@ import { MONTHLY_SUN } from "@/lib/domain/design/tilt";
 import { DEFAULT_WORKSPACE, chargerCatalogue, workspaceCatalogue, type Workspace } from "@/lib/domain/design/pricing";
 import { postcodeIn, type DesignExtras } from "@/lib/domain/design/quote";
 import { cleanKind } from "@/lib/domain/design/business-kind";
-import { ROOF_IMAGE, designSummary, type DesignSet } from "@/lib/domain/design/roof-design";
+import { ROOF_IMAGE, aroundCentre, designSummary, type DesignSet } from "@/lib/domain/design/roof-design";
 import { VERIFIED_RATES, type RebateRates } from "@/lib/domain/rebates";
 import { yieldPerKw } from "@/lib/domain/sunshine";
 import type { Address } from "@/lib/domain/types";
@@ -487,6 +487,14 @@ export function DesignStudio() {
           onSearchAddress={popped ? () => setSearchAsk((n) => n + 1) : undefined}
           onOpenDeal={popped && onJob ? () => goUnderneath(`/design/deals/${onJob.id}`) : undefined}
           image={pictureMissing ? "" : image}
+          around={
+            roof && !pictureMissing && !(roofImagery && roofImagery.use !== "google")
+              ? (dx, dy) => {
+                  const at = aroundCentre(roof.lat, roof.lng, dx, dy);
+                  return `/api/design/roof?lat=${at.lat.toFixed(7)}&lng=${at.lng.toFixed(7)}&size=${ROOF_IMAGE.width}x${ROOF_IMAGE.height}`;
+                }
+              : undefined
+          }
           set={work.set}
           extras={work.extras}
           draftAt={work.draftAt}
