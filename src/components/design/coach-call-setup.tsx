@@ -18,10 +18,12 @@ import {
   answerPreview,
   type CallDirection,
   type CallObjective,
-  CALL_OBJECTIVES,
   CALL_SETUP_COPY as COPY,
   OBJECTIVE_WORDS,
+  OWN_OBJECTIVE_MAX,
   cleanObjective,
+  objectiveWords,
+  objectivesFor,
   REASON_MAX,
   SAID_AS_MAX,
   USUAL_REASON,
@@ -41,6 +43,8 @@ const label = "block text-[13px] font-semibold text-ink";
 export function CallSetupSettings(props: {
   caller: CallerState;
   business: string;
+  /** RENUABL's own business: the only one offered the RENUABL demo objective. */
+  renuabl?: boolean;
   setup: CallSetup;
   editable: boolean;
   onSaved: (s: CallSetup) => void;
@@ -152,6 +156,7 @@ export function CallSetupSettings(props: {
         <AnsweringFields
           draft={draft}
           disabled={!props.editable || busy}
+          renuabl={Boolean(props.renuabl)}
           onChange={(answering) => change({ answering })}
           preview={answerPreview({
             name: typedName || props.caller.name,
@@ -202,35 +207,14 @@ export function CallSetupSettings(props: {
             />
           </label>
 
-          <fieldset disabled={!props.editable || busy}>
-            <legend className={label}>{COPY.objective}</legend>
-            <p className="text-[11px] text-muted">{COPY.objectiveHint}</p>
-            <div role="radiogroup" aria-label={COPY.objective} className="mt-1.5 grid grid-cols-1 gap-1 sm:grid-cols-2">
-              {CALL_OBJECTIVES.map((o) => {
-                const on = cleanObjective(draft.objective) === o;
-                return (
-                  <button
-                    key={o}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    title={OBJECTIVE_WORDS[o].hint}
-                    onClick={() => !on && change({ objective: o })}
-                    className={clsx(
-                      "rounded-lg px-2.5 py-1.5 text-left text-[12px] leading-tight ring-1 transition",
-                      on
-                        ? "bg-primary font-medium text-white ring-primary"
-                        : "bg-surface text-ink-2 ring-line hover:text-ink hover:ring-sun-line",
-                      o === "none" && "sm:col-span-2",
-                    )}
-                  >
-                    {OBJECTIVE_WORDS[o].label}
-                  </button>
-                );
-              })}
-            </div>
-            <p className="mt-1 text-[11px] leading-snug text-ink-2">{OBJECTIVE_WORDS[cleanObjective(draft.objective)].hint}</p>
-          </fieldset>
+          <ObjectivePicker
+            legend={COPY.objective}
+            objective={cleanObjective(draft.objective)}
+            own={draft.objectiveOwn ?? ""}
+            renuabl={Boolean(props.renuabl)}
+            disabled={!props.editable || busy}
+            onChange={(objective, objectiveOwn) => change({ objective, objectiveOwn })}
+          />
 
           {draft.audience === "cold" && (
             <p className="flex gap-2 rounded-xl bg-warning-soft px-3 py-2 text-[11.5px] leading-snug text-ink">
@@ -253,12 +237,7 @@ export function CallSetupSettings(props: {
               })}
               ”
             </p>
-            {cleanObjective(draft.objective) !== "none" && (
-              <p className="mt-1.5 text-[11.5px] text-muted">
-                Then works towards:{" "}
-                <span className="font-medium text-ink">{OBJECTIVE_WORDS[cleanObjective(draft.objective)].label.toLowerCase()}</span>
-              </p>
-            )}
+            <WorksTowards words={objectiveWords(cleanObjective(draft.objective), draft.objectiveOwn)} />
           </div>
         </>
       )}
@@ -288,13 +267,15 @@ export function CallSetupSettings(props: {
 function AnsweringFields(props: {
   draft: CallSetup;
   disabled: boolean;
-  onChange: (a: { ask: string; objective?: CallObjective }) => void;
+  renuabl: boolean;
+  onChange: (a: { ask: string; objective?: CallObjective; objectiveOwn?: string }) => void;
   preview: string;
 }) {
   const ask = props.draft.answering?.ask ?? "";
   const objective = cleanObjective(props.draft.answering?.objective);
-  const set = (next: { ask?: string; objective?: CallObjective }) =>
-    props.onChange({ ask: next.ask ?? ask, objective: next.objective ?? objective });
+  const own = props.draft.answering?.objectiveOwn ?? "";
+  const set = (next: { ask?: string; objective?: CallObjective; objectiveOwn?: string }) =>
+    props.onChange({ ask: next.ask ?? ask, objective: next.objective ?? objective, objectiveOwn: next.objectiveOwn ?? own });
   return (
     <>
       <label className="block">
@@ -311,48 +292,96 @@ function AnsweringFields(props: {
         />
       </label>
 
-      <fieldset disabled={props.disabled}>
-        <legend className={label}>{COPY.answerObjective}</legend>
-        <p className="text-[11px] text-muted">{COPY.objectiveHint}</p>
-        <div role="radiogroup" aria-label={COPY.answerObjective} className="mt-1.5 grid grid-cols-1 gap-1 sm:grid-cols-2">
-          {CALL_OBJECTIVES.map((o) => {
-            const on = objective === o;
-            return (
-              <button
-                key={o}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                title={OBJECTIVE_WORDS[o].hint}
-                onClick={() => !on && set({ objective: o })}
-                className={clsx(
-                  "rounded-lg px-2.5 py-1.5 text-left text-[12px] leading-tight ring-1 transition",
-                  on
-                    ? "bg-primary font-medium text-white ring-primary"
-                    : "bg-surface text-ink-2 ring-line hover:text-ink hover:ring-sun-line",
-                  o === "none" && "sm:col-span-2",
-                )}
-              >
-                {OBJECTIVE_WORDS[o].label}
-              </button>
-            );
-          })}
-        </div>
-        <p className="mt-1 text-[11px] leading-snug text-ink-2">{OBJECTIVE_WORDS[objective].hint}</p>
-      </fieldset>
+      <ObjectivePicker
+        legend={COPY.answerObjective}
+        objective={objective}
+        own={own}
+        renuabl={props.renuabl}
+        disabled={props.disabled}
+        onChange={(o, text) => set({ objective: o, objectiveOwn: text })}
+      />
 
       <div className="rounded-xl bg-canvas px-3 py-2.5">
         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">{COPY.answerOpening}</p>
         <p className="mt-1 text-[12.5px] leading-snug text-ink-2">“{props.preview}”</p>
-        {objective !== "none" && (
-          <p className="mt-1.5 text-[11.5px] text-muted">
-            Then works towards: <span className="font-medium text-ink">{OBJECTIVE_WORDS[objective].label.toLowerCase()}</span>
-          </p>
-        )}
+        <WorksTowards words={objectiveWords(objective, own)} />
         <p className="mt-1.5 text-[11px] leading-snug text-muted">
           {COPY.answerWho} {COPY.answerNumber}
         </p>
       </div>
     </>
+  );
+}
+
+/** "Then works towards: …" under the opening, when there is an objective. */
+function WorksTowards({ words }: { words: string | null }) {
+  if (!words) return null;
+  return (
+    <p className="mt-1.5 text-[11.5px] text-muted">
+      Then works towards: <span className="font-medium text-ink">{words.charAt(0).toLowerCase() + words.slice(1)}</span>
+    </p>
+  );
+}
+
+/**
+ * What the call works towards: the set objectives (the RENUABL demo only for RENUABL's own business), or one the business
+ * types itself (4 Dec 2026, Martin: "I should also be able to set an objective").
+ */
+function ObjectivePicker(props: {
+  legend: string;
+  objective: CallObjective;
+  own: string;
+  renuabl: boolean;
+  disabled: boolean;
+  onChange: (objective: CallObjective, own: string) => void;
+}) {
+  // A demo kept on a business that isn't RENUABL's reads as none: it is never used on its calls.
+  const objective = props.objective === "demo" && !props.renuabl ? "none" : props.objective;
+  return (
+    <fieldset disabled={props.disabled}>
+      <legend className={label}>{props.legend}</legend>
+      <p className="text-[11px] text-muted">{COPY.objectiveHint}</p>
+      <div role="radiogroup" aria-label={props.legend} className="mt-1.5 grid grid-cols-1 gap-1 sm:grid-cols-2">
+        {objectivesFor(props.renuabl).map((o) => {
+          const on = objective === o;
+          return (
+            <button
+              key={o}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              title={OBJECTIVE_WORDS[o].hint}
+              onClick={() => !on && props.onChange(o, props.own)}
+              className={clsx(
+                "rounded-lg px-2.5 py-1.5 text-left text-[12px] leading-tight ring-1 transition",
+                on
+                  ? "bg-primary font-medium text-white ring-primary"
+                  : "bg-surface text-ink-2 ring-line hover:text-ink hover:ring-sun-line",
+                o === "none" && "sm:col-span-2",
+              )}
+            >
+              {OBJECTIVE_WORDS[o].label}
+            </button>
+          );
+        })}
+      </div>
+      {objective === "own" ? (
+        <label className="mt-2 block">
+          <span className="sr-only">Your own objective</span>
+          <textarea
+            value={props.own}
+            onChange={(e) => props.onChange("own", e.target.value)}
+            maxLength={OWN_OBJECTIVE_MAX}
+            rows={2}
+            autoFocus={!props.own}
+            placeholder="e.g. Find out when their current panels were installed and whether they'd like a battery quote"
+            className={clsx(field, "resize-none leading-snug")}
+          />
+          <span className="mt-1 block text-[11px] leading-snug text-ink-2">{OBJECTIVE_WORDS.own.hint}</span>
+        </label>
+      ) : (
+        <p className="mt-1 text-[11px] leading-snug text-ink-2">{OBJECTIVE_WORDS[objective].hint}</p>
+      )}
+    </fieldset>
   );
 }

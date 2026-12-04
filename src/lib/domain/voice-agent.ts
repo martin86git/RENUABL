@@ -315,12 +315,16 @@ export interface CallBrief {
   reason?: string | null;
   /** What the business's own calls work towards (call-setup.ts); unset or "none" is the calls as they were. */
   objective?: CallObjective | null;
+  /** The objective typed by the business, when `objective` is "own". */
+  objectiveOwn?: string | null;
   /** The script in fields (call-setup.ts `ScriptBrief`): objective, intro, dos, don'ts, close. */
   brief?: ScriptBrief | null;
   /** A call coming in: the business's question after who it is (call-setup.ts `Answering`); unset is "How can I help?". */
   answerAsk?: string | null;
   /** A call coming in: what it works towards; unset or "none" is as calls were. */
   answerObjective?: CallObjective | null;
+  /** A call coming in: the objective typed, when `answerObjective` is "own". */
+  answerObjectiveOwn?: string | null;
 }
 
 /**
@@ -621,14 +625,14 @@ export function voiceSystemPrompt(b: CallBrief, slots: VoiceSlot[], o: { canTran
 
   // The business's objective for its own calls (26 Nov 2026, Martin), after the job: it steers the call, no rule gives way.
   const aim = ownReason(b)
-    ? objectiveLine(b.objective, { canBook: Boolean(b.canBook), business })
+    ? objectiveLine(b.objective, { canBook: Boolean(b.canBook), business, own: b.objectiveOwn })
     : b.inbound
       ? [
           // Its own question for a call coming in (3 Dec 2026, Martin): an unknown caller is asked who first, then this.
           cleanAnswerAsk(b.answerAsk) && !name
             ? `Once you know who you're speaking with, ask: "${cleanAnswerAsk(b.answerAsk).replace(/"/g, "'")}"`
             : "",
-          objectiveLine(b.answerObjective, { canBook: Boolean(b.canBook), business }),
+          objectiveLine(b.answerObjective, { canBook: Boolean(b.canBook), business, own: b.answerObjectiveOwn }),
         ]
           .filter(Boolean)
           .join("\n")

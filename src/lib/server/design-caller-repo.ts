@@ -26,7 +26,9 @@ import {
   type CallSetup,
   type CallObjective,
   type ScriptBrief,
+  withoutDemo,
 } from "@/lib/domain/design/call-setup";
+import { renuablCrm } from "./renuabl-crm";
 import {
   cleanScriptMeta,
   cleanScripts,
@@ -311,13 +313,15 @@ export async function scriptFor(
   audience: CallAudience;
   reason: string | null;
   objective: CallObjective;
+  objectiveOwn: string | null;
   brief: ScriptBrief | null;
   answerAsk: string | null;
   answerObjective: CallObjective;
+  answerObjectiveOwn: string | null;
   houseStyle: string[];
   pronounce: Pronunciation[];
 }> {
-  const [book, delivery, prefs, pronounce] = await Promise.all([
+  const [book, delivery, prefs, pronounce, renuabl] = await Promise.all([
     scriptBookOf(businessId, role).catch(() => null),
     // If it can't be read, the call goes as calls always did.
     deliveryOf(businessId, role).catch(() => null),
@@ -325,9 +329,13 @@ export async function scriptFor(
     agentPrefs(businessId).catch(() => ({ business: [], owner: [] })),
     // How particular words are said, for every agent (pronounce.ts).
     pronunciationsOf(businessId).catch(() => []),
+    // The RENUABL demo objective is RENUABL's own: any other business's calls never work towards it.
+    renuablCrm()
+      .then((own) => own?.businessId === businessId)
+      .catch(() => false),
   ]);
   const taken = book ? scriptForCall(book.live, book.saved, pick) : { notes: [], setup: DEFAULT_CALL_SETUP };
-  const setup = taken.setup;
+  const setup = renuabl ? taken.setup : withoutDemo(taken.setup);
   return {
     ...scriptLines(taken.notes),
     delivery,
@@ -336,10 +344,12 @@ export async function scriptFor(
     audience: setup.audience,
     reason: setup.reason || null,
     objective: setup.objective ?? "none",
+    objectiveOwn: setup.objectiveOwn ?? null,
     brief: setup.brief ?? null,
     // How it answers a call coming in (call-setup.ts `Answering`).
     answerAsk: setup.answering?.ask || null,
     answerObjective: setup.answering?.objective ?? "none",
+    answerObjectiveOwn: setup.answering?.objectiveOwn ?? null,
     houseStyle: callVoice(prefs.business, prefs.owner),
     pronounce,
   };

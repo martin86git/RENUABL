@@ -10,7 +10,8 @@ import {
   COACH_COPY,
 } from "@/lib/domain/design/coaching";
 import { cleanDelivery } from "@/lib/domain/design/delivery";
-import { cleanCallSetup } from "@/lib/domain/design/call-setup";
+import { cleanCallSetup, withoutDemo } from "@/lib/domain/design/call-setup";
+import { isRenuablBusiness } from "@/lib/server/marketing-access";
 import {
   describeScript,
   forgetScript,
@@ -79,6 +80,8 @@ export async function GET(request: Request) {
         delivery,
         setup,
         business,
+        // The RENUABL demo objective is offered only to RENUABL's own business.
+        renuabl: await isRenuablBusiness(who.member.businessId).catch(() => false),
         scripts: scriptLines(book.live, book.saved),
       },
       { headers: PRIVATE },
@@ -212,7 +215,9 @@ export async function PUT(request: Request) {
     }
     if (read.body.setup !== undefined) {
       // How its name is said, who it rings and why: cleaned here, used from the next call.
-      await saveCallSetup(who.member.businessId, cleanCallSetup(read.body.setup), who.member.email, role);
+      const clean = cleanCallSetup(read.body.setup);
+      const renuabl = await isRenuablBusiness(who.member.businessId).catch(() => false);
+      await saveCallSetup(who.member.businessId, renuabl ? clean : withoutDemo(clean), who.member.email, role);
       return Response.json({ ok: true, setup: await callSetupOf(who.member.businessId, role) });
     }
     if (read.body.delivery !== undefined) {

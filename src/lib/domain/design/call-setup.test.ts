@@ -187,3 +187,36 @@ describe("the objective on a call", () => {
     expect(prompt({ objective: "visit", teamAbout: "their invoice" })).not.toMatch(/Your objective on this call/);
   });
 });
+
+describe("objectives (4 Dec 2026)", () => {
+  it("offers the RENUABL demo only to RENUABL's own business", async () => {
+    const { objectivesFor } = await import("./call-setup");
+    expect(objectivesFor(false)).not.toContain("demo");
+    expect(objectivesFor(true)).toContain("demo");
+    expect(objectivesFor(false)).toContain("own");
+  });
+
+  it("drops a demo kept by another business, on calls and when answering", async () => {
+    const { withoutDemo, cleanCallSetup } = await import("./call-setup");
+    const s = cleanCallSetup({ objective: "demo", answering: { objective: "demo", ask: "What can I do for you?" } });
+    const out = withoutDemo(s);
+    expect(out.objective).toBeUndefined();
+    expect(out.answering).toEqual({ ask: "What can I do for you?" });
+    expect(withoutDemo(cleanCallSetup({ answering: { objective: "demo" } })).answering).toBeUndefined();
+  });
+
+  it("keeps an objective the business types, and tells the call it", async () => {
+    const { cleanCallSetup, objectiveLine, objectiveWords } = await import("./call-setup");
+    const s = cleanCallSetup({ objective: "own", objectiveOwn: "  Find out when their panels went in  " });
+    expect(s.objective).toBe("own");
+    expect(s.objectiveOwn).toBe("Find out when their panels went in");
+    expect(objectiveWords(s.objective, s.objectiveOwn)).toBe("Find out when their panels went in");
+    const line = objectiveLine("own", { canBook: false, business: "Sunrise Solar", own: s.objectiveOwn });
+    expect(line).toContain("Find out when their panels went in");
+    expect(line).toContain("every rule");
+    // Nothing typed: no objective at all.
+    expect(cleanCallSetup({ objective: "own", objectiveOwn: " " }).objective).toBeUndefined();
+    const a = cleanCallSetup({ answering: { objective: "own", objectiveOwn: "Book a battery chat" } });
+    expect(a.answering).toEqual({ ask: "", objective: "own", objectiveOwn: "Book a battery chat" });
+  });
+});

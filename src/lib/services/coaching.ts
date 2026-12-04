@@ -97,6 +97,7 @@ export const loadCoaching = () =>
     delivery?: Delivery | null;
     setup?: CallSetup;
     business?: string;
+    renuabl?: boolean;
     scripts?: ScriptLine[];
   }>(at());
 

@@ -300,6 +300,7 @@ function CoachWindowFor() {
   // Its name as said, who it rings and why (call-setup.ts), and the business it speaks for.
   const [setup, setSetup] = useState<CallSetup>(DEFAULT_CALL_SETUP);
   const [business, setBusiness] = useState("");
+  const [renuabl, setRenuabl] = useState(false);
   // Its scripts by name, the one in use first (call-scripts.ts).
   const [scripts, setScripts] = useState<ScriptLine[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -436,6 +437,7 @@ function CoachWindowFor() {
       setDelivery(res.delivery ?? null);
       setSetup(res.setup ?? DEFAULT_CALL_SETUP);
       setBusiness(res.business ?? "");
+      setRenuabl(Boolean(res.renuabl));
       setScripts(res.scripts ?? []);
     });
     const t = window.setTimeout(() => box.current?.focus(), 50);
@@ -1056,6 +1058,7 @@ function CoachWindowFor() {
                     scripts={scripts}
                     onScripts={setScripts}
                     business={business}
+                    renuabl={renuabl}
                     loaded={loaded}
                     onNotes={setNotes}
                     onBack={() => toggleSettings(false)}
@@ -1093,6 +1096,7 @@ function CoachSettings(props: {
   scripts: ScriptLine[];
   onScripts: (s: ScriptLine[]) => void;
   business: string;
+  renuabl: boolean;
   loaded: boolean;
   onNotes: (n: CoachNote[]) => void;
   onBack: () => void;
@@ -1176,6 +1180,7 @@ function CoachSettings(props: {
                   key={`${caller.role ?? "sales"}|${caller.name}|${props.scripts[0]?.name ?? ""}|${props.setup.audience}|${props.setup.reason}`}
                   caller={caller}
                   business={props.business}
+                  renuabl={props.renuabl}
                   setup={props.setup}
                   editable={props.mayCoach}
                   onSaved={props.onSetup}

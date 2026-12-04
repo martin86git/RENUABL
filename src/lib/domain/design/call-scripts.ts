@@ -76,6 +76,8 @@ export interface SavedScript {
   reason: string;
   /** What its calls work towards (call-setup.ts); unset for scripts filed before 26 Nov 2026. */
   objective?: CallObjective;
+  /** The objective typed, when `objective` is "own". */
+  objectiveOwn?: string;
   /** Its fields: objective, intro, dos, don'ts, close (call-setup.ts); unset when none was filled in. */
   brief?: ScriptBrief;
   /** When it was last in use, or made. */
@@ -140,7 +142,7 @@ export function cleanScripts(raw: unknown): SavedScript[] {
       notes: cleanNotes(v.notes),
       audience: CALL_AUDIENCES.find((a) => a === v.audience) ?? DEFAULT_CALL_SETUP.audience,
       reason: cleanReason(v.reason),
-      ...withObjective(v.objective),
+      ...withObjective(v.objective, v.objectiveOwn),
       ...withBrief(v.brief),
       at: typeof v.at === "string" ? v.at : "",
     });
@@ -164,7 +166,7 @@ const fileAway = (live: LiveScript, id: string, at: string): SavedScript => ({
   notes: live.notes,
   audience: live.setup.audience,
   reason: live.setup.reason,
-  ...withObjective(live.setup.objective),
+  ...withObjective(live.setup.objective, live.setup.objectiveOwn),
   ...withBrief(live.setup.brief),
   at,
 });
@@ -231,7 +233,7 @@ export function chooseScript(
         saidAs: live.setup.saidAs,
         audience: chosen.audience,
         reason: chosen.reason,
-        ...withObjective(chosen.objective),
+        ...withObjective(chosen.objective, chosen.objectiveOwn),
         ...withBrief(chosen.brief),
       },
     },
@@ -335,7 +337,13 @@ export function scriptForCall(
   return {
     name: s.name,
     notes: s.notes,
-    setup: { saidAs: book.live.setup.saidAs, audience: s.audience, reason: s.reason, ...withObjective(s.objective), ...withBrief(s.brief) },
+    setup: {
+      saidAs: book.live.setup.saidAs,
+      audience: s.audience,
+      reason: s.reason,
+      ...withObjective(s.objective, s.objectiveOwn),
+      ...withBrief(s.brief),
+    },
   };
 }
 

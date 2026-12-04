@@ -42,6 +42,7 @@ export function practiceBrief(o: {
   audience?: CallBrief["audience"];
   reason?: string | null;
   objective?: CallBrief["objective"];
+  objectiveOwn?: string | null;
   brief?: CallBrief["brief"];
   houseStyle?: string[];
 }): CallBrief {
@@ -65,6 +66,7 @@ export function practiceBrief(o: {
     reason: o.reason ?? null,
     // Its objective and the script's fields, so a test call follows the script as a real one does.
     objective: o.objective ?? null,
+    objectiveOwn: o.objectiveOwn ?? null,
     brief: o.brief ?? null,
     // The business's own preferences from Sol's induction, as a real call carries them.
     houseStyle: o.houseStyle ?? [],
