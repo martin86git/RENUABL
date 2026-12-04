@@ -1203,7 +1203,9 @@ function keptFor(shown: typeof WHOLE, w: number, across: number | null): typeof 
   const cut = shownView({ x: 0, y: 0, w, h }, across);
   return { x: shown.x - cut.x, y: shown.y - cut.y, w, h };
 }
-const within = (at: number, size: number, whole: number) => Math.min(Math.max(-size / 2, at), whole - size / 2);
+/** Keeps a view on the picture, up to half past its edges, and `reach` whole pictures further each way (the map widened). */
+const within = (at: number, size: number, whole: number, reach = 0) =>
+  Math.min(Math.max(-size / 2 - reach * whole, at), whole * (1 + reach) - size / 2);
 
 /**
  * The roof designer: the roof from above, to scale, with a bar of tools down
@@ -1221,6 +1223,12 @@ export function RoofDesigner(props: {
   /** The land register has no such address, or Google's pin is on another lot: the words to warn with. */
   onAddressDoubt?: (words: string) => void;
   image: string;
+  /**
+   * The photo of the ground next to the roof's, `dx` and `dy` whole pictures across and down (-1 to 1): the map reaches a
+   * picture further each way (4 Dec 2026, Martin: a home across two lots was cut off). Left out when the picture can't
+   * be widened (a Nearmap capture, Google Solar's own photo).
+   */
+  around?: (dx: number, dy: number) => string;
   /** The designs for this roof: up to five options, one of them the primary. */
   set: DesignSet;
   /** The panels, inverters and batteries to choose from. Never their costs. */
@@ -1673,6 +1681,11 @@ export function RoofDesigner(props: {
     acrossNow.current = across;
   }, [across]);
   const view = useMemo(() => shownView(keptView, across), [keptView, across]);
+  // How many whole pictures the map reaches past the roof's own each way, and how wide a view may zoom out to.
+  const reach = props.around ? 1 : 0;
+  const widest = ROOF_IMAGE.width * (1 + 2 * reach);
+  const reachNow = useRef(reach);
+  reachNow.current = reach;
   const [selected, setSelected] = useState<string | null>(first.faces[0]?.id ?? null);
   const [picks, setPicks] = useState<Pick[]>([]);
   // Drawing mode (the photo put away and the roof drawn plainly) has no button now; the code stays for later.
@@ -2107,13 +2120,13 @@ export function RoofDesigner(props: {
       list.length < 2 ? 1 : Math.hypot((list[0].x - list[1].x) * box.width, (list[0].y - list[1].y) * box.height);
     const m0 = mid(pts);
     const m1 = mid(now);
-    const w = Math.min(ROOF_IMAGE.width, Math.max(PINCH_MIN_W, kept.w * (gap(pts) / Math.max(1, gap(now)))));
+    const w = Math.min(widest, Math.max(PINCH_MIN_W, kept.w * (gap(pts) / Math.max(1, gap(now)))));
     const cut = shownView({ x: 0, y: 0, w, h: (w * ROOF_IMAGE.height) / ROOF_IMAGE.width }, across);
     // The spot of the photo under the fingers' middle stays under it.
     const spotX = shown.x + m0.x * shown.w;
     const spotY = shown.y + m0.y * shown.h;
     const next = keptFor({ x: spotX - m1.x * cut.w, y: spotY - m1.y * cut.h, w: cut.w, h: cut.h }, w, across);
-    setView({ ...next, x: within(next.x, next.w, ROOF_IMAGE.width), y: within(next.y, next.h, ROOF_IMAGE.height) });
+    setView({ ...next, x: within(next.x, next.w, ROOF_IMAGE.width, reach), y: within(next.y, next.h, ROOF_IMAGE.height, reach) });
   };
   // One zoom press closer the first time the designer is a phone's, from where it opened.
   const phoneZoomed = useRef(false);
@@ -2753,7 +2766,7 @@ export function RoofDesigner(props: {
       const fx = (e.clientX - box.left) / box.width;
       const fy = (e.clientY - box.top) / box.height;
       setView((v) => {
-        const w = Math.min(ROOF_IMAGE.width, Math.max(40, v.w * (e.deltaY > 0 ? 1.15 : 1 / 1.15)));
+        const w = Math.min(ROOF_IMAGE.width * (1 + 2 * reachNow.current), Math.max(40, v.w * (e.deltaY > 0 ? 1.15 : 1 / 1.15)));
         const h = (w * ROOF_IMAGE.height) / ROOF_IMAGE.width;
         // The spot under the pointer stays put, read on the picture as shown (a band of the photo when widened).
         const was = shownView(v, acrossNow.current);
@@ -2763,7 +2776,12 @@ export function RoofDesigner(props: {
           w,
           acrossNow.current,
         );
-        return { x: within(kept.x, w, ROOF_IMAGE.width), y: within(kept.y, h, ROOF_IMAGE.height), w, h };
+        return {
+          x: within(kept.x, w, ROOF_IMAGE.width, reachNow.current),
+          y: within(kept.y, h, ROOF_IMAGE.height, reachNow.current),
+          w,
+          h,
+        };
       });
     };
     el.addEventListener("wheel", onWheel, { passive: false });
@@ -2988,13 +3006,13 @@ export function RoofDesigner(props: {
   // Zoom works on the kept view (the photo's own shape), never the band shown: on a phone held upright the band is
   // narrower than the kept view, so sizing from it made Zoom out zoom in (24 Nov 2026, Martin).
   const zoom = (factor: number) => {
-    const w = Math.min(ROOF_IMAGE.width, Math.max(40, keptView.w * factor));
+    const w = Math.min(widest, Math.max(40, keptView.w * factor));
     const h = (w * ROOF_IMAGE.height) / ROOF_IMAGE.width;
     const cx = keptView.x + keptView.w / 2;
     const cy = keptView.y + keptView.h / 2;
     setView({
-      x: within(cx - w / 2, w, ROOF_IMAGE.width),
-      y: within(cy - h / 2, h, ROOF_IMAGE.height),
+      x: within(cx - w / 2, w, ROOF_IMAGE.width, reach),
+      y: within(cy - h / 2, h, ROOF_IMAGE.height, reach),
       w,
       h,
     });
@@ -3938,8 +3956,8 @@ export function RoofDesigner(props: {
       const dy = ((e.clientY - held.y) / box.width) * held.from.w;
       return setView({
         ...held.from,
-        x: within(held.from.x - dx, held.from.w, ROOF_IMAGE.width),
-        y: within(held.from.y - dy, held.from.h, ROOF_IMAGE.height),
+        x: within(held.from.x - dx, held.from.w, ROOF_IMAGE.width, reach),
+        y: within(held.from.y - dy, held.from.h, ROOF_IMAGE.height, reach),
       });
     }
     const p = pointAt(e);
@@ -8978,6 +8996,7 @@ export function RoofDesigner(props: {
                   aria-label={`The roof at ${props.address} from above, with ${summary.panels} panels placed`}
                 >
                   <g id={artId}>
+                    {props.image && !drawn && !art && props.around && <AroundPhotos view={view} href={props.around} />}
                     {props.image && !drawn && !art && <image href={props.image} width={ROOF_IMAGE.width} height={ROOF_IMAGE.height} />}
                     {/* The Drawn view: the roof as an illustration, its surroundings a dim ghost of the photo. */}
                     {art && !drawn && (
@@ -13736,5 +13755,33 @@ function ProposalLineupPicker({
       </ul>
       {full && <p className="mt-1 text-[11px] text-warning">A proposal holds {MAX_PROPOSAL_OPTIONS} designs at most.</p>}
     </div>
+  );
+}
+
+/**
+ * The photos of the ground round the roof's own, each a whole picture across or down, drawn only once the view reaches
+ * them (so a roof that fits costs no more pictures). Kept once loaded, so moving back and forth doesn't ask again.
+ */
+function AroundPhotos({ view, href }: { view: { x: number; y: number; w: number; h: number }; href: (dx: number, dy: number) => string }) {
+  const W = ROOF_IMAGE.width;
+  const H = ROOF_IMAGE.height;
+  const [seen, setSeen] = useState<string[]>([]);
+  const wanted: string[] = [];
+  for (const dy of [-1, 0, 1])
+    for (const dx of [-1, 0, 1]) {
+      if (!dx && !dy) continue;
+      const x = dx * W;
+      const y = dy * H;
+      if (view.x < x + W && view.x + view.w > x && view.y < y + H && view.y + view.h > y) wanted.push(`${dx},${dy}`);
+    }
+  const missing = wanted.filter((k) => !seen.includes(k));
+  if (missing.length) setSeen([...seen, ...missing]);
+  return (
+    <g aria-hidden>
+      {seen.map((k) => {
+        const [dx, dy] = k.split(",").map(Number);
+        return <image key={k} href={href(dx, dy)} x={dx * W} y={dy * H} width={W} height={H} preserveAspectRatio="none" />;
+      })}
+    </g>
   );
 }

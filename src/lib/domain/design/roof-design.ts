@@ -49,6 +49,19 @@ export function panelOf(design: { panel?: PanelSpec }): PanelSize {
 /** The satellite picture the design sits on (`/api/project/roof`): its size in CSS pixels and its zoom. */
 export const ROOF_IMAGE = { width: 640, height: 400, zoom: 20 } as const;
 
+/**
+ * The middle of the picture `dx` whole pictures east and `dy` south of the one at lat/lng, at the picture's own zoom, so
+ * the two meet edge to edge (Web Mercator): the map reaching past the roof's own picture.
+ */
+export function aroundCentre(lat: number, lng: number, dx: number, dy: number): { lat: number; lng: number } {
+  const world = 256 * 2 ** ROOF_IMAGE.zoom;
+  const s = Math.sin((lat * Math.PI) / 180);
+  const x = ((lng + 180) / 360) * world + dx * ROOF_IMAGE.width;
+  const y = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * world + dy * ROOF_IMAGE.height;
+  const n = Math.PI - (2 * Math.PI * y) / world;
+  return { lat: (180 / Math.PI) * Math.atan(Math.sinh(n)), lng: (x / world) * 360 - 180 };
+}
+
 /** Metres on the ground for each pixel of the picture, at a latitude (Web Mercator). */
 export function metresPerPixel(lat: number): number {
   return (156543.03392 * Math.cos((lat * Math.PI) / 180)) / 2 ** ROOF_IMAGE.zoom;
