@@ -80,6 +80,8 @@ import {
 import { dbConfigured, newId, query, transaction } from "./db";
 import { agentSettings } from "./design-routine-settings";
 import { jobById, record } from "./design-crm-repo";
+import { dealContextFor, readDealFiles } from "./design-call-context";
+import type { ContextFile } from "@/lib/domain/design/call-context";
 import { cleanGivenName, firstNameToSay, isPlaceholderName } from "@/lib/domain/real-name";
 import { loadBrand, publicProposal, tokenForJob } from "./design-proposal-repo";
 import { emailProvider, sendEmail } from "./email";
@@ -182,6 +184,8 @@ export interface VoiceRow {
     inbound?: boolean;
     teamAsk?: string;
     teamAbout?: string;
+    /** The deal's attachments as Claude read them when the call was lined up (design-call-context.ts). */
+    files?: ContextFile[];
     agent?: string;
     /** The role a person picked for the call (call-scripts.ts): a role's id, or "open". */
     script?: string;
@@ -272,6 +276,18 @@ export async function queueCall(o: {
     // A call still held open on this deal may be one Vapi finished long ago: closed, a new one goes ahead.
     if (!rows[0] && (await clearDeadCall(s, o.businessId, o.jobId).catch(() => false))) rows = await insert();
     if (!rows[0]) return { result: "already" };
+    // The agent reads the deal before it rings (call-context.ts): its attachments are read once, here, and kept on the call.
+    if (o.mode !== "install") {
+      const files = await readDealFiles(o.businessId, o.jobId);
+      if (files.length) {
+        await query(`update voice_calls set lead = lead || jsonb_build_object($2::text, $3::jsonb) where id = $1`, [
+          rows[0].id,
+          "files",
+          JSON.stringify(files),
+        ]).catch(() => undefined);
+        rows[0] = { ...rows[0], lead: { ...rows[0].lead, files } };
+      }
+    }
     if (o.asked)
       await onDeal(
         { ...rows[0], lead: { ...rows[0].lead, assistant: (await callMeFor(o.businessId))?.assistant } },
@@ -334,7 +350,9 @@ const roleOfCall = (row: Pick<VoiceRow, "mode" | "asked" | "lead">) =>
           inbound: Boolean(row.lead?.inbound),
           asked: row.asked,
           // Handed over by a person, a routine or the team's call back; a new lead rung by itself is none of these.
-          handed: Boolean(row.lead?.teamAsk || row.lead?.teamAbout || row.lead?.agent || /^(Asked for by the team|Routine:)/.test(row.lead?.source ?? "")),
+          handed: Boolean(
+            row.lead?.teamAsk || row.lead?.teamAbout || row.lead?.agent || /^(Asked for by the team|Routine:)/.test(row.lead?.source ?? ""),
+          ),
         }),
       };
 
@@ -383,6 +401,15 @@ async function briefFor(row: VoiceRow): Promise<{
   // Someone ringing in may be ringing about their proposal: theirs is read whenever one is out.
   const token = row.mode === "proposal" || row.lead.inbound ? await tokenForJob(row.business_id, row.job_id) : null;
   const view = token ? (await publicProposal(token, todayInMarket()))?.view : null;
+  // What the deal says, read now (call-context.ts): its stage, the likely point of the call, its fields, record, chat and
+  // files. Not for someone who rang in: who they are is only matched by their number.
+  const deal = row.lead.inbound
+    ? null
+    : await dealContextFor(row.business_id, row.job_id, {
+        today: todayInMarket(),
+        files: row.lead.files ?? [],
+        indicative: view?.indicative,
+      });
   return {
     token: view ? token : null,
     // The voice the business chose for its assistant, else the site's own (VAPI_VOICE_ID), else Vapi's default.
@@ -399,6 +426,7 @@ async function briefFor(row: VoiceRow): Promise<{
       asked: row.asked,
       teamAsk: row.lead.teamAsk ?? null,
       teamAbout: row.lead.teamAbout ?? null,
+      deal,
       canBook: own && !view,
       canSendLink: Boolean(view) && smsConfigured(),
       hasEmail: Boolean(row.email),

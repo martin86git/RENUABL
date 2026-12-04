@@ -14,6 +14,7 @@ import {
   type ScriptBrief,
 } from "./design/call-setup";
 import { coachingBlock } from "./design/coaching";
+import { callContextBlock } from "./design/call-context";
 import { callVoiceBlock } from "./design/sol-induction";
 import { deliveryBlock, deliveryParams, type Delivery } from "./design/delivery";
 import { saidAs, saidAsNote } from "./said-as";
@@ -307,6 +308,8 @@ export interface CallBrief {
   teamAsk?: string | null;
   /** What the team said this call is about, when a person handed it over with a reason (`cleanTeamAsk`). */
   teamAbout?: string | null;
+  /** The deal as the agent reads it before ringing (design/call-context.ts `callContextLines`); never on a call that came in. */
+  deal?: string | null;
   /** How the voice should say the assistant's name (domain/design/call-setup.ts); unset says it as spelled. */
   assistantSaid?: string | null;
   /** Who a call it places on a new lead is to: people who enquired (the default), or people who haven't (cold). */
@@ -687,7 +690,7 @@ ${OBJECTIONS.map((x) => `- "${x.worry}": ${x.approach}`).join("\n")}
 Your tools:
 ${tools.join("\n")}
 
-${facts}${b.canBook ? `\n\nTimes you can offer (${LAUNCH_MARKET.capital} time):\n${times || "- None this week: offer a call back from the team instead."}` : ""}${coached ? `\n\n${coached}` : ""}${b.teamAsk && !b.inbound ? `\n\n${teamAskBlock(b)}` : ""}${b.teamAbout && !b.teamAsk && !b.inbound ? `\n\n${teamAboutBlock(b)}` : ""}${b.inbound ? "" : `\n\n${openingBlock(b)}`}`;
+${facts}${b.canBook ? `\n\nTimes you can offer (${LAUNCH_MARKET.capital} time):\n${times || "- None this week: offer a call back from the team instead."}` : ""}${coached ? `\n\n${coached}` : ""}${b.deal && !b.inbound ? `\n\n${callContextBlock(b.deal)}` : ""}${b.teamAsk && !b.inbound ? `\n\n${teamAskBlock(b)}` : ""}${b.teamAbout && !b.teamAsk && !b.inbound ? `\n\n${teamAboutBlock(b)}` : ""}${b.inbound ? "" : `\n\n${openingBlock(b)}`}`;
 }
 
 export const VOICE_TOOLS = {
