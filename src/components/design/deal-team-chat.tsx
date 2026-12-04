@@ -6,11 +6,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import clsx from "clsx";
 import { linkRuns } from "@/lib/domain/design/sol-meeting";
 import { MeetingCard } from "./meeting-card";
-import { Bell, Check, MessageSquare, PencilRuler, RotateCcw, SendHorizonal } from "lucide-react";
+import { Bell, Check, ChevronDown, MessageSquare, PencilRuler, RotateCcw, SendHorizonal, Tag, Users } from "lucide-react";
 import {
   ASK_TYPES,
   DEAL_TEAM_POLL_MS,
-  askWords,
+  askHeadline,
+  quoteWords,
   CUSTOMER_WRITER,
   SOL_WRITER,
   briefHref,
@@ -306,6 +307,8 @@ function AskCard(props: { line: DealLine; jobId: string; pad?: boolean; onSettle
   // What it rests on is a press away (12 Nov 2026, Martin: "its too much. just ask for whats needed").
   const [showWhy, setShowWhy] = useState(false);
   const type = ASK_TYPES[ask.type];
+  const head = askHeadline(l);
+  const HeadIcon = ask.type === "design" ? PencilRuler : ask.type === "price" ? Tag : Users;
   const done = ask.done;
   const settle = async (to: boolean) => {
     setBusy(true);
@@ -322,28 +325,25 @@ function AskCard(props: { line: DealLine; jobId: string; pad?: boolean; onSettle
         done ? "bg-surface-2" : "bg-sun ring-1 ring-sun-line/25",
       )}
     >
-      <p className="flex items-baseline gap-1.5">
-        <SolIcon className="size-3.5 shrink-0 self-center text-sun-ink" />
-        <span className="font-semibold text-sun-ink">Sol</span>
-        <span className="text-[11px] text-sun-ink/80">
-          needs {type.label.toLowerCase()} · {type.forWho}
+      {/* Why it's there first, large (4 Dec 2026, Martin: a block of the customer's words hid "Design required"):
+          the headline, then one quiet line, then its buttons; the customer's own words wait behind Context. */}
+      <p className="flex items-center gap-2">
+        <span
+          className={clsx(
+            "inline-flex items-center gap-1.5 font-semibold text-ink",
+            pad ? "text-[13px]" : "text-[15px]",
+            done && "text-ink-2 line-through decoration-ink-2/40",
+          )}
+        >
+          <HeadIcon className="size-4 text-sun-ink" aria-hidden />
+          {head.headline}
         </span>
         <span className="ml-auto shrink-0 pl-3 text-[11px] text-muted">{agoWords(l.at)}</span>
       </p>
-      <p className={clsx("text-ink", done && "text-ink-2", pad && !done && "line-clamp-2")}>{askWords(l)}</p>
-      {!pad && ask.why.length > 0 && showWhy && (
-        <div className="mt-2">
-          <ul className="space-y-1.5">
-            {ask.why.map((q, i) => (
-              <li key={i} className="border-l-2 border-sun-line/60 pl-2.5 text-ink-2">
-                &ldquo;{q.text}&rdquo;{" "}
-                <span className="text-[12px] text-muted">
-                  ({q.where}, {saidWhen(q.at)})
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {head.detail && (
+        <p className={clsx("mt-0.5 text-[12.5px] text-ink-2", pad && "line-clamp-1")}>
+          {head.detail} <span className="text-muted">· Sol, {type.forWho}</span>
+        </p>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {done ? (
@@ -386,12 +386,39 @@ function AskCard(props: { line: DealLine; jobId: string; pad?: boolean; onSettle
             type="button"
             onClick={() => setShowWhy((w) => !w)}
             aria-expanded={showWhy}
-            className="px-1 text-[12px] font-medium text-sun-ink hover:text-ink"
+            className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium text-sun-ink hover:bg-sun-line/10 hover:text-ink"
           >
-            {showWhy ? "Hide why" : "Why"}
+            Context
+            <ChevronDown className={clsx("size-3.5 transition-transform", showWhy && "rotate-180")} aria-hidden />
           </button>
         )}
       </div>
+      {!pad && ask.why.length > 0 && showWhy && (
+        <ul className="mt-2.5 space-y-2">
+          {ask.why.map((q, i) => (
+            <WhyQuote key={i} text={quoteWords(q.text)} where={q.where} when={saidWhen(q.at)} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+/** One of the customer's lines a request rests on: where and when first, then the words, a few lines until opened. */
+function WhyQuote({ text, where, when }: { text: string; where: string; when: string }) {
+  const [all, setAll] = useState(false);
+  const long = text.length > 220;
+  return (
+    <li className="rounded-lg bg-surface px-3 py-2 ring-1 ring-line">
+      <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">
+        {where.replace(/^(in|on) the /, "")} · {when}
+      </p>
+      <p className={clsx("mt-1 text-[12.5px] leading-[1.5] text-ink-2 [overflow-wrap:anywhere]", long && !all && "line-clamp-3")}>{text}</p>
+      {long && (
+        <button type="button" onClick={() => setAll((a) => !a)} className="mt-0.5 text-[11.5px] font-medium text-sun-ink hover:text-ink">
+          {all ? "Show less" : "Show all"}
+        </button>
+      )}
     </li>
   );
 }

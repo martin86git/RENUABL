@@ -14,7 +14,7 @@ import {
   CUSTOMER_WRITER,
   SOL_WRITER,
   askFollowers,
-  askWords,
+  askHeadline,
   cleanAsk,
   dealChatOrder,
   designAskFor,
@@ -34,6 +34,12 @@ import { jobById, listJobs } from "./design-crm-repo";
 import { notifyMentions } from "./design-notifications-repo";
 
 const moment = (column: string) => `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
+/** A request as one line: "Design required · Cathal's enquiry is in." */
+const askLine = (l: Parameters<typeof askHeadline>[0]) => {
+  const h = askHeadline(l);
+  return h.detail ? `${h.headline} · ${h.detail}` : h.headline;
+};
 
 export class DealTeamRefusal extends Error {}
 
@@ -390,7 +396,7 @@ export async function dealChats(me: DealTeamMe): Promise<{ deals: DealChatLine[]
           customer: j.customerName,
           title: j.title,
           address: j.address ?? "",
-          // A request reads as its short words (askWords), as the card shows it.
+          // A request reads as the card leads with it: why it's there, then its short words (askHeadline).
           last:
             r.by && r.at
               ? {
@@ -398,7 +404,7 @@ export async function dealChats(me: DealTeamMe): Promise<{ deals: DealChatLine[]
                   by: textReplyOf({ by: r.by, kind: r.kind ?? "", text: r.text ?? "" }) !== null ? CUSTOMER_WRITER : r.by,
                   text: (
                     textReplyOf({ by: r.by, kind: r.kind ?? "", text: r.text ?? "" }) ??
-                    askWords({ text: r.text ?? "", ask: r.ask ?? undefined })
+                    (r.ask ? askLine({ text: r.text ?? "", ask: r.ask }) : (r.text ?? ""))
                   )
                     .replace(/\s+/g, " ")
                     .slice(0, 160),

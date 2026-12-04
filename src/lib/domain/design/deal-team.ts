@@ -209,6 +209,27 @@ export function askWords(line: Pick<DealLine, "text" | "ask">): string {
   return designAskText(old[1], line.ask.why[0]?.where ?? WHERE.note);
 }
 
+/**
+ * Why one of Sol's requests is there, as its headline (4 Dec 2026, Martin: "why not just lead with Why the notificaition
+ * is there … reply needed, book installation, design requred"), and the rest of its line under it.
+ */
+export const ASK_HEADLINES: Record<AskType, string> = {
+  design: "Design required",
+  price: "Price required",
+  other: "Needs the team",
+};
+
+export function askHeadline(line: Pick<DealLine, "text" | "ask">): { headline: string; detail: string } {
+  const type = line.ask?.type ?? "other";
+  const words = askWords(line);
+  // The design line ends "… Design required.": that is the headline now, so only what came before stays under it.
+  const detail = type === "design" ? words.replace(/\s*Design required\.?$/, "").trim() : words;
+  return { headline: ASK_HEADLINES[type], detail };
+}
+
+/** A quote as the card shows it: one run of words, its spacing tidied. */
+export const quoteWords = (text: string) => text.replace(/\s+/g, " ").trim();
+
 /** A request's brief as the designer shows it: what he wants, then each quote with where and when. */
 export function briefLines(ask: DealAsk, now = new Date()): string[] {
   return [ask.want, ...ask.why.map((q) => `"${q.text}" (${q.where}, ${saidWhen(q.at, now)})`)];

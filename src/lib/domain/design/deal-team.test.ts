@@ -10,6 +10,8 @@ import {
   dealRoom,
   dealUnread,
   askWords,
+  askHeadline,
+  quoteWords,
   designAskFor,
   isFollowing,
   jobOfRoom,
@@ -67,6 +69,19 @@ describe("the design request", () => {
       }),
     ).toBe("Michelle's enquiry is in. Design required.");
     expect(askWords({ text: "A note.", ask: undefined })).toBe("A note.");
+  });
+
+  it("leads with why a request is there, and the rest of its line under it", () => {
+    const why = [{ text: "x", where: "on the deal's notes", at: ago(1) }];
+    expect(askHeadline({ text: "Cathal's enquiry is in. Design required.", ask: { type: "design", want: "", why } })).toEqual({
+      headline: "Design required",
+      detail: "Cathal's enquiry is in.",
+    });
+    expect(askHeadline({ text: "What should Jo's quote be?", ask: { type: "price", want: "", why } })).toEqual({
+      headline: "Price required",
+      detail: "What should Jo's quote be?",
+    });
+    expect(quoteWords("  On-grid solar\n\n  plus battery ")).toBe("On-grid solar plus battery");
   });
 
   it("doesn't ask once there is a design, past designed, or with nothing to build on", () => {

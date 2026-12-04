@@ -15,6 +15,11 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-04",
+    area: "Team chat",
+    words: "Sol's requests on a deal lead with what is needed, such as Design required, with the customer's own words behind Context.",
+  },
+  {
+    day: "2026-12-04",
     area: "Sol",
     words: "A picture you send Sol shows in your message as a picture, and opens larger when pressed; a PDF shows as a tile with its name.",
   },
