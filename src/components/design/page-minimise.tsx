@@ -70,19 +70,24 @@ export function PageMinimise(props: { fallback: string }) {
   return (
     <>
       {mayMinimise(path) && (
-        <div className="absolute right-[2.25rem] top-[1.25rem] z-20 hidden items-center gap-2 lg:flex lg:right-[4.25rem] lg:top-[2.75rem]">
-          <button
-            type="button"
-            onClick={minimise}
-            title="Minimise: put this page aside as a tab at the top"
-            aria-label="Minimise this page"
-            className={round}
-          >
-            <FoldToTab className="size-[22px]" />
-          </button>
-          <button type="button" onClick={close} title="Close this page: no tab is kept" aria-label="Close this page" className={round}>
-            <X className="size-5" aria-hidden />
-          </button>
+        // A column down the page's right gutter whose rounds stick under the top bar, so Minimise and Close stay in view
+        // however far the page is scrolled (4 Dec 2026, Martin: "the minimize and close buttons should always stay in
+        // view when i scroll the page"). The column passes clicks through; only the rounds take them.
+        <div className="pointer-events-none absolute bottom-0 right-[4.25rem] top-[2.75rem] z-20 hidden lg:block">
+          <div className="pointer-events-auto sticky top-[calc(var(--studio-head,4.5rem)+0.75rem)] flex items-center gap-2 transition-[top] duration-300 ease-out motion-reduce:transition-none">
+            <button
+              type="button"
+              onClick={minimise}
+              title="Minimise: put this page aside as a tab at the top"
+              aria-label="Minimise this page"
+              className={round}
+            >
+              <FoldToTab className="size-[22px]" />
+            </button>
+            <button type="button" onClick={close} title="Close this page: no tab is kept" aria-label="Close this page" className={round}>
+              <X className="size-5" aria-hidden />
+            </button>
+          </div>
         </div>
       )}
     </>
