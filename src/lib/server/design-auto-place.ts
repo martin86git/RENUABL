@@ -74,32 +74,40 @@ async function unplaced(businessId: string, max: number, jobId?: string) {
  * Finds up to `max` deals on the map (one deal when `jobId` is given) and keeps their places. Answers how many were
  * placed. Never throws: a failure only leaves the deal as it was, tried.
  */
+/** Deals being looked up on this server now, so two batches at once (an import and Deals) never ask Google twice. */
+const looking = new Set<string>();
+
 export async function placeUnplacedDeals(businessId: string, opts: { max?: number; jobId?: string; by?: string } = {}) {
   let placed = 0;
   try {
-    const todo = await unplaced(businessId, opts.max ?? 10, opts.jobId);
-    for (const deal of todo) {
-      const at = await findOnMap(deal.address);
-      await query(
-        `insert into design_place_tries (business_id, job_id, address_hash, found) values ($1, $2, $3, $4)
+    const todo = (await unplaced(businessId, (opts.max ?? 10) * 2, opts.jobId)).filter((d) => !looking.has(d.id)).slice(0, opts.max ?? 10);
+    todo.forEach((d) => looking.add(d.id));
+    try {
+      for (const deal of todo) {
+        const at = await findOnMap(deal.address);
+        await query(
+          `insert into design_place_tries (business_id, job_id, address_hash, found) values ($1, $2, $3, $4)
          on conflict (business_id, job_id, address_hash) do update set found = excluded.found, tried_at = now()`,
-        [businessId, deal.id, hashOf(deal.address), Boolean(at)],
-      );
-      if (!at) continue;
-      const done = await query(
-        `update design_jobs set lat = $3, lng = $4, roof_key = $5, updated_at = updated_at
+          [businessId, deal.id, hashOf(deal.address), Boolean(at)],
+        );
+        if (!at) continue;
+        const done = await query(
+          `update design_jobs set lat = $3, lng = $4, roof_key = $5, updated_at = updated_at
           where business_id = $1 and id = $2 and (lat is null or lng is null) returning id`,
-        [businessId, deal.id, at.lat, at.lng, roofKey(at)],
-      );
-      if (done.length === 0) continue;
-      placed++;
-      await query(
-        `update design_customers set lat = $4, lng = $5
+          [businessId, deal.id, at.lat, at.lng, roofKey(at)],
+        );
+        if (done.length === 0) continue;
+        placed++;
+        await query(
+          `update design_customers set lat = $4, lng = $5
           where business_id = $1 and id = $2 and (lat is null or lng is null) and lower(trim(coalesce(address, ''))) = lower(trim($3))`,
-        [businessId, deal.customer_id, deal.address, at.lat, at.lng],
-      );
-      // A roof the business has already drawn there joins the deal, as a typed address would.
-      await linkJobsToRoof(businessId, at, opts.by ?? "renuabl");
+          [businessId, deal.customer_id, deal.address, at.lat, at.lng],
+        );
+        // A roof the business has already drawn there joins the deal, as a typed address would.
+        await linkJobsToRoof(businessId, at, opts.by ?? "renuabl");
+      }
+    } finally {
+      todo.forEach((d) => looking.delete(d.id));
     }
   } catch (e) {
     console.error("finding deals on the map failed", e instanceof Error ? e.message : e);

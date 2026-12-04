@@ -1,3 +1,5 @@
+import { placeUnplacedDeals } from "@/lib/server/design-auto-place";
+import { after } from "next/server";
 import {
   PYLON_BATCH,
   PYLON_CSV_BATCH,
@@ -59,7 +61,10 @@ export async function POST(request: Request) {
       if (!rows.length) return Response.json({ ok: false, message: "Nothing to bring in." }, { status: 400 });
       const weeks = Number(read.body.wonWeeks);
       const wonWeeks = Number.isInteger(weeks) && weeks >= 0 && weeks <= 520 ? weeks : PYLON_WON_WEEKS;
-      return Response.json({ ok: true, results: await bringInCsvRows(biz, rows, todayInMarket(), wonWeeks, by) });
+      const results = await bringInCsvRows(biz, rows, todayInMarket(), wonWeeks, by);
+      // Pylon's export has no place on the map: the new deals' addresses are found on it after the answer.
+      after(() => placeUnplacedDeals(biz, { max: 40 }));
+      return Response.json({ ok: true, results });
     }
     if (read.body.do === "csv-owners") {
       const pairs = (Array.isArray(read.body.rows) ? read.body.rows : [])
@@ -91,6 +96,7 @@ export async function POST(request: Request) {
         if (!ids.length) return Response.json({ ok: false, message: "Nothing to bring in." }, { status: 400 });
         const stage: PylonStage = PYLON_STAGES.includes(read.body.stage as PylonStage) ? (read.body.stage as PylonStage) : "won";
         const results = await bringInProjects(businessId, key, ids, stage, email);
+        after(() => placeUnplacedDeals(businessId, { max: 40 }));
         return Response.json({ ok: true, results });
       }
       if (read.body.do === "fill") {

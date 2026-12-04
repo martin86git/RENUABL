@@ -1,3 +1,5 @@
+import { placeUnplacedDeals } from "@/lib/server/design-auto-place";
+import { after } from "next/server";
 import {
   HUBSPOT_BATCH,
   HUBSPOT_CHECK_BATCH,
@@ -71,7 +73,10 @@ export async function POST(request: Request) {
           .slice(0, HUBSPOT_BATCH);
         if (!ids.length) return Response.json({ ok: false, message: "Nothing to bring in." }, { status: 400 });
         const map = cleanHubSpotMap(read.body.map, fieldTargets((await loadPrefs(businessId)).dealFields), await listOwnStages(businessId));
-        return Response.json({ ok: true, ...(await bringInHubSpotDeals(businessId, key, ids, map, email)) });
+        const done = await bringInHubSpotDeals(businessId, key, ids, map, email);
+        // HubSpot gives an address, not a place: the new deals are found on the map after the answer, so their roofs show.
+        after(() => placeUnplacedDeals(businessId, { max: 40 }));
+        return Response.json({ ok: true, ...done });
       }
       return Response.json({ ok: false, message: "Say what to do." }, { status: 400 });
     } catch (e) {

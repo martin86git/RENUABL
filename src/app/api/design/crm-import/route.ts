@@ -1,3 +1,5 @@
+import { placeUnplacedDeals } from "@/lib/server/design-auto-place";
+import { after } from "next/server";
 import { IMPORT_LIMITS, cleanImportMode, cleanImportRow, type ImportRow } from "@/lib/domain/design/crm-import";
 import { answer, requireMember } from "@/lib/server/design-context";
 import { bringInSheetRows } from "@/lib/server/design-crm-import";
@@ -51,6 +53,8 @@ export async function POST(request: Request) {
             .slice(0, 80)
         : "";
     const results = await bringInSheetRows(who.member.businessId, rows, cleanImportMode(body?.mode), sheet, who.member.email);
+    // The new deals' addresses are found on the map after the answer, so their roofs show.
+    after(() => placeUnplacedDeals(who.member.businessId, { max: 40 }));
     return Response.json({ ok: true, results });
   });
 }
