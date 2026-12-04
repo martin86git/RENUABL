@@ -122,6 +122,15 @@ type Tab = "activities" | "team" | "email" | "chat" | "sol" | "files" | "service
  * first, where a deal opens (25 Nov 2026, Martin, as HubSpot: every email, note, call, design and proposal, newest
  * first), then the deal's fields and the two chats.
  */
+/** The timeline's own filter: everything, or only the notes, emails or calls. */
+const TIMELINE_ONLY = [
+  ["all", "All"],
+  ["note", "Notes"],
+  ["email", "Emails"],
+  ["call", "Calls"],
+] as const;
+type TimelineOnly = (typeof TIMELINE_ONLY)[number][0];
+const TIMELINE_EMPTY: Record<Exclude<TimelineOnly, "all">, string> = { note: "notes", email: "emails", call: "calls" };
 const NOTES_VIEWS = [
   ["activities", "Timeline"],
   ["details", "Details"],
@@ -417,6 +426,9 @@ export function DealPage({ id }: { id: string }) {
   }, []);
   // The customer's emails in this member's own mailboxes, beside the record on the Notes timeline (23 Nov 2026, Martin).
   const [mail, setMail] = useState<DealMail[]>([]);
+  // Which entries the timeline shows (4 Dec 2026, Martin: "within timeline view i still want to be able to toggle
+  // between notes / email").
+  const [only, setOnly] = useState<TimelineOnly>("all");
   useEffect(() => {
     let gone = false;
     void loadDealMail(id).then((r) => !gone && r.ok && setMail(r.mail));
@@ -550,8 +562,9 @@ export function DealPage({ id }: { id: string }) {
     ...activity.map((a): Timed => ({ ...a, mail: null })),
     ...mail.map((m): Timed => ({ id: `mail:${m.box}:${m.id}`, at: m.at, mail: m })),
   ].sort((x, y) => y.at.localeCompare(x.at));
+  const ofKind = (t: Timed, k: TimelineOnly) => k === "all" || (t.mail ? k === "email" : t.kind === k);
   const months: { month: string; items: Timed[] }[] = [];
-  for (const a of timeline) {
+  for (const a of timeline.filter((t) => ofKind(t, only))) {
     const month = new Date(a.at).toLocaleDateString("en-AU", { month: "long", year: "numeric" });
     if (months[months.length - 1]?.month === month) months[months.length - 1].items.push(a);
     else months.push({ month, items: [a] });
@@ -1127,7 +1140,31 @@ export function DealPage({ id }: { id: string }) {
                   </button>
                 </div>
 
-                {months.length === 0 && <p className="mt-6 text-sm text-ink-2">Nothing yet.</p>}
+                <div role="group" aria-label="Show on the timeline" className="mt-4 flex flex-wrap gap-1.5">
+                  {TIMELINE_ONLY.map(([k, label]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      aria-pressed={only === k}
+                      onClick={() => setOnly(k)}
+                      className={clsx(
+                        "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium ring-1 ring-inset transition",
+                        only === k ? "bg-primary text-white ring-primary" : "bg-surface text-ink-2 ring-line hover:ring-ink/40",
+                      )}
+                    >
+                      {label}
+                      <span className={clsx("tabular-nums", only === k ? "text-white/70" : "text-muted")}>
+                        {timeline.filter((t) => ofKind(t, k)).length}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+
+                {months.length === 0 && (
+                  <p className="mt-6 text-sm text-ink-2">
+                    {only === "all" ? "Nothing yet." : `No ${TIMELINE_EMPTY[only]} on this deal yet.`}
+                  </p>
+                )}
                 {months.map(({ month, items }) => (
                   <section key={month} className="mt-6">
                     <h2 className="text-[15px] text-ink-2">{month}</h2>

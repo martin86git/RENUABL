@@ -15,6 +15,11 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-04",
+    area: "Deals",
+    words: "A deal's timeline can show everything, or only its notes, emails or calls, each with how many there are.",
+  },
+  {
+    day: "2026-12-04",
     area: "Team chat",
     words: "Sol's requests on a deal lead with what is needed, such as Design required, with the customer's own words behind Context.",
   },
