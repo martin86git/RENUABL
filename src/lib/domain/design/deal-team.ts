@@ -43,12 +43,14 @@ export function textReplyOf(line: { by: string; kind: string; text: string }): s
   const m = /^Text from [\d ]{8,16}: ([\s\S]+)$/.exec(line.text);
   return m ? m[1] : null;
 }
-export type AskType = "design" | "price" | "other";
+export type AskType = "design" | "price" | "reply" | "book" | "other";
 
 /** What a request is for, and who in the business it belongs to. */
 export const ASK_TYPES: Record<AskType, { label: string; forWho: string; action: string | null }> = {
   design: { label: "Design", forWho: "for a designer", action: "Open the designer with this brief" },
   price: { label: "Price", forWho: "for whoever sets prices", action: null },
+  reply: { label: "Reply", forWho: "for whoever looks after the deal", action: "Reply" },
+  book: { label: "Booking", forWho: "for whoever books installs", action: "Book the install" },
   other: { label: "Request", forWho: "for the team", action: null },
 };
 
@@ -94,7 +96,7 @@ export const isDealLineId = (id: unknown): id is string => typeof id === "string
 export function cleanAsk(v: unknown): DealAsk | null {
   if (!v || typeof v !== "object") return null;
   const r = v as Record<string, unknown>;
-  const type = r.type === "design" || r.type === "price" || r.type === "other" ? r.type : null;
+  const type = (["design", "price", "reply", "book", "other"] as const).find((t) => t === r.type) ?? null;
   const want = str(r.want, 600).trim();
   if (!type || !want) return null;
   const why = (Array.isArray(r.why) ? r.why : [])
@@ -119,6 +121,8 @@ export const openAsks = (lines: readonly DealLine[]) => lines.filter((l) => l.ki
 export function askNeedWords(ask: Pick<DealAsk, "type">): string {
   if (ask.type === "design") return "Sol needs a design";
   if (ask.type === "price") return "Sol needs a price";
+  if (ask.type === "reply") return "Reply needed";
+  if (ask.type === "book") return "Installation to book";
   return "Sol needs a hand";
 }
 
@@ -216,6 +220,8 @@ export function askWords(line: Pick<DealLine, "text" | "ask">): string {
 export const ASK_HEADLINES: Record<AskType, string> = {
   design: "Design required",
   price: "Price required",
+  reply: "Reply needed",
+  book: "Book installation",
   other: "Needs the team",
 };
 
@@ -225,6 +231,51 @@ export function askHeadline(line: Pick<DealLine, "text" | "ask">): { headline: s
   // The design line ends "… Design required.": that is the headline now, so only what came before stays under it.
   const detail = type === "design" ? words.replace(/\s*Design required\.?$/, "").trim() : words;
   return { headline: ASK_HEADLINES[type], detail };
+}
+
+/**
+ * The reply request (4 Dec 2026, Martin: "do the same for reply needed and book installation"): the customer's lines in
+ * their proposal chat that nobody has answered yet, newest last. Null when the latest line is the business's (or Sol's),
+ * or there is nothing.
+ */
+export function replyAskFor(
+  customerFirst: string,
+  chat: readonly { fromCustomer: boolean; text: string; at: string }[],
+): { text: string; ask: DealAsk } | null {
+  const sorted = [...chat].sort((a, b) => a.at.localeCompare(b.at));
+  let start = sorted.length;
+  while (start > 0 && sorted[start - 1].fromCustomer) start -= 1;
+  const waiting = sorted.slice(start).filter((m) => m.text.trim());
+  if (!waiting.length) return null;
+  const name = customerFirst || "The customer";
+  return {
+    text: `${name} wrote in and is waiting on a reply.`,
+    ask: {
+      type: "reply",
+      want: `A reply to ${name} in their proposal chat.`,
+      why: waiting.slice(-3).map((m) => ({ text: quoteWords(m.text).slice(0, 400), where: WHERE.chat, at: m.at })),
+    },
+  };
+}
+
+/** The booking request: a sold deal whose approvals are through and that has no installation day yet. */
+export function bookAskFor(
+  customerFirst: string,
+  facts: { wonAt: string | null; preApproval: string; solarVic: string },
+): { text: string; ask: DealAsk } {
+  const name = customerFirst || "The customer";
+  const at = facts.wonAt ?? new Date().toISOString();
+  return {
+    text: `${name}'s deal is signed and the approvals are through.`,
+    ask: {
+      type: "book",
+      want: `An installation day for ${name}.`,
+      why: [
+        { text: "Signed and won.", where: "the deal", at },
+        { text: `Network pre-approval: ${facts.preApproval}. Solar Victoria: ${facts.solarVic}.`, where: "the approvals", at },
+      ],
+    },
+  };
 }
 
 /** A quote as the card shows it: one run of words, its spacing tidied. */

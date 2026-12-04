@@ -21,6 +21,11 @@ export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-04",
     area: "Team chat",
+    words: "Sol flags Reply needed and Book installation in a deal's chat, and clears them once answered or booked.",
+  },
+  {
+    day: "2026-12-04",
+    area: "Team chat",
     words: "Sol's requests on a deal lead with what is needed, such as Design required, with the customer's own words behind Context.",
   },
   {

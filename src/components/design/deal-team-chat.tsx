@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import clsx from "clsx";
 import { linkRuns } from "@/lib/domain/design/sol-meeting";
 import { MeetingCard } from "./meeting-card";
-import { Bell, Check, ChevronDown, MessageSquare, PencilRuler, RotateCcw, SendHorizonal, Tag, Users } from "lucide-react";
+import { Bell, CalendarCheck, Check, ChevronDown, MessageSquare, PencilRuler, RotateCcw, SendHorizonal, Tag, Users } from "lucide-react";
 import {
   ASK_TYPES,
   DEAL_TEAM_POLL_MS,
@@ -308,7 +308,18 @@ function AskCard(props: { line: DealLine; jobId: string; pad?: boolean; onSettle
   const [showWhy, setShowWhy] = useState(false);
   const type = ASK_TYPES[ask.type];
   const head = askHeadline(l);
-  const HeadIcon = ask.type === "design" ? PencilRuler : ask.type === "price" ? Tag : Users;
+  const HeadIcon =
+    ask.type === "design"
+      ? PencilRuler
+      : ask.type === "price"
+        ? Tag
+        : ask.type === "reply"
+          ? MessageSquare
+          : ask.type === "book"
+            ? CalendarCheck
+            : Users;
+  // Reply opens the customer's chat on the deal; Book the install opens the deal's details, where the day is set.
+  const goTo = ask.type === "reply" ? `/design/deals/${jobId}?tab=chat` : ask.type === "book" ? `/design/deals/${jobId}?tab=details` : null;
   const done = ask.done;
   const settle = async (to: boolean) => {
     setBusy(true);
@@ -369,6 +380,15 @@ function AskCard(props: { line: DealLine; jobId: string; pad?: boolean; onSettle
                 className="inline-flex h-7 items-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-medium text-primary-ink hover:brightness-110"
               >
                 <PencilRuler className="size-3.5" /> Open the designer
+              </button>
+            )}
+            {goTo && type.action && (
+              <button
+                type="button"
+                onClick={() => router.push(goTo)}
+                className="inline-flex h-7 items-center gap-1.5 rounded-full bg-primary px-3 text-[12px] font-medium text-primary-ink hover:brightness-110"
+              >
+                <HeadIcon className="size-3.5" /> {ask.type === "reply" ? `Reply to ${head.detail.split(/['’ ]/)[0]}` : type.action}
               </button>
             )}
             <button

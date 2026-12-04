@@ -17,7 +17,9 @@ import {
   askHeadline,
   cleanAsk,
   dealChatOrder,
+  bookAskFor,
   designAskFor,
+  replyAskFor,
   isFollowing,
   openAsks,
   padOf,
@@ -29,6 +31,8 @@ import {
   type DealLineKind,
   type SaidSomewhere,
 } from "@/lib/domain/design/deal-team";
+import { gateOf, preApprovalOf, solarVicOf } from "@/lib/domain/design/approvals";
+import { PRE_INSTALL_STAGES, type Job } from "@/lib/domain/design/crm";
 import { newId, query, transaction } from "./db";
 import { jobById, listJobs } from "./design-crm-repo";
 import { notifyMentions } from "./design-notifications-repo";
@@ -550,5 +554,121 @@ export async function solAsksForDesigns(businessId: string, force = false, now =
     if (!asked) continue;
     if (await solPostsOnDeal(businessId, j.id, { kind: "ask", text: asked.text, ask: asked.ask })) written += 1;
   }
+  return written;
+}
+
+// ---------------------------------------------------------------------------
+// Reply needed and Book installation (4 Dec 2026, Martin: "do the same for reply needed and book installation")
+// ---------------------------------------------------------------------------
+
+const lastSwept = new Map<string, number>();
+/** How long a customer's line waits before Sol asks the team to reply: time for whoever is on it to answer first. */
+export const REPLY_ASK_AFTER_MINUTES = 10;
+/** How far back an unanswered customer line still raises a request. */
+const REPLY_ASK_DAYS = 30;
+
+/** Sol closes one of his requests himself once it has been dealt with: `by` is who dealt with it, else Sol. */
+async function closeAsk(businessId: string, id: string, by: string): Promise<void> {
+  await query(
+    `update design_deal_lines set ask = jsonb_set(ask, '{done}', $3::jsonb)
+      where business_id = $1 and id = $2 and kind = 'ask' and not (ask ? 'done')`,
+    [businessId, id, JSON.stringify({ by: by.toLowerCase(), at: new Date().toISOString() })],
+  );
+}
+
+/**
+ * Sol's reply and booking requests, by rule (no Sol credit), at most every few minutes a business (`force` for tests):
+ * a deal whose customer's latest proposal-chat line has gone unanswered for `REPLY_ASK_AFTER_MINUTES` gets a Reply needed
+ * request quoting them (once for that run of lines, even if marked done); a sold deal at the Book an installation gate
+ * (approvals through, no install day) gets one Book installation request. Each closes itself once answered or booked.
+ * Answers with how many were written.
+ */
+export async function solAsksOnDeals(businessId: string, force = false, now = new Date()): Promise<number> {
+  const last = lastSwept.get(businessId) ?? 0;
+  if (!force && now.getTime() - last < LOOK_EVERY_MS) return 0;
+  lastSwept.set(businessId, now.getTime());
+  let written = 0;
+
+  // Reply needed: the deals with a customer line in the last month, not lost.
+  const chats = await query<{
+    job: string;
+    from: boolean;
+    text: string;
+    at: string;
+    by: string | null;
+    first: string | null;
+    name: string;
+  }>(
+    `select m.job_id as job, m.from_customer as "from", m.text, ${moment("m.at")} as at, m.by_email as by, c.first_name as first, c.name
+       from design_messages m
+       join design_jobs j on j.business_id = m.business_id and j.id = m.job_id
+       join design_customers c on c.business_id = j.business_id and c.id = j.customer_id
+      where m.business_id = $1 and j.stage <> 'lost'
+        and m.job_id in (select job_id from design_messages where business_id = $1 and from_customer and at > now() - make_interval(days => $2))
+      order by m.at`,
+    [businessId, REPLY_ASK_DAYS],
+  );
+  const replyAsks = await query<{ id: string; job: string; at: string; open: boolean }>(
+    `select id, job_id as job, ${moment("at")} as at, not (ask ? 'done') as open from design_deal_lines
+      where business_id = $1 and kind = 'ask' and ask->>'type' = 'reply'`,
+    [businessId],
+  );
+  const byJob = new Map<string, typeof chats>();
+  for (const m of chats) byJob.set(m.job, [...(byJob.get(m.job) ?? []), m]);
+  for (const [job, lines] of byJob) {
+    const asked = replyAskFor(
+      lines[0].first || lines[0].name.split(/s+/)[0] || "",
+      lines.map((m) => ({ fromCustomer: m.from, text: m.text, at: m.at })),
+    );
+    const mine = replyAsks.filter((a) => a.job === job);
+    if (!asked) {
+      // Answered since: the request closes, by whoever answered.
+      const answeredBy = [...lines].reverse().find((m) => !m.from)?.by ?? SOL_WRITER;
+      for (const a of mine.filter((x) => x.open)) await closeAsk(businessId, a.id, answeredBy);
+      continue;
+    }
+    const firstWaiting = asked.ask.why[0]?.at ?? "";
+    const newest = asked.ask.why.at(-1)?.at ?? "";
+    if (now.getTime() - Date.parse(newest) < REPLY_ASK_AFTER_MINUTES * 60_000 && !force) continue;
+    // Once for this run of their lines: not again while one is open, nor after one raised since they started writing.
+    if (mine.some((a) => a.open || a.at >= firstWaiting)) continue;
+    if (await solPostsOnDeal(businessId, job, { kind: "ask", text: asked.text, ask: asked.ask })) written += 1;
+  }
+
+  // Book installation: sold deals at the booking gate.
+  const sold = await query<{
+    id: string;
+    stage: string;
+    install: string | null;
+    details: Job["details"] | null;
+    won: string | null;
+    first: string | null;
+    name: string;
+  }>(
+    `select j.id, j.stage, to_char(j.install_date, 'YYYY-MM-DD') as install, j.details, ${moment("j.won_at")} as won, c.first_name as first, c.name
+       from design_jobs j join design_customers c on c.business_id = j.business_id and c.id = j.customer_id
+      where j.business_id = $1 and j.stage = any($2)`,
+    [businessId, [...PRE_INSTALL_STAGES]],
+  );
+  const bookAsks = await query<{ id: string; job: string; open: boolean }>(
+    `select id, job_id as job, not (ask ? 'done') as open from design_deal_lines
+      where business_id = $1 and kind = 'ask' and ask->>'type' = 'book'`,
+    [businessId],
+  );
+  const atGate = new Set<string>();
+  for (const j of sold) {
+    const deal = { stage: j.stage as Job["stage"], installDate: j.install, details: j.details ?? {} };
+    if (gateOf(deal) !== "book") continue;
+    atGate.add(j.id);
+    if (bookAsks.some((a) => a.job === j.id)) continue; // one a deal, as the design request
+    const asked = bookAskFor(j.first || j.name.split(/s+/)[0] || "", {
+      wonAt: j.won,
+      preApproval: preApprovalOf(deal).words,
+      solarVic: solarVicOf(deal).words,
+    });
+    if (await solPostsOnDeal(businessId, j.id, { kind: "ask", text: asked.text, ask: asked.ask })) written += 1;
+  }
+  // Booked (or no longer waiting to be): the request closes.
+  for (const a of bookAsks.filter((x) => x.open && !atGate.has(x.job))) await closeAsk(businessId, a.id, SOL_WRITER);
   return written;
 }

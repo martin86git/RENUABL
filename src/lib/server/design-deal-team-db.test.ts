@@ -96,6 +96,44 @@ describe.skipIf(!url)("the team chat on a deal (database)", () => {
     expect(await team.solAsksForDesigns(a, true)).toBe(0);
   });
 
+  it("asks for a reply while the customer waits, once, and closes it when someone answers", async () => {
+    const customerId = (await db.query<{ c: string }>(`select customer_id as c from design_jobs where id = $1`, [dealId]))[0].c;
+    const say = (fromCustomer: boolean, text: string, minsAgo: number) =>
+      db.query(
+        `insert into design_messages (id, business_id, job_id, customer_id, from_customer, text, by_email, at)
+         values ($1,$2,$3,$4,$5,$6,$7, now() - make_interval(mins => $8))`,
+        [db.newId("msg"), a, dealId, customerId, fromCustomer, text, fromCustomer ? null : OWNER, minsAgo],
+      );
+    await say(true, "Does the battery work in a blackout?", 30);
+    expect(await team.solAsksOnDeals(a, true)).toBe(1);
+    expect(await team.solAsksOnDeals(a, true)).toBe(0);
+    const open = () => team.padsFor(a, [dealId]).then((p) => p[dealId].openAsks.filter((x) => x.type === "reply"));
+    expect(await open()).toHaveLength(1);
+    await say(false, "It does, with backup wired in.", 5);
+    await team.solAsksOnDeals(a, true);
+    expect(await open()).toHaveLength(0);
+    const ask = (await team.dealTeam(owner(), dealId)).lines.find((l) => l.ask?.type === "reply");
+    expect(ask?.ask?.done?.by).toBe(OWNER);
+  });
+
+  it("asks for an install day once a sale is through its approvals, and closes it once booked", async () => {
+    await db.query(
+      `update design_jobs set stage = 'won', won_at = now(), details = '{"preApproval":"Approved"}'::jsonb where business_id = $1 and id = $2`,
+      [a, dealId],
+    );
+    expect(await team.solAsksOnDeals(a, true)).toBe(1);
+    expect(await team.solAsksOnDeals(a, true)).toBe(0);
+    const open = () => team.padsFor(a, [dealId]).then((p) => p[dealId].openAsks.filter((x) => x.type === "book"));
+    expect(await open()).toHaveLength(1);
+    await db.query(`update design_jobs set install_date = current_date + 14 where business_id = $1 and id = $2`, [a, dealId]);
+    await team.solAsksOnDeals(a, true);
+    expect(await open()).toHaveLength(0);
+    await db.query(
+      `update design_jobs set stage = 'lead', won_at = null, install_date = null, details = '{}'::jsonb where business_id = $1 and id = $2`,
+      [a, dealId],
+    );
+  });
+
   it("lists a deal's chat for those who follow it, counts what they haven't read, and lets them stop", async () => {
     // The owner follows their own deal; their own lines aren't unread.
     await team.markDealSeen(owner(), dealId);

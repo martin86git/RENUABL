@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { answer, requireMember, viewerOf } from "@/lib/server/design-context";
 import { fireDue } from "@/lib/server/design-sol-agents";
 import { lineUpHellos } from "@/lib/server/design-hello";
-import { solAsksForDesigns } from "@/lib/server/design-deal-team-repo";
+import { solAsksForDesigns, solAsksOnDeals } from "@/lib/server/design-deal-team-repo";
 import { dayDone, dealFeed, exampleCount, feedExtras, markDeal, unmarkDeal } from "@/lib/server/design-feed";
 import { cleanLeadRule, type LaterChoice, type MarkKind } from "@/lib/domain/design/deal-feed";
 import { bookedJobs, loadPrefs, savePrefs } from "@/lib/server/design-after-sale-repo";
@@ -29,6 +29,10 @@ export async function GET(request: Request) {
     // Sol looks over the deals not yet designed whose customers have said what they want, and asks for a design in
     // the deal's team chat (at most every few minutes a business; by rule, no credit).
     await solAsksForDesigns(who.member.businessId).catch((e) => console.error("sol's design requests", e instanceof Error ? e.message : e));
+    // And asks for a reply where a customer is waiting, and for an install day where a sale is ready to book.
+    await solAsksOnDeals(who.member.businessId).catch((e) =>
+      console.error("sol's reply and booking requests", e instanceof Error ? e.message : e),
+    );
     const day = todayInMarket();
     const [deals, extras, examples, today, prefs, booked] = await Promise.all([
       dealFeed(who.member, viewerOf(who.member)),

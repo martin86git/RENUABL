@@ -150,7 +150,14 @@ export function caption(d: FeedDeal, now = new Date()): string {
   const need = needsYou(d, now);
   if (need?.endsWith("waiting on a reply")) return `${name} asked something and hasn't heard back.`;
   const ask = d.team?.openAsks[0];
-  if (ask) return ask.type === "design" ? "Sol has asked the team for a design." : "Sol has asked the team for a hand.";
+  if (ask)
+    return ask.type === "design"
+      ? "Sol has asked the team for a design."
+      : ask.type === "reply"
+        ? `${name} wrote in and hasn't heard back.`
+        : ask.type === "book"
+          ? "Signed and approved. Sol has asked for an install day."
+          : "Sol has asked the team for a hand.";
   if (d.sol && !d.sol.held) return `Sol has a follow-up lined up${d.sol.subject ? `: "${d.sol.subject}"` : ""}.`;
   switch (d.stage) {
     case "lead":
@@ -211,6 +218,9 @@ export function nextMove(d: FeedDeal, now = new Date()): NextMove | null {
     return { kind: "review", label: "Review", why };
   }
   const ask = d.team?.openAsks[0];
+  if (ask?.type === "reply") return { kind: "reply", label: `Reply to ${name}`, why: `${name} wrote in and is waiting on a reply.` };
+  if (ask?.type === "book")
+    return { kind: "book", label: "Book the install", why: "Signed and the approvals are through. It needs an installation day." };
   if (ask?.type === "design" || (d.stage === "lead" && !d.projectId))
     return {
       kind: "design",
