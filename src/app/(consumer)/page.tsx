@@ -3,6 +3,7 @@ import { SalesPage } from "@/components/design/sales-page";
 import { jsonLdHtml, siteJsonLd } from "@/lib/domain/seo";
 import { publicSiteUrl } from "@/lib/domain/site";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { designAccess } from "@/lib/server/design-context";
 import { signedOutSignInPage } from "@/lib/server/design-sign-in-page";
 
@@ -42,15 +43,26 @@ export const metadata: Metadata = {
  * homeowner homepage it replaced is kept at /homeowners, out of search. Everyone sees the page, signed in or not; a
  * business already signed in gets "Open RENUABL" in place of Sign in.
  */
+const FRONT_WAIT_MS = 4_000;
+
+/** What the promise answers, or null if it fails or takes longer than `ms`. */
+function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([p.catch(() => null), new Promise<null>((done) => setTimeout(() => done(null), ms))]);
+}
+
 export default async function HomePage() {
+  // Rendered for each visit, before anything below can swallow Next's signal that the page is dynamic.
+  await connection();
   // A device that signed in at its business's own sign-in page goes back there while signed out (25 Nov 2026).
-  const team = await signedOutSignInPage();
+  // The page never waits more than a few seconds on the database (4 Dec 2026, Martin hit a 504 here): past that it shows
+  // as for someone signed out, which is everything but the Open RENUABL link.
+  const team = await within(signedOutSignInPage(), FRONT_WAIT_MS);
   if (team) redirect(team);
-  const access = await designAccess();
+  const access = await within(designAccess(), FRONT_WAIT_MS);
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(siteJsonLd(publicSiteUrl())) }} />
-      <SalesPage signedIn={access.state === "ready"} />
+      <SalesPage signedIn={access?.state === "ready"} />
     </>
   );
 }
