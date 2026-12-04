@@ -55,6 +55,7 @@ import { ReminderCard, goWhereAsked, openSolPage } from "./sol-chat";
 import { SolChartView, SolDiagramView } from "./sol-visuals";
 import { SolDraftCard, type DraftAsEdited } from "./sol-draft-card";
 import { MeetingCard } from "./meeting-card";
+import { SolMoveCard } from "./sol-move-card";
 import { PATHS } from "./design-shell";
 import { NextCard, Numbers, useNextUp } from "./canvas-pad";
 import { DealFeed } from "./deal-feed";
@@ -124,7 +125,7 @@ type TodayAnswer = {
   designs?: SolDesignShown[];
   again?: boolean;
   goTo?: SolGoTo;
-  with?: Pick<SolTurn, "charts" | "diagrams" | "drafts" | "meeting" | "reminder" | "portal">;
+  with?: Pick<SolTurn, "charts" | "diagrams" | "drafts" | "meeting" | "move" | "reminder" | "portal">;
 };
 
 /** Today's own room in the member's conversation with Sol. */
@@ -141,7 +142,8 @@ function todayAnswer(state: SolState): TodayAnswer {
 
 /** One answer of his as Today shows it. */
 function answerOf(last: SolTurn | undefined): TodayAnswer {
-  const extra = last?.charts?.length || last?.diagrams?.length || last?.drafts?.length || last?.meeting || last?.reminder || last?.portal;
+  const extra =
+    last?.charts?.length || last?.diagrams?.length || last?.drafts?.length || last?.meeting || last?.move || last?.reminder || last?.portal;
   return {
     text: last?.text ?? "Done.",
     ...(last && extra
@@ -151,6 +153,7 @@ function answerOf(last: SolTurn | undefined): TodayAnswer {
             diagrams: last.diagrams,
             drafts: last.drafts,
             meeting: last.meeting,
+            move: last.move,
             reminder: last.reminder,
             portal: last.portal,
           },
@@ -582,6 +585,7 @@ export function TodayPad(props: {
                               <SolDraftCard key={k} draft={d} onOpen={openDraft} />
                             ))}
                             {t.a.with.meeting && <MeetingCard id={t.a.with.meeting} />}
+                            {t.a.with.move && <SolMoveCard id={t.a.with.move} />}
                             {t.a.with.reminder && (
                               <ReminderCard
                                 ask={t.a.with.reminder}

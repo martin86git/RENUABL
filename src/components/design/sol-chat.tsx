@@ -67,6 +67,7 @@ import { FileTiles, filesFromPaste, fitForSol } from "./sol-attach";
 import { SolChartView, SolDiagramView } from "./sol-visuals";
 import { SolDraftCard, type DraftAsEdited } from "./sol-draft-card";
 import { MeetingCard } from "./meeting-card";
+import { SolMoveCard } from "./sol-move-card";
 import { LearnCard, SolInduction } from "./sol-induction";
 import { SolDesignView } from "./sol-design-view";
 import { SolText, type OnAnswer, type OnPick } from "./sol-text";
@@ -682,6 +683,7 @@ export function SolChat({
               <SolDraftCard key={k} draft={d} onOpen={openDraft} />
             ))}
             {t.meeting && <MeetingCard id={t.meeting} />}
+            {t.move && <SolMoveCard id={t.move} />}
             {t.role === "sol" && t.learn && <LearnCard turn={t} run={runFor} />}
             {t.reminder && (
               <ReminderCard
