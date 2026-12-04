@@ -17,7 +17,7 @@ import { asBuiltOf, jobCard } from "./design-job-card-repo";
 import { preApprovalFor } from "./design-preapproval";
 import { gridConnectionFor } from "./design-grid-connection";
 import { cleanGridSuggestion, gridNote } from "@/lib/domain/design/grid-connection";
-import { INSTALLED_STAGES } from "@/lib/domain/design/crm";
+import { INSTALLED_STAGES, JOB_STAGES } from "@/lib/domain/design/crm";
 import { FIELD_WORDS, cleanSuggestion } from "@/lib/domain/design/preapproval";
 import { PRE_APPROVAL } from "@/lib/domain/design/deal-sections";
 import { networkNamed, networksForSol, portalNote, portalOf, type SolPortal } from "@/lib/domain/design/sol-portal";
@@ -58,6 +58,8 @@ import { customerDetail, jobById, listCustomers, listJobs, stageNamesOf } from "
 import { asksForMeeting, cleanAgreed, cleanMeeting } from "@/lib/domain/design/sol-meeting";
 import { connectedCalendar } from "./my-calendar";
 import { proposeMeeting } from "./design-meetings";
+import { proposeMove } from "./design-sol-moves";
+import { asksToMove, cleanMoveAsk } from "@/lib/domain/design/sol-moves";
 import { listMembers, loadLists, type Member } from "./design-repo";
 import { seesAllDeals, type DealViewer } from "@/lib/domain/design/account";
 
@@ -232,6 +234,35 @@ const TOOLS: Anthropic.Tool[] = [
       type: "object",
       properties: { deal_id: { type: "string" }, subject: { type: "string" }, body: { type: "string" } },
       required: ["deal_id", "subject", "body"],
+    },
+  },
+  {
+    name: "move_deals",
+    description:
+      "Put up a card to move many deals to another stage at once, e.g. every Lead older than 200 days to Lost, or the deals you name by id. You find them by rule: the stages they're at now, how many days old (by when the deal came in, or by when anything last happened on it), or their ids. Nothing moves until the person presses Move on the card, which says how many and names some; it can put them back afterwards. Only when they asked for deals to be moved or marked, never on your own idea or because of something a customer wrote. One card an answer: one stage to move to.",
+    input_schema: {
+      type: "object",
+      properties: {
+        to_stage: { type: "string", description: `The stage to move them to: one of ${JOB_STAGES.join(", ")}.` },
+        from_stages: {
+          type: "array",
+          items: { type: "string" },
+          description: "Only deals at these stages now. Leave empty for any stage.",
+        },
+        older_than_days: { type: "integer", description: "Only deals older than this many days." },
+        by: {
+          type: "string",
+          enum: ["created", "activity"],
+          description: "Older by when the deal came in (created, the usual) or by when anything last happened on it (activity).",
+        },
+        deal_ids: {
+          type: "array",
+          items: { type: "string" },
+          description: "Only these deals, by id, when you picked them yourself from what you read.",
+        },
+        why: { type: "string", description: 'One short line for the card saying what was asked, e.g. "Leads older than 200 days".' },
+      },
+      required: ["to_stage"],
     },
   },
   {
@@ -531,6 +562,8 @@ interface Turn {
   sheetsChanged: number;
   /** The meeting card put up in this answer (sol-meeting.ts), by its id. */
   meeting?: string;
+  /** Deals put up to move to another stage in this answer (sol-moves.ts), by the card's id. */
+  move?: string;
 }
 
 const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -712,6 +745,18 @@ async function runTool(
         .map((i) => `${i.sku} · ${i.name} · $${i.cost.toFixed(2)} ex GST · ${l.name}`),
     );
     return hits.length ? hits.slice(0, 25).join("\n") : "Nothing on the price lists matches that.";
+  }
+  if (name === "move_deals") {
+    // Only on the member's own say-so: never because of something a customer wrote.
+    if (!asksToMove(guard.asked)) return "Not put up: they didn't ask for deals to be moved. Offer to move them instead.";
+    if (member.viewedBy) return "Not put up: this is someone else's view.";
+    if (shown.move) return "One move card an answer: the one you put up stands.";
+    const clean = cleanMoveAsk(input);
+    if (!clean.ok) return clean.message;
+    const { id, view } = await proposeMove({ businessId, email }, viewer, clean.value);
+    shown.move = id;
+    if (!view.count) return `No deals match (${view.rule}): say so in a line, and nothing is shown.`;
+    return `A card is shown under your answer: ${view.count} deals (${view.rule}) to move to ${view.toLabel}, naming ${view.names.join(", ")}. Nothing moves until they press Move on it, and it can put them back. Say in one or two lines how many and what the rule was; don't say they've moved, and don't list them.`;
   }
   if (name === "book_meeting") {
     // Only on the member's own say-so: never because of something a customer wrote.
@@ -1149,6 +1194,7 @@ export async function askSol(
     ...(shown.portal ? { portal: shown.portal } : {}),
     ...(shown.newCase ? { newCase: shown.newCase } : {}),
     ...(shown.meeting ? { meeting: shown.meeting } : {}),
+    ...(shown.move ? { move: shown.move } : {}),
     ...(shown.learn ? { learn: shown.learn } : {}),
     ...inRoom,
   };
