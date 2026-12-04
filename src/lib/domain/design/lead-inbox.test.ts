@@ -243,3 +243,11 @@ describe("lead senders, never-a-lead senders and subject words (2 Dec 2026, Mart
     expect(checkDue("2026-12-02T09:00:00Z", t("2026-12-03T07:00:00Z"), at)).toBe(true);
   });
 });
+
+describe("a plain-text copy carrying a stylesheet", () => {
+  it("is read from the HTML instead", async () => {
+    const { brokenText } = await import("./lead-inbox");
+    expect(brokenText("#emailcontent > p:first-of-type {margin-top: 25px}\n.void {\nmargin: 0;\n}")).toBe(true);
+    expect(brokenText("Name: Peter\nAddress: 9 Mikkell Ct\nPakenham VIC 3810")).toBe(false);
+  });
+});

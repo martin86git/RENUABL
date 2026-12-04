@@ -272,6 +272,14 @@ export function htmlWords(html: string): string {
     .replace(/&#39;/g, "'");
 }
 
+/**
+ * A plain-text copy not worth reading (4 Dec 2026: SolarQuotes' carries its stylesheet and joins the address's
+ * lines, "9 Mikkell CtPakenham VIC 3810Australia"), so the HTML copy is read instead.
+ */
+export function brokenText(text: string): boolean {
+  return /[#.@][\w-][^{}\n]*\{[^}]*\b(margin|padding|font|color|display|width)\s*:/i.test(text);
+}
+
 /** Tidies an email's words: no control characters, runs of blank lines and spaces closed up, cut to `max`. */
 export function tidyWords(text: string, max = WORDS_MAX): string {
   return text
@@ -288,7 +296,8 @@ export function tidyWords(text: string, max = WORDS_MAX): string {
 export function readLeadEmail(m: { id: string; threadId: string; internalDate?: string; snippet?: string; payload?: MailPart }): LeadEmail {
   const payload = m.payload ?? {};
   const parts = partsOf(payload);
-  const words = parts.text ? decode(parts.text) : parts.html ? htmlWords(decode(parts.html)) : (m.snippet ?? "");
+  const text = parts.text ? decode(parts.text) : "";
+  const words = text && !(parts.html && brokenText(text)) ? text : parts.html ? htmlWords(decode(parts.html)) : text || (m.snippet ?? "");
   const reply = headerOf(payload, "Reply-To");
   const replyTo = reply ? parseFrom(reply.split(",")[0] ?? "") : null;
   return {

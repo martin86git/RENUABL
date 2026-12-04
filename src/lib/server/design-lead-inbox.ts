@@ -5,6 +5,7 @@
  * (/api/cron/sol-outbox) and on demand from Settings → CRM → Lead inbox. Under the tenant rule: business id first.
  * Nothing here writes to HubSpot.
  */
+import { placeMatchesWritten } from "@/lib/domain/design/lead-address";
 import { randomBytes } from "node:crypto";
 import { LAUNCH_MARKET, todayInMarket } from "@/lib/domain/market";
 import { cleanCustomerInput } from "@/lib/domain/design/crm";
@@ -249,17 +250,20 @@ export async function knownCustomer(
   return { id, open: Number(open[0]?.n ?? 0) > 0 };
 }
 
-/** The address found on the map (Google Places), for Sol · Leads' hello; null when there's no key or no match. */
+/** The address found on the map (Google Places), for Sol · Leads' hello; null when there's no key or nothing agrees with what was written. */
 export async function placeOf(address: string): Promise<{ address: string; lat: number; lng: number } | null> {
   const key = process.env.GOOGLE_MAPS_API_KEY?.trim();
   if (!key || address.length < 8) return null;
   try {
     const token = randomBytes(16).toString("hex");
-    const first = (await autocomplete(address, token, key))[0];
-    if (!first) return null;
-    const a = await placeAddress(first.id, token, key);
-    if (!a || a.lat === undefined || a.lng === undefined) return null;
-    return { address: `${a.line}, ${a.suburb} ${a.state} ${a.postcode}`.trim(), lat: a.lat, lng: a.lng };
+    // Only a suggestion that agrees with what was written (postcode or suburb, and house number); Google's
+    // first guess can be a street of a similar name in another town.
+    for (const s of (await autocomplete(address, token, key)).slice(0, 3)) {
+      const a = await placeAddress(s.id, token, key);
+      if (!a || a.lat === undefined || a.lng === undefined || !placeMatchesWritten(address, a)) continue;
+      return { address: `${a.line}, ${a.suburb} ${a.state} ${a.postcode}`.trim(), lat: a.lat, lng: a.lng };
+    }
+    return null;
   } catch {
     return null;
   }
