@@ -251,3 +251,16 @@ describe("a plain-text copy carrying a stylesheet", () => {
     expect(brokenText("Name: Peter\nAddress: 9 Mikkell Ct\nPakenham VIC 3810")).toBe(false);
   });
 });
+
+describe("stylesheet rules in an email's words", () => {
+  it("are taken out, the lead's details kept", async () => {
+    const { withoutCss } = await import("./lead-inbox");
+    const css =
+      "#emailcontent > p:first-of-type {margin-top: 25px}\n.void {\nmargin: 0;\npadding: 0;\n}\n\n@media only screen and (max-width: 600px) {\nbody {\nbackground-color: #F3F4F6 !important;\n}\n\n.m-left {\ntext-align: left !important;\n}\n}\nName: Peter Kinsella\nAddress: 9 Mikkell Ct, Pakenham VIC 3810";
+    const out = withoutCss(css);
+    expect(out).not.toMatch(/margin|@media|!important|\{|\}/);
+    expect(out).toContain("Name: Peter Kinsella");
+    expect(out).toContain("9 Mikkell Ct, Pakenham VIC 3810");
+    expect(withoutCss("Hi, my roof faces north {roughly}. Call me.")).toBe("Hi, my roof faces north {roughly}. Call me.");
+  });
+});

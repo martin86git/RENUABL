@@ -280,6 +280,22 @@ export function brokenText(text: string): boolean {
   return /[#.@][\w-][^{}\n]*\{[^}]*\b(margin|padding|font|color|display|width)\s*:/i.test(text);
 }
 
+/**
+ * Takes stylesheet rules out of an email's words ("@media … { body { … } }", ".void { margin: 0; }"), left there
+ * when a copy carries its CSS as text, so neither Sol nor the deal's note sees them.
+ */
+export function withoutCss(text: string): string {
+  let out = text;
+  for (let i = 0; i < 3; i++) {
+    // Innermost blocks first, so a rule inside @media goes before the @media around it.
+    out = out.replace(/(^|\n)[^\n{}]*\{[^{}]*\}/g, (all, start: string) => {
+      const body = all.slice(all.indexOf("{"));
+      return /:\s*[^;{}]+;?|^\{\s*\}$/.test(body) ? start : all;
+    });
+  }
+  return out.replace(/^\s*\}\s*$/gm, "");
+}
+
 /** Tidies an email's words: no control characters, runs of blank lines and spaces closed up, cut to `max`. */
 export function tidyWords(text: string, max = WORDS_MAX): string {
   return text
@@ -307,7 +323,7 @@ export function readLeadEmail(m: { id: string; threadId: string; internalDate?: 
     replyTo: replyTo && replyTo.email.includes("@") && !isAutomated(replyTo.email) ? replyTo : null,
     subject: tidyWords(headerOf(payload, "Subject"), 200) || "(no subject)",
     at: new Date(Number(m.internalDate ?? 0) || Date.now()).toISOString(),
-    words: tidyWords(words),
+    words: tidyWords(withoutCss(words)),
   };
 }
 
