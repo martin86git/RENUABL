@@ -942,7 +942,14 @@ button.team-flash:not([aria-pressed="true"]) {
 /* A lifted card sits on the mist with a soft shadow and a faint light top edge. */
 .sol-ground .rounded-2xl.bg-surface,
 .sol-ground .rounded-xl.bg-surface {
-  box-shadow: 0 1px 2px rgb(20 22 26 / 0.04);
+  /* Kept with the card's own outline (4 Dec 2026, Martin: "cards dont have their outline"): a plain box-shadow here
+     replaced Tailwind's ring, which is a box-shadow too, so white cards on the white ground lost their edge. */
+  box-shadow:
+    var(--tw-inset-shadow),
+    var(--tw-inset-ring-shadow),
+    var(--tw-ring-offset-shadow),
+    var(--tw-ring-shadow),
+    0 1px 2px rgb(20 22 26 / 0.04);
 }
 /* A choice inside a card (Sol's induction and learning cards) is a darker well, not the card's own grey (20 Nov 2026,
    Martin: "the card and options shouldnt all be the same graphite color"); lit orange on hover. */
@@ -2806,6 +2813,10 @@ html.studio-dark .sol-ground {
 html.studio-dark .sol-ground .rounded-2xl.bg-surface,
 html.studio-dark .sol-ground .rounded-xl.bg-surface {
   box-shadow:
+    var(--tw-inset-shadow),
+    var(--tw-inset-ring-shadow),
+    var(--tw-ring-offset-shadow),
+    var(--tw-ring-shadow),
     inset 0 1px 0 rgb(255 255 255 / 0.08),
     0 6px 18px -10px rgb(0 0 0 / 0.5);
 }
