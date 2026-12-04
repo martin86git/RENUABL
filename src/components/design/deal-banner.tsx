@@ -92,7 +92,6 @@ export function DealBanner({
   const stageWords = useDealStageLabel();
   // On a phone the roof is a strip; a tap opens it tall to look at the layout, and the design from there (21 Nov 2026).
   const [roofOpen, setRoofOpen] = useState(false);
-  const placed = job.lat !== null && job.lng !== null;
   const [drawing, setDrawing] = useState<JobDrawing | null>(null);
   useEffect(() => {
     if (!job.projectId) return;
@@ -105,9 +104,7 @@ export function DealBanner({
     };
   }, [job.id, job.projectId, designVersion]);
 
-  const picture = placed
-    ? `/api/design/roof?lat=${job.lat!.toFixed(6)}&lng=${job.lng!.toFixed(6)}&size=${ROOF_IMAGE.width}x${ROOF_IMAGE.height}`
-    : null;
+  const picture = roofPicture(job, designVersion);
   const where = job.address || customer.address;
 
   return (
@@ -252,11 +249,14 @@ export function DealBanner({
   );
 }
 
-/** The roof picture from above, or null with no place on the map. */
-function roofPicture(job: Job): string | null {
-  return job.lat !== null && job.lng !== null
-    ? `/api/design/roof?lat=${job.lat.toFixed(6)}&lng=${job.lng.toFixed(6)}&size=${ROOF_IMAGE.width}x${ROOF_IMAGE.height}`
-    : null;
+/**
+ * The roof picture from above, or null with no place on the map: the deal's own (4 Dec 2026, Martin), the Nearmap
+ * capture its design is drawn on when that is the picture in use, else Google's. `v` reads it again after a save.
+ */
+function roofPicture(job: Job, v = 0): string | null {
+  if (job.lat === null || job.lng === null) return null;
+  const at = `${job.lat.toFixed(6)},${job.lng.toFixed(6)}`;
+  return `/api/design/jobs/${job.id}/roof?at=${at}&d=${job.projectId ?? ""}&v=${v}-${encodeURIComponent(job.updatedAt)}`;
 }
 
 /** The deal's design as drawn on its roof (the design signed for, else the primary), read again when it is saved. */
