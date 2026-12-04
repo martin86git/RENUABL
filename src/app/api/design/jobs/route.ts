@@ -2,6 +2,8 @@ import { JOBS_FULL, cleanJobInput } from "@/lib/domain/design/crm";
 import { answer, readBody, requireMember, viewerOf } from "@/lib/server/design-context";
 import { LIST_PAGE, createJob, customerById, listJobs, pageOf, setJobOwner } from "@/lib/server/design-crm-repo";
 import { mayOwnDeals } from "@/lib/server/design-repo";
+import { placeUnplacedDeals } from "@/lib/server/design-auto-place";
+import { after } from "next/server";
 
 /**
  * GET ?page=n: the business's jobs, the most recently changed first, each with its customer's name, `LIST_PAGE` at a
@@ -13,6 +15,10 @@ export async function GET(request: Request) {
     if ("refuse" in who) return who.refuse;
     const page = pageOf(request);
     const jobs = await listJobs(who.member.businessId, viewerOf(who.member), { offset: page * LIST_PAGE, limit: LIST_PAGE + 1 });
+    // Deals with an address but no place on the map are found on it after the answer, a few at a time.
+    const businessId = who.member.businessId;
+    if (!who.member.viewedBy && jobs.some((j) => (j.lat === null || j.lng === null) && j.address.trim()))
+      after(() => placeUnplacedDeals(businessId, { max: 15 }));
     return Response.json({ ok: true, jobs: jobs.slice(0, LIST_PAGE), more: jobs.length > LIST_PAGE });
   });
 }

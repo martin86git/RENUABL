@@ -3,6 +3,7 @@ import { typedFields } from "@/lib/domain/design/deal-sections";
 import { loadPrefs } from "@/lib/server/design-after-sale-repo";
 import { answer, readBody, requireMember, viewerOf } from "@/lib/server/design-context";
 import { mayOwnDeals } from "@/lib/server/design-repo";
+import { placeUnplacedDeals } from "@/lib/server/design-auto-place";
 import { deleteJob, jobById, joinNearbyDesign, listOwnStages, setJobOwner, updateJob } from "@/lib/server/design-crm-repo";
 
 const validId = (id: string) => /^job_[a-f0-9]{8,64}$/.test(id);
@@ -17,6 +18,12 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/design/jobs
     if ("refuse" in who) return who.refuse;
     // A deal the member doesn't see (someone else's, when they don't see every deal) answers as if it weren't there.
     let found = validId(id) ? await jobById(who.member.businessId, id, viewerOf(who.member)) : null;
+    // An address with no place on the map (brought in from HubSpot, a sheet, typed as text) is found on the map now,
+    // once, so the roof shows.
+    if (found && (found.job.lat === null || found.job.lng === null) && found.job.address.trim() && !who.member.viewedBy) {
+      if (await placeUnplacedDeals(who.member.businessId, { jobId: id, max: 1, by: who.member.email }))
+        found = (await jobById(who.member.businessId, id, viewerOf(who.member))) ?? found;
+    }
     // A deal with no design yet looks for one of the same home drawn a few metres off (an imported deal's place).
     if (found && !found.job.projectId && found.job.lat !== null && !who.member.viewedBy) {
       await joinNearbyDesign(who.member.businessId, id, who.member.email);
