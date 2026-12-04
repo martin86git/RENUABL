@@ -35,9 +35,14 @@ import {
   checkHubSpot,
   lookAtHubSpot,
   loseOldHubSpot,
+  copyPrimeroNext,
   oldHubSpotDeals,
+  primeroCopyState,
+  retryPrimeroFailed,
   type HubSpotLookView,
+  type PrimeroCopyView,
 } from "@/lib/services/hubspot-import";
+import { COPY_WORDS, countsWords, type CopyCounts } from "@/lib/domain/design/primero-proposals";
 import { PATHS, ui } from "./design-shell";
 
 type Run = {
@@ -268,6 +273,7 @@ export function HubSpotImportSettings() {
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">{HUBSPOT_WORDS.intro}</p>
 
       <OldDealsCard />
+      <PrimeroProposalsCard />
 
       <div className="mt-6 rounded-2xl border border-line bg-surface p-5">
         <p className="flex items-center gap-2 text-[15px] font-medium text-ink">
@@ -750,6 +756,97 @@ function OldDealsCard() {
         </div>
       )}
       {said && <p className="mt-3 text-sm text-positive">{said}</p>}
+      {problem && (
+        <p className="mt-3 text-sm text-ink" role="alert">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Primero's proposals copied into the Attachments of the deals brought in from HubSpot (primero-proposals.ts): shown
+ * only to Primero's own business. Works through every deal a few at a time, with Stop and Carry on.
+ */
+function PrimeroProposalsCard() {
+  const [view, setView] = useState<PrimeroCopyView | null>(null);
+  const [counts, setCounts] = useState<CopyCounts | null>(null);
+  const [running, setRunning] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const stop = useRef(false);
+
+  useEffect(() => {
+    void primeroCopyState().then((res) => {
+      if (!res.ok) return;
+      setView(res);
+      setCounts(res.counts);
+    });
+  }, []);
+
+  if (!view?.primero) return null;
+
+  const go = async () => {
+    stop.current = false;
+    setRunning(true);
+    setProblem(null);
+    for (;;) {
+      const res = await copyPrimeroNext();
+      if (!res.ok) {
+        setProblem(res.message);
+        break;
+      }
+      setCounts(res.counts);
+      if (!res.done.length || stop.current) break;
+    }
+    setRunning(false);
+  };
+  const retry = async () => {
+    const res = await retryPrimeroFailed();
+    if (!res.ok) return setProblem(res.message);
+    setCounts(res.counts);
+  };
+
+  const share = counts && counts.total ? Math.round(((counts.total - counts.left) / counts.total) * 100) : 0;
+  return (
+    <div className="mt-6 rounded-2xl border border-line bg-surface p-5" data-primero-copy>
+      <p className="text-[15px] font-medium text-ink">Primero&apos;s proposals</p>
+      <p className="mt-1 text-sm text-ink-2">
+        Copies each deal&apos;s proposal from the Primero app into its Attachments: the copy the customer signed where they signed, else the
+        proposal that was out. Deals are matched by their HubSpot deal, and only when the customer&apos;s email agrees. Each deal is asked
+        for once, so you can stop and carry on.
+      </p>
+      {!view.on ? (
+        <p className="mt-3 text-sm text-ink">{COPY_WORDS.off}</p>
+      ) : (
+        <>
+          {counts && (
+            <div className="mt-3" aria-live="polite">
+              <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
+                <div className="h-full rounded-full bg-sun-line transition-[width]" style={{ width: `${share}%` }} />
+              </div>
+              <p className="mt-2 text-sm text-ink-2">{countsWords(counts)}</p>
+            </div>
+          )}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {running ? (
+              <button type="button" className={ui.quiet} onClick={() => (stop.current = true)}>
+                <Loader2 className="mr-1.5 inline size-4 animate-spin" aria-hidden />
+                Stop
+              </button>
+            ) : (
+              <button type="button" className={ui.primary} disabled={!counts?.left} onClick={() => void go()}>
+                {counts && counts.left < counts.total ? "Carry on" : "Copy Primero's proposals"}
+              </button>
+            )}
+            {!running && counts && counts.failed > 0 && (
+              <button type="button" className={ui.quiet} onClick={() => void retry()}>
+                Try the {counts.failed.toLocaleString("en-AU")} that couldn&apos;t be made again
+              </button>
+            )}
+          </div>
+        </>
+      )}
       {problem && (
         <p className="mt-3 text-sm text-ink" role="alert">
           {problem}

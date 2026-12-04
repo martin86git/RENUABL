@@ -11,6 +11,7 @@ import type {
   HubSpotMap,
   OldDeals,
 } from "@/lib/domain/design/hubspot-import";
+import type { CopyCounts, CopyOutcome } from "@/lib/domain/design/primero-proposals";
 import { ask } from "./crm";
 
 export interface HubSpotLookView {
@@ -42,3 +43,23 @@ export const oldHubSpotDeals = (months: number) =>
 /** Moves those deals to Lost. */
 export const loseOldHubSpot = (months: number) =>
   ask<{ moved: number; months: number }>("/api/design/hubspot", { method: "POST", body: { do: "old-lost", months } });
+
+export interface PrimeroCopyView {
+  on: boolean;
+  primero: boolean;
+  counts: CopyCounts | null;
+}
+
+/** Where copying Primero's proposals onto the HubSpot deals stands. */
+export const primeroCopyState = () => ask<PrimeroCopyView>("/api/design/hubspot/primero");
+
+/** Copies the next few of Primero's proposals onto their deals. */
+export const copyPrimeroNext = () =>
+  ask<{ done: { ref: string; outcome: CopyOutcome }[]; counts: CopyCounts }>("/api/design/hubspot/primero", {
+    method: "POST",
+    body: { do: "next" },
+  });
+
+/** Lets the ones that couldn't be made be asked again. */
+export const retryPrimeroFailed = () =>
+  ask<{ counts: CopyCounts }>("/api/design/hubspot/primero", { method: "POST", body: { do: "retry" } });
