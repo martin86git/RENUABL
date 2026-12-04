@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
-import { FileText, Paperclip, Plus, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { FileText, Image as ImageIcon, Paperclip, Plus, X } from "lucide-react";
 import { MAX_FILE_CHARS, MAX_FILES, SOL_FILE_TYPES, type SolFile } from "@/lib/domain/design/sol";
 
 function base64Of(f: File): Promise<string> {
@@ -213,6 +214,70 @@ export function FileTiles({
         <FileTile key={`${f.name}-${f.size}-${i}`} file={f} onRemove={() => onRemove(i)} />
       ))}
       {problem && <span className="text-xs text-danger">{problem}</span>}
+    </div>
+  );
+}
+
+/**
+ * The files on a message already sent, over its words (4 Dec 2026, Martin: "it should show the attachment"): a picture as
+ * its thumbnail (pressed, it opens larger), a PDF or a picture with no thumbnail as a tile with its name.
+ */
+export type SentFile = { name: string; type: string; src?: string };
+
+export function SentFiles({ files }: { files: readonly SentFile[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const shut = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
+    window.addEventListener("keydown", shut);
+    return () => window.removeEventListener("keydown", shut);
+  }, [open]);
+  if (!files.length) return null;
+  return (
+    <div className="flex max-w-[85%] flex-wrap justify-end gap-2">
+      {files.map((f, i) =>
+        f.src ? (
+          <button
+            key={`${f.name}-${i}`}
+            type="button"
+            onClick={() => setOpen(f.src!)}
+            title={f.name}
+            aria-label={`Open ${f.name}`}
+            className="overflow-hidden rounded-2xl ring-1 ring-line transition hover:ring-line-strong"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- a thumbnail kept with the message, never from the web */}
+            <img src={f.src} alt={f.name} className="block max-h-40 max-w-[14rem] object-cover" />
+          </button>
+        ) : (
+          <span
+            key={`${f.name}-${i}`}
+            title={f.name}
+            className="flex h-12 max-w-[14rem] items-center gap-2 rounded-xl bg-surface px-2.5 text-xs text-ink ring-1 ring-line"
+          >
+            <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-sun-line">
+              {f.type.startsWith("image/") ? <ImageIcon className="size-3.5" aria-hidden /> : <FileText className="size-3.5" aria-hidden />}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate font-medium">{f.name}</span>
+              <span className="block text-[10px] uppercase tracking-[0.1em] text-muted">{f.type.split("/")[1] ?? "file"}</span>
+            </span>
+          </span>
+        ),
+      )}
+      {open &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-label="Attachment"
+            onClick={() => setOpen(null)}
+
+            className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 p-6"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- a thumbnail kept with the message, never from the web */}
+            <img src={open} alt="" className="max-h-full min-w-[min(28rem,90vw)] max-w-full rounded-xl shadow-2xl" />
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

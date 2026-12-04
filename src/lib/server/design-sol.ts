@@ -50,7 +50,32 @@ import {
   type SolState,
   type SolTurn,
   type WhenChoice,
+  THUMB_MAX,
+  NOTHING_TYPED,
+  type SolAttached,
 } from "@/lib/domain/design/sol";
+import sharp from "sharp";
+
+/** What the chat keeps of each file on a message: its name and kind, a picture also as a small JPEG (never the file). */
+async function attachedFor(files: readonly SolFile[]): Promise<SolAttached[]> {
+  return Promise.all(
+    files.map(async (f): Promise<SolAttached> => {
+      if (f.type === "application/pdf") return { name: f.name, type: f.type };
+      try {
+        const jpeg = await sharp(Buffer.from(f.data, "base64"), { animated: false })
+          .rotate()
+          .resize(320, 320, { fit: "inside", withoutEnlargement: true })
+          .flatten({ background: "#ffffff" })
+          .jpeg({ quality: 72 })
+          .toBuffer();
+        const thumb = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
+        return { name: f.name, type: f.type, ...(thumb.length <= THUMB_MAX ? { thumb } : {}) };
+      } catch {
+        return { name: f.name, type: f.type };
+      }
+    }),
+  );
+}
 import { todayInMarket } from "@/lib/domain/market";
 import { redactSecrets } from "./bill-reader";
 import { viewerOf } from "./design-context";
@@ -971,11 +996,19 @@ export async function askSol(
 ): Promise<SolState> {
   const { businessId, email } = member;
   const named = said.files.map((f) => f.name);
-  const text = (said.text || "Here's what I've attached.") + (named.length ? `\n(Attached: ${named.join(", ")})` : "");
+  const text = (said.text || NOTHING_TYPED) + (named.length ? `\n(Attached: ${named.join(", ")})` : "");
   const asked = new Date().toISOString();
   const shortLine = cleanShown(said.shown);
   const inRoom = said.room ? { room: said.room } : {};
-  const you: SolTurn = { role: "you", text, at: asked, ...(shortLine ? { shown: shortLine } : {}), ...inRoom };
+  const attached = said.files.length ? await attachedFor(said.files) : [];
+  const you: SolTurn = {
+    role: "you",
+    text,
+    at: asked,
+    ...(shortLine ? { shown: shortLine } : {}),
+    ...inRoom,
+    ...(attached.length ? { attached } : {}),
+  };
   // Asked again with no answer to come: the old answer stays, and only why is said under it.
   const asItWas = (why: string) =>
     said.retry

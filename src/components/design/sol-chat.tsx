@@ -25,6 +25,9 @@ import {
   typingDeal,
   whenChoices,
   withoutAttachedNote,
+  attachedOf,
+  NOTHING_TYPED,
+  type SolAttached,
   withoutLastExchange,
   type SolFile,
   type SolReminderAsk,
@@ -63,7 +66,7 @@ import { SolKnows } from "./sol-knows";
 import { SolStart } from "./sol-start";
 import { useDesignAccount } from "./design-account";
 import { SolThinking, SolWorking } from "./sol-thinking";
-import { FileTiles, filesFromPaste, fitForSol } from "./sol-attach";
+import { FileTiles, SentFiles, filesFromPaste, fitForSol } from "./sol-attach";
 import { SolChartView, SolDiagramView } from "./sol-visuals";
 import { SolDraftCard, type DraftAsEdited } from "./sol-draft-card";
 import { MeetingCard } from "./meeting-card";
@@ -238,6 +241,13 @@ export function SolChat({
   }, [files]);
   const [fileProblem, setFileProblem] = useState("");
   const [pending, setPending] = useState<string | null>(null);
+  // The files on the message on its way, as previews in the page, until Sol has it and the kept turn shows them.
+  const [pendingFiles, setPendingFiles] = useState<{ name: string; type: string; src?: string }[]>([]);
+  const showFiles = (list: readonly File[]) =>
+    setPendingFiles((was) => {
+      for (const f of was) if (f.src) URL.revokeObjectURL(f.src);
+      return list.map((f) => ({ name: f.name, type: f.type, src: f.type.startsWith("image/") ? URL.createObjectURL(f) : undefined }));
+    });
   const [busy, setBusy] = useState(false);
   // Follow-ups typed while he answers (19 Nov 2026, Martin: "pressing enter in the text box results in nothing"): they
   // wait in the chat and go to him together as soon as his answer is in.
@@ -397,9 +407,11 @@ export function SolChat({
     }
     setDealAt(null);
     setBusy(true);
-    setPending((shown || said) + (sending.length ? `${said ? "\n" : ""}(Attached: ${sending.map((f) => f.name).join(", ")})` : ""));
+    setPending(shown || said);
+    showFiles(sending);
     const next = await runFor(askSol(said, encoded, side && seePage ? currentPageContext(pageName) : null, deep, shown));
     setPending(null);
+    showFiles([]);
     setBusy(false);
     if (next) {
       void run(solSeen());
@@ -556,7 +568,7 @@ export function SolChat({
           renderTurns={(past) =>
             past.map((t, i) => (
               <div key={`${t.at}-${i}`} className="space-y-2">
-                <Bubble you={t.role === "you"} text={t.shown || t.text} at={t.at} />
+                <Bubble you={t.role === "you"} text={t.shown || t.text} at={t.at} attached={t.attached} />
                 {t.role === "sol" && t.sources?.length ? <SolSources sources={t.sources} remembered={t.remembered} /> : null}
                 {t.charts?.map((c, k) => (
                   <SolChartView key={k} chart={c} />
@@ -640,6 +652,7 @@ export function SolChat({
               you={t.role === "you"}
               text={t.shown || t.text}
               at={t.at}
+              attached={t.attached}
               onAnswer={t.role === "sol" && !busy ? answer : undefined}
               // A row of his answer taken up in one press (15 Nov 2026, Martin: "be able to click for an outcome").
               onPick={t.role === "sol" && !busy ? (item) => void send(`Let's work on this one: ${item}`) : undefined}
@@ -724,7 +737,7 @@ export function SolChat({
             )}
           </div>
         ))}
-        {pending !== null && <Bubble you text={pending} at="" />}
+        {pending !== null && <Bubble you text={pending} at="" local={pendingFiles.length ? pendingFiles : undefined} />}
         <SolWorking busy={pending !== null} />
         {queued.map((q, i) => (
           <div key={i} className="opacity-60">
@@ -1042,6 +1055,8 @@ function Bubble({
   onReply,
   onAnswer,
   onPick,
+  attached,
+  local,
 }: {
   you: boolean;
   text: string;
@@ -1051,10 +1066,23 @@ function Bubble({
   onReply?: () => void;
   onAnswer?: OnAnswer;
   onPick?: OnPick;
+  /** The member's files as kept with the turn. */
+  attached?: SolAttached[];
+  /** The member's files while the message is on its way: their previews in the page. */
+  local?: { name: string; type: string; src?: string }[];
 }) {
-  if (!text) return null;
+  // The member's attachments show as themselves over their words, not as an "(Attached: …)" line.
+  const sent = you ? attachedOf(text, attached) : null;
+  const files = local ?? sent?.files.map((f) => ({ name: f.name, type: f.type, src: f.thumb })) ?? [];
+  if (sent) text = files.length && sent.words === NOTHING_TYPED ? "" : sent.words;
+  if (!text && !files.length) return null;
   return (
     <div className={clsx("flex flex-col", you ? "items-end" : "items-stretch")}>
+      {you && files.length > 0 && (
+        <div className={clsx("flex w-full justify-end", text && "mb-1.5")}>
+          <SentFiles files={files} />
+        </div>
+      )}
       {/* No pads for what is written (15 Nov 2026, Martin: "remove the pads for text you and i write and just make
           the text white"): the member's words sit right, white on the charcoal, with one fine rule down their right
           side so the two sides are told apart; Sol's answer reads across the column in mini threads (sol-text.tsx
@@ -1062,6 +1090,7 @@ function Bubble({
       <div
         className={clsx(
           "[overflow-wrap:anywhere]",
+          !text && "hidden",
           you
             ? // A graphite bubble on the right, RENUABL's own (24 Nov 2026, Martin: Breeze's grey made it look like HubSpot).
               "max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-[13.5px] font-normal leading-[1.5] text-white [font-feature-settings:'cv11','ss03','tnum']"

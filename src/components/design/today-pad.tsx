@@ -27,7 +27,7 @@ import {
 } from "@/lib/domain/design/today-pad";
 import type { Activity } from "@/lib/domain/design/crm";
 import { mailMarkWords, type MailMark } from "@/lib/domain/design/email-opens";
-import type { SolFile, SolReminder, SolState, SolTurn } from "@/lib/domain/design/sol";
+import { NOTHING_TYPED, attachedOf, type SolFile, type SolReminder, type SolState, type SolTurn } from "@/lib/domain/design/sol";
 import { roomTurns } from "@/lib/domain/design/sol-rooms";
 import type { SolDesignShown } from "@/lib/domain/design/sol-designs";
 import type { SolGoTo } from "@/lib/domain/design/sol-goto";
@@ -78,7 +78,7 @@ import { SolDesignView } from "./sol-design-view";
 import { SolText, type OnAnswer } from "./sol-text";
 import { replyToSol, type SolReply } from "@/lib/domain/design/sol-format";
 import { MessageTools, QuotedWords, ReplyBanner } from "./message-tools";
-import { AttachButton, AttachedFiles, solFilesOf, useSolAttach } from "./sol-attach";
+import { AttachButton, AttachedFiles, SentFiles, solFilesOf, useSolAttach, type SentFile } from "./sol-attach";
 import { DictateButton, withSpoken } from "./dictate";
 import { SolThinking, SolWorking } from "./sol-thinking";
 
@@ -113,7 +113,7 @@ const hourNow = () => Number(new Date().toLocaleString("en-AU", { hour: "numeric
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** One turn of the conversation on Today: Sol telling the day, or a question and his answer. */
-type Turn = { id: number; kind: "day" } | { id: number; kind: "ask"; q: string; a: TodayAnswer | null };
+type Turn = { id: number; kind: "day" } | { id: number; kind: "ask"; q: string; a: TodayAnswer | null; files?: SentFile[] };
 
 /**
  * Sol's answer on Today: `again` when it can be tried again (a real answer), `goTo` a page he opened. What he drew
@@ -284,8 +284,12 @@ export function TodayPad(props: {
     askedAt.current = chatSince(id);
     setAsking(true);
     const replied = replyToSol(about, q);
-    const shownQ = (replied.shown ?? q) + (files.length ? `${q ? "\n" : ""}(Attached: ${files.map((f) => f.name).join(", ")})` : "");
-    setTurns((t) => [...t, { id, kind: "ask", q: shownQ, a: null }]);
+    const sentFiles = files.map((f) => ({
+      name: f.name,
+      type: f.type,
+      src: f.type.startsWith("image/") ? `data:${f.type};base64,${f.data}` : undefined,
+    }));
+    setTurns((t) => [...t, { id, kind: "ask", q: replied.shown ?? q, a: null, files: sentFiles }]);
     window.setTimeout(() => end.current?.scrollIntoView({ block: "end", behavior: "smooth" }), 60);
     const r = await askSol(replied.said || q, files, null, false, replied.shown, TODAY_ROOM);
     if (r.ok) window.dispatchEvent(new CustomEvent(SOL_CHANGED, { detail: r.state }));
@@ -354,8 +358,16 @@ export function TodayPad(props: {
     const back: Turn[] = [];
     let n = Date.now();
     for (const t of found) {
-      if (t.role === "you") back.push({ id: n++, kind: "ask", q: t.shown ?? t.text, a: null });
-      else {
+      if (t.role === "you") {
+        const sent = attachedOf(t.shown ?? t.text, t.attached);
+        back.push({
+          id: n++,
+          kind: "ask",
+          q: sent.files.length && sent.words === NOTHING_TYPED ? "" : sent.words,
+          a: null,
+          files: sent.files.map((f) => ({ name: f.name, type: f.type, src: f.thumb })),
+        });
+      } else {
         const last = back[back.length - 1];
         if (last?.kind === "ask" && !last.a) last.a = answerOf(t);
       }
@@ -551,7 +563,15 @@ export function TodayPad(props: {
               ) : (
                 <div key={t.id} className="space-y-4">
                   <div className="group/turn flex flex-col items-end">
-                    <p className="max-w-[75%] whitespace-pre-wrap rounded-[20px] rounded-br-md bg-sun px-4 py-2 text-[12.5px] font-normal leading-[1.68] tracking-[-0.008em] [font-feature-settings:'cv11','ss03','tnum'] text-ink ring-1 ring-sun-line/25">
+                    {t.files?.length ? (
+                      <div className={`flex w-full justify-end ${t.q ? "mb-1.5" : ""}`}>
+                        <SentFiles files={t.files} />
+                      </div>
+                    ) : null}
+                    <p
+                      hidden={!t.q}
+                      className="max-w-[75%] whitespace-pre-wrap rounded-[20px] rounded-br-md bg-sun px-4 py-2 text-[12.5px] font-normal leading-[1.68] tracking-[-0.008em] [font-feature-settings:'cv11','ss03','tnum'] text-ink ring-1 ring-sun-line/25"
+                    >
                       <QuotedWords text={t.q} />
                     </p>
                     <MessageTools text={t.q} onReply={() => replyToMessage("you", t.q)} className="mt-0.5" />

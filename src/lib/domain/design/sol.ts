@@ -95,6 +95,8 @@ export interface SolTurn {
   move?: string;
   /** A question he put under the answer to learn how they like something done (sol-induction.ts). */
   learn?: LearnAsk;
+  /** What the member put on their message (a picture as a small thumbnail), shown in their bubble. */
+  attached?: SolAttached[];
 }
 
 /** The longest short line shown for a question. */
@@ -112,6 +114,54 @@ export function cleanShown(v: unknown): string {
 
 /** The question's words without the note of what was attached (files aren't sent a second time). */
 export const withoutAttachedNote = (text: string) => text.replace(/\n\(Attached: [^)]*\)$/, "").trim();
+
+/**
+ * A file put on the member's message, as the chat shows it (4 Dec 2026, Martin: "it should show the attachment"): its
+ * name and kind, and for a picture a small JPEG made on the server (`thumb`, a data: address). The file itself is never
+ * kept; only this.
+ */
+export interface SolAttached {
+  name: string;
+  type: (typeof SOL_FILE_TYPES)[number];
+  thumb?: string;
+}
+
+/** The words kept when a message was only files: not shown over the files. */
+export const NOTHING_TYPED = "Here's what I've attached.";
+
+/** The most a kept thumbnail may be, as a data: address (a 320 px JPEG is usually 10 to 25 KB). */
+export const THUMB_MAX = 60_000;
+
+export function cleanAttached(raw: unknown): SolAttached[] {
+  return (Array.isArray(raw) ? raw : [])
+    .filter((a): a is Record<string, unknown> => Boolean(a) && typeof a === "object")
+    .map((a): SolAttached | null => {
+      const name = str(a.name, 120).replace(/[\r\n]/g, " ");
+      if (!name || !(SOL_FILE_TYPES as readonly string[]).includes(a.type as string)) return null;
+      const thumb =
+        typeof a.thumb === "string" && a.thumb.length <= THUMB_MAX && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a.thumb)
+          ? a.thumb
+          : undefined;
+      return { name, type: a.type as SolAttached["type"], ...(thumb ? { thumb } : {}) };
+    })
+    .filter((a): a is SolAttached => a !== null)
+    .slice(0, MAX_FILES);
+}
+
+/**
+ * The member's words and what was attached, from a turn: its kept files, else the names in its "(Attached: …)" note
+ * (turns from before files were kept), with the note taken off the words.
+ */
+export function attachedOf(text: string, kept?: readonly SolAttached[]): { words: string; files: SolAttached[] } {
+  const m = /(?:^|\n)\(Attached: ([^)]*)\)$/.exec(text);
+  const words = m ? text.slice(0, m.index).trim() : text;
+  if (kept?.length) return { words, files: [...kept] };
+  const names = m ? m[1].split(", ").filter(Boolean) : [];
+  return {
+    words,
+    files: names.map((name) => ({ name, type: /\.pdf$/i.test(name) ? "application/pdf" : "image/png" })),
+  };
+}
 
 /**
  * "Try another answer" (5 Nov 2026, Martin, as Primero's): the newest question that has an answer after it, the
@@ -244,6 +294,7 @@ export function cleanTurns(raw: unknown): SolTurn[] {
       if (!text && !charts.length && !diagrams.length && !designs.length && !drafts.length) return null;
       const sources = cleanSources(t.sources);
       const shown = role === "you" ? cleanShown(t.shown) : "";
+      const attached = role === "you" ? cleanAttached(t.attached) : [];
       const goTo = role === "sol" ? cleanGoTo(t.goTo) : null;
       const portal = role === "sol" ? cleanPortal(t.portal) : null;
       const suggest = portal?.jobId ? cleanSuggestion((t.portal as { suggest?: unknown }).suggest) : null;
@@ -280,6 +331,7 @@ export function cleanTurns(raw: unknown): SolTurn[] {
         ...(meeting ? { meeting } : {}),
         ...(move ? { move } : {}),
         ...(learn ? { learn } : {}),
+        ...(attached.length ? { attached } : {}),
       };
     })
     .filter((t): t is SolTurn => t !== null);

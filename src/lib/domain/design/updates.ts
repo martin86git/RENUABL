@@ -14,6 +14,11 @@ export interface Update {
 
 export const UPDATES: readonly Update[] = [
   {
+    day: "2026-12-04",
+    area: "Sol",
+    words: "A picture you send Sol shows in your message as a picture, and opens larger when pressed; a PDF shows as a tile with its name.",
+  },
+  {
     day: "2026-12-03",
     area: "RENUABL admin",
     words: "The live test call opens larger, can be resized, and has a box on its left to tell the agent what to mention.",
