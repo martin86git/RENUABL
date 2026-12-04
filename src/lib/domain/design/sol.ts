@@ -7,6 +7,7 @@
  */
 import { LAUNCH_MARKET, marketDateTime, todayInMarket } from "../market";
 import { isMeetingId } from "./sol-meeting";
+import { isMoveId } from "./sol-moves";
 import { cleanCharts, MORE_DETAIL, type SolChart } from "./sol-charts";
 import { cleanDiagrams, type SolDiagram } from "./sol-diagrams";
 import { cleanDesignsShown, type SolDesignShown } from "./sol-designs";
@@ -90,6 +91,8 @@ export interface SolTurn {
   newCase?: NewCaseAsk;
   /** A meeting he put up to book (sol-meeting.ts), by its id: the card reads it from the server. */
   meeting?: string;
+  /** Deals he put up to move to another stage (sol-moves.ts), by the card's id: the card reads it from the server. */
+  move?: string;
   /** A question he put under the answer to learn how they like something done (sol-induction.ts). */
   learn?: LearnAsk;
 }
@@ -248,6 +251,7 @@ export function cleanTurns(raw: unknown): SolTurn[] {
       const room = cleanRoom(t.room);
       const newCase = role === "sol" ? cleanNewCase(t.newCase) : undefined;
       const meeting = role === "sol" && isMeetingId(t.meeting) ? t.meeting : undefined;
+      const move = role === "sol" && isMoveId(t.move) ? t.move : undefined;
       const learn = role === "sol" ? cleanLearnAsk(t.learn) : null;
       const remembered = (Array.isArray(t.remembered) ? t.remembered : [])
         .filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object")
@@ -274,6 +278,7 @@ export function cleanTurns(raw: unknown): SolTurn[] {
         ...(room ? { room } : {}),
         ...(newCase ? { newCase } : {}),
         ...(meeting ? { meeting } : {}),
+        ...(move ? { move } : {}),
         ...(learn ? { learn } : {}),
       };
     })
