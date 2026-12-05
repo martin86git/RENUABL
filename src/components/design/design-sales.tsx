@@ -15,6 +15,7 @@ import {
   PenTool,
   Pencil,
   Plus,
+  Search,
   RotateCcw,
   Trash2,
   Trophy,
@@ -27,6 +28,7 @@ import clsx from "clsx";
 import { OPEN_STAGES, STAGE_LABELS, WON_STAGES, type JobStage } from "@/lib/domain/design/crm";
 import { DEFAULT_PIPELINE, cleanPipelineChoice, setPipelines, type PipelineChoice } from "@/lib/domain/design/deal";
 import { dealYears, inYear } from "@/lib/domain/design/deal-years";
+import { dealMatches, searchWords } from "@/lib/domain/design/deal-search";
 import {
   STAGE_NAME_MAX,
   baseAt,
@@ -146,6 +148,8 @@ export function PipelinesPage() {
   const [whose, setWhose] = useState<"all" | "mine" | "none">("all");
   // The year the deals on show were made in (2 Dec 2026, Martin: filter deals by year); null is every year.
   const [year, setYear] = useState<number | null>(null);
+  // What is typed in the deal search: only deals with every word in the customer, the deal or its address show.
+  const [query, setQuery] = useState("");
   const [account] = useDesignAccount();
   const me = account?.signedIn ? account.email.toLowerCase() : "";
   const [problem, setProblem] = useState<string | null>(null);
@@ -403,7 +407,35 @@ export function PipelinesPage() {
   // The years to choose from are those of the deals in this pipeline, so no year is offered that would show nothing.
   const years = dealYears(inPipeline);
   const yearShown = year !== null && years.some((y) => y.year === year) ? year : null;
-  const shown = inPipeline.filter((j) => inYear(j.createdAt, yearShown));
+  const searching = searchWords(query).length > 0;
+  const shown = inPipeline.filter((j) => inYear(j.createdAt, yearShown) && dealMatches(j, query));
+  // While searching, the deals that match but sit outside the pipeline, owner or year on show, so none is lost.
+  const elsewhere = searching ? (jobs ?? []).filter((j) => dealMatches(j, query) && !shown.includes(j)) : [];
+  const searchBox = (className: string) => (
+    <label className={clsx("relative flex items-center", className)}>
+      <span className="sr-only">Search deals</span>
+      <Search className="pointer-events-none absolute left-2.5 size-4 text-muted" aria-hidden />
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+        placeholder="Search deals"
+        className={clsx(ui.input, "h-9 min-h-9 w-full pl-8 pr-8 [&::-webkit-search-cancel-button]:hidden")}
+        data-deals-search
+      />
+      {query && (
+        <button
+          type="button"
+          onClick={() => setQuery("")}
+          aria-label="Clear the search"
+          className="absolute right-2 inline-flex size-5 items-center justify-center rounded-full text-muted hover:text-ink"
+        >
+          <X className="size-3.5" aria-hidden />
+        </button>
+      )}
+    </label>
+  );
   const yearPicker = years.length > 1 && (
     <label className="inline-flex items-center gap-2">
       <span className="sr-only">Year the deal was made</span>
@@ -502,6 +534,7 @@ export function PipelinesPage() {
         }
         tray={
           <>
+            {searchBox("w-36")}
             <WhoseMenu whose={whose} onChange={setWhose} />
             {yearPicker}
             <span className="h-5 w-px bg-line-strong" aria-hidden />
@@ -549,6 +582,7 @@ export function PipelinesPage() {
         </PageHead>
 
         <div className={clsx(ui.card, "mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2")}>
+          {searchBox("w-56")}
           <label className="inline-flex items-center gap-2">
             <span className="sr-only">Whose deals</span>
             <select
@@ -639,6 +673,29 @@ export function PipelinesPage() {
         </div>
       </div>
       {adding && <NewDeal onClose={() => setAdding(false)} />}
+
+      {searching && jobs && (
+        <p className="mt-3 text-xs text-ink-2" role="status" data-deals-found>
+          {shown.length === 0 ? "No deal here matches" : `${shown.length} ${shown.length === 1 ? "deal matches" : "deals match"}`} “
+          {query.trim()}”
+          {elsewhere.length > 0 && (
+            <>
+              {shown.length === 0 ? ". " : ". "}
+              {elsewhere.length} more outside what&apos;s on show:{" "}
+              {elsewhere.slice(0, 5).map((j, i) => (
+                <span key={j.id}>
+                  {i > 0 && ", "}
+                  <Link href={dealOf(j)} className={ui.link}>
+                    {j.customerName}
+                  </Link>{" "}
+                  <span className="text-muted">({labelOf(j.stage, names)})</span>
+                </span>
+              ))}
+              {elsewhere.length > 5 && ` and ${elsewhere.length - 5} more`}
+            </>
+          )}
+        </p>
+      )}
 
       {problem && (
         <p className="mt-4 rounded-md bg-warning-soft px-4 py-3 text-sm text-warning" role="alert">
