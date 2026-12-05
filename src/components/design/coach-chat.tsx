@@ -1320,6 +1320,9 @@ function CoachSettings(props: {
                   setup={props.setup}
                   editable={props.mayCoach}
                   onSaved={props.onSetup}
+                  renuabl={props.renuabl}
+                  name={name}
+                  business={props.business}
                 />
               )}
               {(props.notes.length > 0 || props.mayCoach) && (

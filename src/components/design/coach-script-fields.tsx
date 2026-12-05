@@ -26,42 +26,53 @@ type Draft = { goal: string; intro: string; dos: string; donts: string; close: s
 const toDraft = (b: ScriptBrief): Draft => ({ ...b, dos: b.dos.join("\n"), donts: b.donts.join("\n") });
 const fromDraft = (d: Draft): ScriptBrief => cleanBrief({ ...d, dos: briefLines(d.dos), donts: briefLines(d.donts) });
 
-const FIELDS: { key: keyof Draft; label: string; hint: string; placeholder: string; lines?: boolean }[] = [
-  {
-    key: "goal",
-    label: "Objective",
-    hint: "What this call is for.",
-    placeholder: "Show them their business could have voice agents calling its customers, and book a demo.",
-  },
-  {
-    key: "intro",
-    label: "Intro",
-    hint: "What it says once they've answered. Its name, whose assistant it is and that it's automated are always said.",
-    placeholder: "Hi, it's Gary, Renewable's automated voice assistant. Would you like help booking in a demo with our team?",
-  },
-  {
-    key: "dos",
-    label: "Do",
-    hint: "One a line.",
-    placeholder: "Explain this call is the demo\nGive examples: booking sales appointments, installs, customer service\nKeep answers short",
-    lines: true,
-  },
-  {
-    key: "donts",
-    label: "Don't",
-    hint: "One a line.",
-    placeholder: "Quote prices\nTalk over them",
-    lines: true,
-  },
-  {
-    key: "close",
-    label: "Close with",
-    hint: "How it ends the call.",
-    placeholder: "Read back the demo day and time, thank them and say goodbye.",
-  },
-];
+type Field = { key: keyof Draft; label: string; hint: string; placeholder: string; lines?: boolean };
 
-export function ScriptFields(props: { setup: CallSetup; editable: boolean; onSaved: (s: CallSetup) => void }) {
+/**
+ * The fields, with examples in grey (5 Dec 2026, Martin: "the renewable mentions in the script should ONLY apply to the
+ * master RENUABL account. not to customers like primero solar"). RENUABL's own business sees its demo-booking examples;
+ * every other business sees solar-sales ones in its own name and its agent's.
+ */
+function fieldsFor(o: { renuabl: boolean; name: string; business: string }): Field[] {
+  const agent = o.name.trim() || "Sam";
+  const biz = o.business.trim();
+  const examples = o.renuabl
+    ? {
+        goal: "Show them their business could have voice agents calling its customers, and book a demo.",
+        intro: `Hi, it's ${agent}, Renewable's automated voice assistant. Would you like help booking in a demo with our team?`,
+        dos: "Explain this call is the demo\nGive examples: booking sales appointments, installs, customer service\nKeep answers short",
+        close: "Read back the demo day and time, thank them and say goodbye.",
+      }
+    : {
+        goal: "Find out what they're after and book a time for our team to talk them through a system.",
+        intro: `Hi, it's ${agent}, ${biz ? `${biz}'s` : "our"} automated assistant. You asked about solar for your home: is now a good time?`,
+        dos: "Ask about their power bill and when they use most power\nAsk whether they'd like a battery\nKeep answers short",
+        close: "Read back the day and time our team will call, thank them and say goodbye.",
+      };
+  return [
+    { key: "goal", label: "Objective", hint: "What this call is for.", placeholder: examples.goal },
+    {
+      key: "intro",
+      label: "Intro",
+      hint: "What it says once they've answered. Its name, whose assistant it is and that it's automated are always said.",
+      placeholder: examples.intro,
+    },
+    { key: "dos", label: "Do", hint: "One a line.", placeholder: examples.dos, lines: true },
+    { key: "donts", label: "Don't", hint: "One a line.", placeholder: "Quote prices\nTalk over them", lines: true },
+    { key: "close", label: "Close with", hint: "How it ends the call.", placeholder: examples.close },
+  ];
+}
+
+export function ScriptFields(props: {
+  setup: CallSetup;
+  editable: boolean;
+  onSaved: (s: CallSetup) => void;
+  /** RENUABL's own business: the only one shown the RENUABL demo examples. */
+  renuabl?: boolean;
+  name: string;
+  business: string;
+}) {
+  const fields = fieldsFor({ renuabl: props.renuabl === true, name: props.name, business: props.business });
   const kept = props.setup.brief ?? EMPTY_BRIEF;
   const [draft, setDraft] = useState<Draft>(toDraft(kept));
   const [busy, setBusy] = useState(false);
@@ -87,7 +98,7 @@ export function ScriptFields(props: { setup: CallSetup; editable: boolean; onSav
         if (changed && !busy) void save();
       }}
     >
-      {FIELDS.map((f) => (
+      {fields.map((f) => (
         <label key={f.key} className="block">
           <span className="flex items-baseline justify-between gap-2">
             <span className="text-[13px] font-semibold text-ink">{f.label}</span>
