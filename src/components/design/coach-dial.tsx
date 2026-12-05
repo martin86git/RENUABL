@@ -22,10 +22,13 @@ interface PickedDeal {
   by: "sol" | "rule" | null;
 }
 
-/** The "#words" being typed at the caret's end of the box, or null. */
+/**
+ * The words after a # or / being typed at the end of the box, or null. / finds as the Today box does (box-commands.ts),
+ * so "/deal" and "/customer" work too (5 Dec 2026, Martin: "add /").
+ */
 const hashAt = (text: string): string | null => {
-  const m = /(?:^|\s)#([^#\n]*)$/.exec(text);
-  return m ? m[1] : null;
+  const m = /(?:^|\s)[#/]([^#/\n]*)$/.exec(text);
+  return m ? m[1].replace(/^(deal|customer)\b\s*/i, "") : null;
 };
 
 const KEYS: readonly [string, string][] = [
@@ -267,7 +270,7 @@ export function CoachDial(props: { caller: CallerState; onClose: () => void }) {
                 ? `Reading ${deal?.customer ?? "the deal"}'s deal…`
                 : deal
                   ? `What should ${name} do on the call?`
-                  : `${ERRAND_WORDS.placeholder} Type # to find a deal.`
+                  : `${ERRAND_WORDS.placeholder} Type # or / to find a deal.`
             }
             className="mt-1 w-full resize-none rounded-2xl bg-surface-2 px-3 py-2 text-[13px] leading-snug text-ink outline-none ring-1 ring-line placeholder:text-muted focus:ring-sun-line"
           />
