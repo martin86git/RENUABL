@@ -48,11 +48,26 @@ describe("errandPrompt", () => {
   const p = errandPrompt({ assistant: "Gary", business: "Renuabl", memberName: "Martin Smith", context: "Ask Sungrow about Jo's site." });
   it("says it is an AI calling for the member, fences the task, and never commits or pays", () => {
     expect(p).toContain("Gary, Renewable's automated (AI) phone assistant");
-    expect(p).toContain("calling for Martin Smith");
+    expect(p).toContain("on behalf of Martin Smith");
     expect(p).toContain("<task>\nAsk Sungrow about Jo's site.\n</task>");
     expect(p).toMatch(/Never buy, order, pay for, agree to/);
     expect(p).toMatch(/Never give card, bank, password/);
     expect(p).toMatch(/Never pretend to be a person/);
     expect(p).toMatch(/press the key \(DTMF\)/);
+  });
+  it("asks whether it has the person the task names before talking about them, and speaks to them directly", () => {
+    expect(p).toContain('"Hi, is that <their first name>?"');
+    expect(p).toMatch(/never ask them to pass a message on to themselves/);
+    expect(p).toMatch(/Only if they say it isn't them/);
+  });
+  it("answers a phone's call screener in one sentence, then starts again when the person picks up", () => {
+    expect(p).toMatch(/call screening service/);
+    expect(p).toMatch(/Answer the screener only what it asked, in one sentence/);
+    expect(p).toMatch(/start again from the top as if the call had just begun/);
+    expect(p).toMatch(/Never leave a voicemail for a call screener/);
+  });
+  it("ends the call as a person would: a goodbye, then waits for theirs", () => {
+    expect(p).toMatch(/wait for them to say goodbye back before you hang up/);
+    expect(p).toMatch(/Never use endCall in the same turn as a question/);
   });
 });

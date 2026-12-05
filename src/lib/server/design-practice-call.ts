@@ -216,6 +216,8 @@ export async function startErrandCall(
     delete assistant.voicemailMessage;
     delete assistant.firstMessage;
     delete assistant.hooks;
+    // It says its own goodbye and waits for theirs (errandPrompt): no canned line said over it as it hangs up.
+    delete assistant.endCallMessage;
 
     await query(
       `insert into design_practice_calls (id, business_id, member_email, first_name, role, kind, to_number)
