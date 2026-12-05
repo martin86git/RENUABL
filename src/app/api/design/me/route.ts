@@ -23,32 +23,32 @@ export async function GET() {
     // page asks again, instead of reading as signed out.
     const access = await designAccess(true);
     if (access.state === "signed-out") return Response.json({ signedIn: false });
-    await renewSessionCookie();
     const member = access.state === "no-business" ? null : access.member;
-    const staff = await staffBehind().catch(() => null);
     // A new retailer's owner chooses a plan and pays before going in (needsPlan). Not RENUABL's own business, nor the
     // sample businesses staff look through.
     const demo = isDemoEmail(member?.email);
-    // Nor a business RENUABL doesn't bill (design-not-billed.ts), set by staff on /admin.
-    const notBilled = member ? await isNotBilled(member.businessId).catch(() => false) : false;
-    const exempt =
-      !member ||
-      notBilled ||
-      demo ||
-      Boolean(sampleByEmail(access.email)) ||
-      access.email.toLowerCase() === process.env.RENUABL_CRM_EMAIL?.trim().toLowerCase();
-    const plan = exempt ? null : await subscriptionOf(member.businessId).catch(() => undefined);
+    const sampleOrOwn =
+      Boolean(sampleByEmail(access.email)) || access.email.toLowerCase() === process.env.RENUABL_CRM_EMAIL?.trim().toLowerCase();
+    // Every lookup below is asked at once, not one after another (5 Dec 2026, Martin: the sign-in check slowed every
+    // page: eight database round trips in a row).
+    const [, staff, notBilled, planRead, marketing, page, unconfirmed] = await Promise.all([
+      renewSessionCookie(),
+      staffBehind().catch(() => null),
+      // Nor a business RENUABL doesn't bill (design-not-billed.ts), set by staff on /admin.
+      member ? isNotBilled(member.businessId).catch(() => false) : false,
+      member && !demo && !sampleOrOwn ? subscriptionOf(member.businessId).catch(() => undefined) : null,
+      // Marketing (domain/marketing/access.ts): a retailer's add-on (add-ons.ts), RENUABL's own business always.
+      member ? marketingOn(member.businessId).catch(() => false) : false,
+      // The business's own sign-in page, remembered on this device so signing in again starts there.
+      member && !member.viewedBy && !demo ? existingSignInPage(member.businessId).catch(() => null) : null,
+      // Get started (signup.ts): an email not yet confirmed, so the shell offers to resend the link.
+      member && !member.viewedBy ? isUnconfirmed(member.email).catch(() => false) : false,
+    ]);
+    const exempt = !member || notBilled || demo || sampleOrOwn;
+    const plan = exempt ? null : planRead;
     const planDue = !exempt && plan !== undefined && needsPlan(cleanKind(member.businessKind), member.role, plan?.status ?? null);
-    // Marketing (domain/marketing/access.ts): a retailer's add-on (add-ons.ts), RENUABL's own business always.
-    const marketing = member ? await marketingOn(member.businessId).catch(() => false) : false;
-    // The business's own sign-in page, remembered on this device so signing in again starts there (not while
-    // viewing as someone, a demo or a staff sample).
-    if (member && !member.viewedBy && !demo && !staff) {
-      const page = await existingSignInPage(member.businessId).catch(() => null);
-      if (page) await rememberSignInPage(page);
-    }
-    // Get started (signup.ts): an email not yet confirmed, so the shell offers to resend the link.
-    const unconfirmed = member && !member.viewedBy ? await isUnconfirmed(member.email).catch(() => false) : false;
+    // Not while viewing as someone, a demo or a staff sample.
+    if (page && !staff) await rememberSignInPage(page).catch(() => undefined);
     return Response.json({
       signedIn: true,
       ...(unconfirmed ? { unconfirmed: true } : {}),
