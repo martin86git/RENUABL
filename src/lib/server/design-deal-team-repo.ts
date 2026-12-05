@@ -382,6 +382,7 @@ export async function dealChats(me: DealTeamMe): Promise<{ deals: DealChatLine[]
             (select count(*)::int from design_deal_lines l
                left join design_deal_seen s on s.business_id = l.business_id and s.job_id = l.job_id and s.email = $2
               where l.business_id = $1 and l.job_id = m.id and l.by_email <> $2
+                and not (l.kind = 'ask' and l.ask ? 'done')
                 and l.at > coalesce(s.seen_at, now() - interval '1 day')) as unread
        from mine m
        left join lateral (select by_email, kind, text, ask, at from design_deal_lines l

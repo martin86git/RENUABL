@@ -15,6 +15,12 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-05",
+    area: "Team chat",
+    words:
+      "Deal chats have their own tab: Team, Deals, Customers. A request marked done no longer counts as unread. Sol is on the floating bar.",
+  },
+  {
+    day: "2026-12-05",
     area: "Settings",
     words: "Sol stops reading your mailbox for the day if something floods it, tells you, and Keep reading today lifts it.",
   },

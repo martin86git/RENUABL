@@ -87,11 +87,9 @@ import { DEAL_TEAM_CHANGED, openDealChat } from "@/lib/services/deal-team";
 import { DealTeamChat } from "./deal-team-chat";
 import { useDesignAccount } from "./design-account";
 import { DictateButton, withSpoken } from "./dictate";
-import { SolChat } from "./sol-chat";
-import { newSolChat } from "@/lib/services/sol";
+import { draftInSolPanel, newSolChat } from "@/lib/services/sol";
 import { MemberAvatar, MemberPhotos } from "./member-avatar";
-import { SolBadge, SolMark } from "./sol-sun";
-import { useSolUnread } from "./sol-dock";
+import { SolBadge } from "./sol-sun";
 import { SolChartView, SolDiagramView } from "./sol-visuals";
 import { SolThinking, useSolLaunch } from "./sol-thinking";
 
@@ -111,11 +109,8 @@ function dayWords(iso: string): string {
 /** How long the chat waits for Sol's answer in a channel before it stops showing that he is answering. */
 const SOL_WAIT_MS = 120_000;
 
-/**
- * Sol's own conversation, first under Direct messages: the member's chat with him, the same one as his panel (kept by
- * his own service, never a team room), shown in place of a room.
- */
-const SOL_ROOM = "sol";
+/** The three sides of team chat (5 Dec 2026, Martin: deal chats got a toggle of their own; Sol left it for his panel). */
+type Side = "team" | "deals" | "customers";
 
 /** Under this width (px) the panel shows the list or one room, not both side by side. */
 const NARROW_PANEL = 560;
@@ -166,22 +161,24 @@ export function TeamChatPanel({
 }) {
   // The business's own names for the stages (pipeline-stages.ts).
   const stageNames = useStageNames();
-  // Team or Customers (10 Nov 2026, Martin: the bell went; customer chat is a toggle in team chat).
-  const [side, setSide] = useState<"team" | "customers">("team");
   const [room, setRoomState] = useState<string>(() => {
     if (start) return start;
     try {
-      return localStorage.getItem(ROOM_KEY) || "deals";
+      const kept = localStorage.getItem(ROOM_KEY) || "deals";
+      // Sol's conversation was a room here until 5 Dec 2026; it lives in his own panel now.
+      return kept === "sol" ? "deals" : kept;
     } catch {
       return "deals";
     }
   });
+  // Team, Deals or Customers (10 Nov 2026 the customers' side; 5 Dec 2026 the deals' own). A deal's chat opens on Deals.
+  const [side, setSideState] = useState<Side>(() => (jobOfRoom(room) ? "deals" : "team"));
+  /** The last team room open, so going back to Team lands where it was. */
+  const teamRoom = useRef<string>(jobOfRoom(room) ? "deals" : room);
   const [view, setView] = useState<TeamRoomView | null>(null);
   const [error, setError] = useState("");
   /** Which plus in the list is open: a new channel, or someone new to message. */
   const [adding, setAdding] = useState<"channel" | "person" | null>(null);
-  /** Bumped to open Sol's conversation afresh after a new chat is started from the big +. */
-  const [solFresh, setSolFresh] = useState(0);
   // The list down the left is dragged wider or narrower by its edge (12 Nov 2026, Martin: the deals' names were cut off).
   const panelRef = useRef<HTMLDivElement>(null);
   const [listW, setListW] = useState<number>(() => {
@@ -216,10 +213,6 @@ export function TeamChatPanel({
   // Only a retailer has Sol (installers and inspectors join without him), so only a retailer's members talk to him here.
   const [account] = useDesignAccount();
   const hasSol = cleanKind(account?.signedIn ? account.business?.kind : undefined) === "retailer";
-  const solOpen = hasSol && room === SOL_ROOM;
-  // A business without Sol that was left on his conversation (another account in this browser) opens on Deals.
-  const known = account !== null;
-  if (known && !hasSol && room === SOL_ROOM) setRoomState("deals");
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [deals, setDeals] = useState<TeamDeal[]>([]);
@@ -249,6 +242,11 @@ export function TeamChatPanel({
   const lastCount = useRef(0);
 
   const setRoom = (r: string) => {
+    if (jobOfRoom(r)) setSideState("deals");
+    else {
+      teamRoom.current = r;
+      setSideState((s) => (s === "deals" ? "team" : s));
+    }
     setRoomState(r);
     setListShown(false);
     setView(null);
@@ -263,7 +261,7 @@ export function TeamChatPanel({
   };
 
   const load = useCallback(async () => {
-    const withSol = room === SOL_ROOM || jobOfRoom(room) !== null;
+    const withSol = jobOfRoom(room) !== null;
     const r = await loadTeamRoom(withSol ? "deals" : room);
     if (!r.ok) {
       setError(r.message);
@@ -327,7 +325,19 @@ export function TeamChatPanel({
   const channel = TEAM_CHANNELS.find((c) => c.id === room) ?? (ownChannel ? { id: ownChannel.room, label: ownChannel.label } : undefined);
   const dealJob = jobOfRoom(room);
   const dealOpen = dealJob ? (view?.dealChats?.find((d) => d.jobId === dealJob) ?? null) : null;
-  const elsewhere = solOpen || dealJob !== null;
+  const elsewhere = side === "deals";
+  /** Changing side: Team goes back to the last team room; Deals opens the most pressing deal's chat (unread first). */
+  const setSide = (s: Side) => {
+    if (s === "team" && jobOfRoom(room)) setRoom(teamRoom.current);
+    else if (s === "deals" && !jobOfRoom(room)) {
+      const first = view?.dealChats?.[0];
+      if (first) setRoom(dealRoom(first.jobId));
+    }
+    setSideState(s);
+    // On a phone a side opens on its list, not straight into a conversation.
+    setListShown(true);
+  };
+  const dealsUnread = (view?.dealChats ?? []).reduce((n, d) => n + d.unread, 0);
   /** Opens a deal's chat here (# and its name, or Open its chat on a deal card): it joins the Deals list. */
   const openDeal = async (jobId: string) => {
     const r = await openDealChat(jobId);
@@ -450,27 +460,9 @@ export function TeamChatPanel({
     void load();
   };
 
-  // Sol is the round between Team and Customers (20 Nov 2026, Martin: "move it to sit as sols hero icon… sandwhiched
-  // between the toggles team and customers. he should sit proud and larger than the toggles"), no longer a row under
-  // Direct messages. Pressing him opens his conversation on the Team side.
-  const sides = (
-    <SideToggle
-      side={side}
-      onSide={setSide}
-      customers={customers}
-      sol={
-        hasSol
-          ? {
-              on: side === "team" && solOpen,
-              open: () => {
-                setSide("team");
-                setRoom(SOL_ROOM);
-              },
-            }
-          : undefined
-      }
-    />
-  );
+  // Team · Deals · Customers (5 Dec 2026, Martin): Sol's round left the toggle, since he heads the floating bar and
+  // has his own panel; @Sol still answers in channels and on deals.
+  const sides = <SideToggle side={side} onSide={setSide} customers={customers} deals={dealsUnread} />;
   if (side === "customers")
     return (
       <div className="flex h-full min-h-0 flex-col bg-surface text-ink">
@@ -516,28 +508,9 @@ export function TeamChatPanel({
             />
           )}
           <div className="px-2 pt-3">{sides}</div>
-          {narrow && (
-            <>
-              <DmStrip
-                people={view?.people ?? []}
-                room={room}
-                onPick={(r) => setRoom(r)}
-                onNew={() => setAdding((a) => (a === "person" ? null : "person"))}
-              />
-              {adding === "person" && (
-                <PickPerson
-                  people={view?.people ?? []}
-                  onPick={(r) => {
-                    setAdding(null);
-                    setRoom(r);
-                  }}
-                  onClose={() => setAdding(null)}
-                />
-              )}
-              <DealCards deals={view?.dealChats ?? []} room={room} onPick={(id) => setRoom(dealRoom(id))} />
-            </>
-          )}
-          {!narrow && (
+          {side === "deals" && narrow ? (
+            <DealCards deals={view?.dealChats ?? []} room={room} onPick={(id) => setRoom(dealRoom(id))} />
+          ) : side === "deals" ? (
             <DealChatsList
               deals={view?.dealChats ?? []}
               room={room}
@@ -546,107 +519,128 @@ export function TeamChatPanel({
               jobs={jobs}
               needJobs={() => jobs === null && void listJobs().then((r) => setJobs(r.ok ? r.jobs : []))}
             />
-          )}
-          <ListHead
-            label="Channels"
-            plus="Add a channel"
-            on={adding === "channel"}
-            onPlus={() => setAdding((a) => (a === "channel" ? null : "channel"))}
-          />
-          {adding === "channel" && (
-            <AddChannel
-              onAdded={(id) => {
-                setAdding(null);
-                setRoom(id);
-                void load();
-              }}
-              onClose={() => setAdding(null)}
-            />
-          )}
-          {(view?.channels ?? TEAM_CHANNELS.map((c) => ({ room: c.id as string, label: c.label, unread: 0, own: false }))).map((c) => (
-            <div key={c.room} className="group relative">
-              <RoomButton on={room === c.room} unread={c.unread} onClick={() => setRoom(c.room)}>
-                <Hash className="size-3.5 shrink-0 text-muted max-sm:size-5" aria-hidden />
-                <span className="truncate">{c.label}</span>
-              </RoomButton>
-              {c.own && view?.mayRemoveChannels && (
-                <button
-                  type="button"
-                  title={`Remove ${c.label}`}
-                  aria-label={`Remove the channel ${c.label}`}
-                  onClick={async () => {
-                    if (!window.confirm(`Remove the channel ${c.label} for everyone? What was said in it goes too.`)) return;
-                    const r = await removeTeamChannel(c.room);
-                    if (!r.ok) return setError(r.message);
-                    if (room === c.room) setRoom("deals");
-                    void load();
-                  }}
-                  className="absolute right-2.5 top-1/2 hidden size-6 -translate-y-1/2 place-items-center rounded-full bg-surface text-muted ring-1 ring-line hover:text-danger group-focus-within:grid group-hover:grid"
-                >
-                  <X className="size-3" aria-hidden />
-                </button>
-              )}
-            </div>
-          ))}
-          {!narrow && (
+          ) : (
             <>
+              {narrow && (
+                <>
+                  <DmStrip
+                    people={view?.people ?? []}
+                    room={room}
+                    onPick={(r) => setRoom(r)}
+                    onNew={() => setAdding((a) => (a === "person" ? null : "person"))}
+                  />
+                  {adding === "person" && (
+                    <PickPerson
+                      people={view?.people ?? []}
+                      onPick={(r) => {
+                        setAdding(null);
+                        setRoom(r);
+                      }}
+                      onClose={() => setAdding(null)}
+                    />
+                  )}
+                </>
+              )}
               <ListHead
-                label="Direct messages"
-                plus="Message someone"
-                on={adding === "person"}
-                onPlus={() => setAdding((a) => (a === "person" ? null : "person"))}
+                label="Channels"
+                plus="Add a channel"
+                on={adding === "channel"}
+                onPlus={() => setAdding((a) => (a === "channel" ? null : "channel"))}
               />
-              {adding === "person" && (
-                <PickPerson
-                  people={view?.people ?? []}
-                  onPick={(r) => {
+              {adding === "channel" && (
+                <AddChannel
+                  onAdded={(id) => {
                     setAdding(null);
-                    setRoom(r);
+                    setRoom(id);
+                    void load();
                   }}
                   onClose={() => setAdding(null)}
                 />
               )}
-              <div className={narrow ? "flex-1 pb-2" : "staff-scroll min-h-0 flex-1 overflow-y-auto pb-2"}>
-                {view && view.people.length === 0 && adding !== "person" && (
-                  <p className="px-3 pt-1 text-xs text-muted">No one else is in the business yet. Add people under Settings → Users.</p>
-                )}
-                {view?.people.map((p) => (
-                  <RoomButton key={p.room} on={room === p.room} unread={p.unread} onClick={() => setRoom(p.room)} title={p.email}>
-                    <Round email={p.email} tinted />
-                    <span className="truncate">{p.label}</span>
+              {(view?.channels ?? TEAM_CHANNELS.map((c) => ({ room: c.id as string, label: c.label, unread: 0, own: false }))).map((c) => (
+                <div key={c.room} className="group relative">
+                  <RoomButton on={room === c.room} unread={c.unread} onClick={() => setRoom(c.room)}>
+                    <Hash className="size-3.5 shrink-0 text-muted max-sm:size-5" aria-hidden />
+                    <span className="truncate">{c.label}</span>
                   </RoomButton>
-                ))}
+                  {c.own && view?.mayRemoveChannels && (
+                    <button
+                      type="button"
+                      title={`Remove ${c.label}`}
+                      aria-label={`Remove the channel ${c.label}`}
+                      onClick={async () => {
+                        if (!window.confirm(`Remove the channel ${c.label} for everyone? What was said in it goes too.`)) return;
+                        const r = await removeTeamChannel(c.room);
+                        if (!r.ok) return setError(r.message);
+                        if (room === c.room) setRoom("deals");
+                        void load();
+                      }}
+                      className="absolute right-2.5 top-1/2 hidden size-6 -translate-y-1/2 place-items-center rounded-full bg-surface text-muted ring-1 ring-line hover:text-danger group-focus-within:grid group-hover:grid"
+                    >
+                      <X className="size-3" aria-hidden />
+                    </button>
+                  )}
+                </div>
+              ))}
+              {!narrow && (
+                <>
+                  <ListHead
+                    label="Direct messages"
+                    plus="Message someone"
+                    on={adding === "person"}
+                    onPlus={() => setAdding((a) => (a === "person" ? null : "person"))}
+                  />
+                  {adding === "person" && (
+                    <PickPerson
+                      people={view?.people ?? []}
+                      onPick={(r) => {
+                        setAdding(null);
+                        setRoom(r);
+                      }}
+                      onClose={() => setAdding(null)}
+                    />
+                  )}
+                  <div className={narrow ? "flex-1 pb-2" : "staff-scroll min-h-0 flex-1 overflow-y-auto pb-2"}>
+                    {view && view.people.length === 0 && adding !== "person" && (
+                      <p className="px-3 pt-1 text-xs text-muted">No one else is in the business yet. Add people under Settings → Users.</p>
+                    )}
+                    {view?.people.map((p) => (
+                      <RoomButton key={p.room} on={room === p.room} unread={p.unread} onClick={() => setRoom(p.room)} title={p.email}>
+                        <Round email={p.email} tinted />
+                        <span className="truncate">{p.label}</span>
+                      </RoomButton>
+                    ))}
+                  </div>
+                </>
+              )}
+              {narrow && <div className="flex-1 pb-2" />}
+              <div className={clsx(narrow && "pointer-events-none sticky bottom-0 [&>*]:pointer-events-auto")}>
+                <NewChatButton
+                  sol={hasSol}
+                  onMessage={() => setAdding("person")}
+                  onChannel={() => setAdding("channel")}
+                  onSol={async () => {
+                    // A new chat with Sol opens in his own panel (5 Dec 2026: he isn't a room in team chat any more).
+                    const r = await newSolChat();
+                    if (!r.ok) return setError(r.message);
+                    draftInSolPanel({ text: "" });
+                  }}
+                />
               </div>
             </>
           )}
-          {narrow && <div className="flex-1 pb-2" />}
-          <div className={clsx(narrow && "pointer-events-none sticky bottom-0 [&>*]:pointer-events-auto")}>
-            <NewChatButton
-              sol={hasSol}
-              onMessage={() => setAdding("person")}
-              onChannel={() => setAdding("channel")}
-              onSol={async () => {
-                setSide("team");
-                const r = await newSolChat();
-                if (!r.ok) setError(r.message);
-                setSolFresh((n) => n + 1);
-                setRoom(SOL_ROOM);
-              }}
-            />
-          </div>
         </nav>
 
-        {solOpen && (
-          <div className={clsx("flex min-w-0 flex-1 flex-col", narrow && listShown && "hidden")}>
-            {narrow && (
-              <div className="border-b border-line px-2 py-1.5">
-                <BackToList onBack={() => setListShown(true)} />
-              </div>
-            )}
-            <SolChat key={solFresh} side onClose={onClose} />
+        {side === "deals" && !dealJob && !(narrow && listShown) && (
+          <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-6 text-center">
+            <SquareKanban className="size-6 text-sun-line" aria-hidden />
+            <p className="text-sm font-medium">Pick a deal to see its chat</p>
+            <p className="max-w-xs text-xs text-muted">
+              Sol&apos;s requests and the team&apos;s notes on each deal you follow. Press # to open any deal&apos;s chat.
+            </p>
           </div>
         )}
-        {dealJob && (
+        {side === "deals" && dealJob && (
           <div className={clsx("flex min-w-0 flex-1 flex-col", narrow && listShown && "hidden")}>
             <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3 max-sm:px-2">
               {narrow && <BackToList onBack={() => setListShown(true)} icon />}
@@ -1685,10 +1679,10 @@ function DealChatsList(props: {
       ? props.jobs.filter((j) => matches({ words: [j.customerName, j.title, j.address] }, words)).slice(0, 6)
       : [];
   return (
-    // The deals on a shade of their own, padded apart from the channels and direct messages (14 Nov 2026, Martin).
-    <div className="mx-2 mt-3 rounded-2xl bg-ink/[0.045] pb-2">
+    // The Deals side's whole list (5 Dec 2026, Martin: deal chats have a toggle of their own).
+    <div className="flex min-h-0 flex-1 flex-col pb-2">
       <p className="flex items-center justify-between px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
-        Deals
+        Deals you follow
         <button
           type="button"
           title="Open a deal's chat: type # and its name"
@@ -1738,7 +1732,7 @@ function DealChatsList(props: {
           {words && props.jobs && !found.length && <p className="px-1 pt-1 text-[11px] text-muted">No deal by that name.</p>}
         </div>
       )}
-      <div className="staff-scroll max-h-56 overflow-y-auto overflow-x-hidden">
+      <div className="staff-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         {props.deals.length === 0 && !finding && (
           <p className="px-3 pt-1 text-[11.5px] leading-snug text-muted">
             Deal chats you take part in show here. Press # to open one by its name.
@@ -2039,83 +2033,37 @@ export function TeamChatButton({ me, customers = 0 }: { me: string; customers?: 
   );
 }
 
-/** Team or Customers, at the top of team chat, with Sol between them where the business has him. */
-function SideToggle({
-  side,
-  onSide,
-  customers,
-  sol,
-}: {
-  side: "team" | "customers";
-  onSide: (side: "team" | "customers") => void;
-  customers: number;
-  /** Sol's round between the two: whether his conversation is the one open, and how to open it. */
-  sol?: { on: boolean; open: () => void };
-}) {
-  const tab = (s: "team" | "customers") => (
+/** Team · Deals · Customers at the top of team chat, each with its unread count at its corner. */
+function SideToggle({ side, onSide, customers, deals }: { side: Side; onSide: (side: Side) => void; customers: number; deals: number }) {
+  const tab = (s: Side, label: string, count: number) => (
     <button
       type="button"
       role="tab"
-      aria-selected={side === s && !sol?.on}
+      aria-selected={side === s}
       onClick={() => onSide(s)}
       className={clsx(
         "relative whitespace-nowrap rounded-full px-1.5 py-1 text-xs font-medium",
-        side === s && !sol?.on ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-ink-2 hover:text-ink",
+        side === s ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-ink-2 hover:text-ink",
       )}
     >
-      {s === "team" ? "Team" : "Customers"}
-      {s === "customers" && customers > 0 && (
+      {label}
+      {count > 0 && (
         <span className="absolute -right-0.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-sun-line px-1 text-[10px] font-semibold text-white ring-2 ring-surface">
-          {customers}
+          {count}
         </span>
       )}
     </button>
   );
-  // Equal sides so Sol sits in the middle; on a narrow list each side is at least as wide as its word.
   return (
     <div
       role="tablist"
-      aria-label="Team, Sol or customers"
-      className={clsx(
-        "items-center rounded-full bg-canvas p-0.5 ring-1 ring-line",
-        sol ? "grid grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)]" : "grid grid-cols-2",
-      )}
+      aria-label="Team, deals or customers"
+      className="grid grid-cols-[repeat(3,minmax(max-content,1fr))] items-center rounded-full bg-canvas p-0.5 ring-1 ring-line"
     >
-      {tab("team")}
-      {sol && <SolHero on={sol.on} onOpen={sol.open} />}
-      {tab("customers")}
+      {tab("team", "Team", 0)}
+      {tab("deals", "Deals", deals)}
+      {tab("customers", "Customers", customers)}
     </div>
-  );
-}
-
-/**
- * Sol between Team and Customers: his sun standing proud of the toggle, larger than it. While he has something unread
- * and his conversation isn't the one open he flashes, as team chat's round does on the bar.
- */
-function SolHero({ on, onOpen }: { on: boolean; onOpen: () => void }) {
-  const unread = useSolUnread();
-  const waiting = unread > 0 && !on;
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={on}
-      onClick={onOpen}
-      title="Your own conversation with Sol"
-      aria-label={unread ? `Sol: ${unread} unread` : "Sol, your assistant"}
-      className={clsx(
-        "sol-orb sol-hero group relative z-10 -my-3 mx-0.5 flex size-12 shrink-0 items-center justify-center rounded-full bg-surface ring-1 ring-line transition",
-        on && "sol-hero-on",
-        waiting && "sol-hero-flash",
-      )}
-    >
-      <SolMark className="size-10 transition-transform duration-300 group-hover:scale-110" />
-      {waiting && (
-        <span className="absolute -right-1 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-sun-line px-1 text-[10px] font-semibold text-white ring-2 ring-surface">
-          {unread}
-        </span>
-      )}
-    </button>
   );
 }
 
