@@ -10,6 +10,7 @@ import {
   CONTEXT_LIMITS,
   FILE_READ_PROMPT,
   FILE_READ_SCHEMA,
+  type CallContextInput,
   type ContextFile,
 } from "@/lib/domain/design/call-context";
 import { resolveDealFields } from "@/lib/domain/design/deal-sections";
@@ -84,6 +85,16 @@ export async function dealContextFor(
   jobId: string,
   o: { today: string; files: readonly ContextFile[]; indicative?: boolean },
 ): Promise<string | null> {
+  const input = await dealContextInput(businessId, jobId, o);
+  return input ? callContextLines(input) : null;
+}
+
+/** The deal read as the agent reads it (call-context.ts), for the deal file and for suggesting a call (call-suggest.ts). */
+export async function dealContextInput(
+  businessId: string,
+  jobId: string,
+  o: { today: string; files: readonly ContextFile[]; indicative?: boolean },
+): Promise<CallContextInput | null> {
   try {
     const found = await jobById(businessId, jobId);
     if (!found) return null;
@@ -99,7 +110,7 @@ export async function dealContextFor(
     ]);
     const labels: Record<string, string> = {};
     for (const t of resolveDealFields(prefs?.dealFields)) for (const f of t.fields) labels[f.key] = f.label;
-    return callContextLines({
+    return {
       stage: job.stage,
       title: job.title,
       kw: job.kw,
@@ -109,10 +120,11 @@ export async function dealContextFor(
       activity: (detail?.activity ?? []).filter((a) => a.jobId === jobId || a.jobId === null),
       chat: chat.map((l) => ({ from: l.from, text: l.text, at: l.at })),
       files: o.files,
-      proposalOut: Boolean(out[0]?.n),
+      // A deal at Proposal sent has one out, even where it was sent outside RENUABL (an imported deal).
+      proposalOut: Boolean(out[0]?.n) || job.stage === "proposal",
       indicative: o.indicative,
       today: o.today,
-    });
+    };
   } catch (e) {
     console.error("deal not read for the call", e instanceof Error ? e.message : e);
     return null;

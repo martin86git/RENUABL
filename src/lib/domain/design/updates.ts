@@ -17,6 +17,17 @@ export const UPDATES: readonly Update[] = [
     day: "2026-12-05",
     area: "Voice agents",
     words:
+      "In the dial pad, type # to find a deal: Sol reads where it's at and suggests what your agent will call about, for you to change before it rings.",
+  },
+  {
+    day: "2026-12-05",
+    area: "Voice agents",
+    words: "Choose which sales agent rings new leads from your website, from its roles.",
+  },
+  {
+    day: "2026-12-05",
+    area: "Voice agents",
+    words:
       "Give your voice agent a number to ring and what to do on the call, from the dial pad in its window: a supplier, a support line, a network.",
   },
   {

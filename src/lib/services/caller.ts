@@ -337,6 +337,12 @@ export const askAssistantToCallBack = (jobId: string, what: string) =>
     body: JSON.stringify({ ask: what }),
   });
 
+/** What the agent would call this deal's customer about, read from the deal (domain/design/call-suggest.ts). */
+export const suggestDealCall = (jobId: string, agent: CallerKey) =>
+  ask<{ about: string; why: string; by: "sol" | "rule"; customer: { name: string; phone: string } }>(
+    `/api/design/jobs/${encodeURIComponent(jobId)}/call/suggest?agent=${encodeURIComponent(agent)}`,
+  );
+
 /** The admin assistant rings this deal's customer to book their installation. Answers what to tell the member. */
 export const askAssistantToBook = (jobId: string) =>
   ask<{ message: string; already?: boolean }>(`/api/design/jobs/${encodeURIComponent(jobId)}/call`, {
