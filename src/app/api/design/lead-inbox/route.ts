@@ -2,6 +2,7 @@ import { cleanLeadInboxInput } from "@/lib/domain/design/lead-inbox";
 import { answer, readBody, requireMember } from "@/lib/server/design-context";
 import {
   businessMailboxes,
+  checkTiming,
   leadInboxOf,
   leadInboxPeople,
   recentLeadEmails,
@@ -12,6 +13,8 @@ import { allow } from "@/lib/server/rate-limit";
 import { MAIL_MOVES, type MailMove } from "@/lib/domain/design/sol-mailbox";
 import { mailQueue, moveMailItem } from "@/lib/server/design-sol-mailbox";
 import { query } from "@/lib/server/db";
+import { solUseThisMonth } from "@/lib/server/design-billing-repo";
+import { todayInMarket } from "@/lib/domain/market";
 
 export const maxDuration = 120;
 
@@ -38,7 +41,22 @@ export async function GET() {
       leadInboxPeople(id),
       mailQueue(id),
     ]);
-    return Response.json({ ok: true, ...state, mailboxes, recent, people, mail });
+    // What to expect (5 Dec 2026): when it next checks, and what Sol's email work has taken this month.
+    const [timing, uses] = await Promise.all([
+      checkTiming(id, state.lastRunAt ?? null),
+      solUseThisMonth(id, todayInMarket()).catch(() => []),
+    ]);
+    const inbox = uses.find((u) => u.use === "inbox");
+    return Response.json({
+      ok: true,
+      ...state,
+      mailboxes,
+      recent,
+      people,
+      mail,
+      ...timing,
+      credits: { count: inbox?.count ?? 0, credits: inbox?.credits ?? 0 },
+    });
   });
 }
 

@@ -15,11 +15,17 @@ export const LOOKBACK_DAYS = 3;
 /** Emails read in one check of the mailbox (the rest wait for the next check). */
 export const PER_RUN = 40;
 /**
- * When the mailbox is checked by itself, in the market's hours: twice a day (2 Dec 2026, Martin: "we cannot check every
- * 15 minutes. the usage on this is too high. perhaps 2 checks daily?"). Check now on the page still reads it at once.
+ * When the mailbox is checked by itself (5 Dec 2026, Martin: "Yes, every 10 min"; twice a day from 2 Dec was cut for
+ * cost, but Sol reads each email once however often he looks, so how often barely changes the cost, and a lead that
+ * came at 1:05 pm waited until morning): every `CHECK_EVERY_MINUTES` inside the business's sending hours, and at the
+ * `CHECK_HOURS` outside them (evenings, weekends, holidays), so a lead never waits long. Check now still reads it at once.
  */
-export const CHECK_HOURS = [8, 13] as const;
-export const CHECK_TIMES_WORDS = "8 am and 1 pm";
+export const CHECK_EVERY_MINUTES = 10;
+export const CHECK_HOURS = [8, 13, 18] as const;
+export const CHECK_TIMES_WORDS = "8 am, 1 pm and 6 pm";
+/** How the checks are said on the page, given the business's sending hours in words ("weekdays, 9 am to 5 pm"). */
+export const checkWords = (hoursWords: string) =>
+  `every ${CHECK_EVERY_MINUTES} minutes in your business hours (${hoursWords}), and at ${CHECK_TIMES_WORDS} outside them`;
 /** The words of an email Sol is given, at most. */
 export const WORDS_MAX = 6_000;
 /** The original email as kept on the deal's note, at most. */
@@ -162,14 +168,32 @@ function latestCheck(now: Date, at: MarketHour): { day: string; hour: number } {
   return { day: d.toISOString().slice(0, 10), hour: CHECK_HOURS[CHECK_HOURS.length - 1]! };
 }
 
-/** Whether the mailbox is due a check by itself: a check time has come since its last check. */
-export function checkDue(lastRunAt: string | null, now: Date, at: MarketHour): boolean {
+/**
+ * Whether the mailbox is due a check by itself: inside the business's hours, `CHECK_EVERY_MINUTES` since its last
+ * check (a minute's slack, as the cron runs every ten); outside them, a check time has come since its last check.
+ */
+export function checkDue(lastRunAt: string | null, now: Date, at: MarketHour, inHours = false): boolean {
   if (!lastRunAt) return true;
   const last = new Date(lastRunAt);
   if (!Number.isFinite(last.getTime())) return true;
+  if (inHours && now.getTime() - last.getTime() >= (CHECK_EVERY_MINUTES - 1) * 60_000) return true;
   const due = latestCheck(now, at);
   const l = at(last);
   return l.day < due.day || (l.day === due.day && l.hour < due.hour);
+}
+
+/**
+ * When the next check by itself comes, as the cron runs it (on the ten-minute marks): the first mark from now that
+ * `checkDue` says yes to, looking up to three days ahead. Null when none is found (it can't happen while switched on).
+ */
+export function nextCheck(lastRunAt: string | null, now: Date, at: MarketHour, inHours: (d: Date) => boolean): string | null {
+  const step = CHECK_EVERY_MINUTES * 60_000;
+  let t = Math.ceil(now.getTime() / step) * step;
+  for (let i = 0; i < (3 * 24 * 60) / CHECK_EVERY_MINUTES; i++, t += step) {
+    const d = new Date(t);
+    if (checkDue(lastRunAt, d, at, inHours(d))) return d.toISOString();
+  }
+  return null;
 }
 
 /**

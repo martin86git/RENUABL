@@ -14,6 +14,11 @@ export interface LeadInboxView {
   mail: MailItem[];
   lastRunAt: string | null;
   lastRun: LeadInboxRun | null;
+  /** When it next checks by itself, and the business's sending hours in words. */
+  nextCheckAt?: string | null;
+  hoursWords?: string;
+  /** Sol's email work this month (reading leads, answering, inbox help): answers and the credits they took. */
+  credits?: { count: number; credits: number };
 }
 
 /** The lead inbox as set, the business's connected mailboxes and the latest emails it looked at. */

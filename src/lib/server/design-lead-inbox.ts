@@ -32,6 +32,7 @@ import {
   cleanLeadSenders,
   cleanLeadSubjects,
   checkDue,
+  nextCheck,
   cleanMailWait,
   leadSenderOf,
   skipByRule,
@@ -53,6 +54,8 @@ import { GmailOff, searchMessages, type GmailMessage } from "./gmail";
 import { autocomplete, placeAddress } from "./google-places";
 import { withSolCredit } from "./sol-credits";
 import { answerEmail, type MailDeps } from "./design-sol-mailbox";
+import { agentSettings } from "./design-routine-settings";
+import { SEND_HOURS, withinHours } from "@/lib/domain/design/sol-agents";
 
 /** Who writes the lead inbox's deals and notes on the record. */
 export const LEAD_INBOX_BY = "lead-inbox";
@@ -205,8 +208,27 @@ export async function leadInboxBusinesses(now = new Date()): Promise<string[]> {
   const rows = await query<{ id: string; lastRunAt: string | null }>(
     `select business_id as id, ${moment("last_run_at")} as "lastRunAt" from design_lead_inbox where is_on and address is not null`,
   );
-  // Only those due a check by themselves: twice a day (`CHECK_HOURS`), not on every run of the cron.
-  return rows.filter((r) => checkDue(r.lastRunAt, now, marketHour)).map((r) => r.id);
+  // Only those due a check by themselves: every ten minutes in the business's own sending hours, at the check times
+  // outside them (`checkDue`).
+  const due: string[] = [];
+  for (const r of rows) {
+    const hours = (await agentSettings(r.id).catch(() => null))?.hours ?? "business";
+    if (checkDue(r.lastRunAt, now, marketHour, withinHours(now, hours))) due.push(r.id);
+  }
+  return due;
+}
+
+/** When the business's mailbox is next checked by itself, and its hours in words, for the page. */
+export async function checkTiming(
+  businessId: string,
+  lastRunAt: string | null,
+  now = new Date(),
+): Promise<{ nextCheckAt: string | null; hoursWords: string }> {
+  const hours = (await agentSettings(businessId).catch(() => null))?.hours ?? "business";
+  return {
+    nextCheckAt: nextCheck(lastRunAt, now, marketHour, (d) => withinHours(d, hours)),
+    hoursWords: SEND_HOURS[hours].words,
+  };
 }
 
 /** The market's day and hour of a moment, for the twice-daily checks. */

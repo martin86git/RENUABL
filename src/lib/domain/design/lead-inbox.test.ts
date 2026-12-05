@@ -15,6 +15,7 @@ import {
   skipByRule,
   type LeadEmail,
   checkDue,
+  nextCheck,
   cleanLeadSenders,
   cleanIgnoreSenders,
   cleanLeadSubjects,
@@ -234,14 +235,28 @@ describe("lead senders, never-a-lead senders and subject words (2 Dec 2026, Mart
     expect(promptFor(sq, "Primero")).not.toContain("leads from this sender");
   });
 
-  it("checks twice a day, at the check times in the market's hours", () => {
+  it("checks every ten minutes in the business's hours, and at the check times outside them", () => {
+    const at = (d: Date) => ({ day: d.toISOString().slice(0, 10), hour: d.getUTCHours() });
+    const t = (iso: string) => new Date(iso);
+    // In hours: ten minutes on, not five.
+    expect(checkDue("2026-12-02T10:00:00Z", t("2026-12-02T10:05:00Z"), at, true)).toBe(false);
+    expect(checkDue("2026-12-02T10:00:00Z", t("2026-12-02T10:10:00Z"), at, true)).toBe(true);
+    // Out of hours: only once a check time has come.
+    expect(checkDue("2026-12-02T18:00:00Z", t("2026-12-02T20:00:00Z"), at, false)).toBe(false);
+    const hours = (d: Date) => d.getUTCHours() >= 9 && d.getUTCHours() < 17;
+    expect(nextCheck("2026-12-02T10:00:00Z", t("2026-12-02T10:03:00Z"), at, hours)).toBe("2026-12-02T10:10:00.000Z");
+    expect(nextCheck("2026-12-02T18:00:00Z", t("2026-12-02T19:04:00Z"), at, hours)).toBe("2026-12-03T08:00:00.000Z");
+  });
+
+  it("checks at the check times in the market's hours", () => {
     // A stand-in for the market's clock: UTC as written.
     const at = (d: Date) => ({ day: d.toISOString().slice(0, 10), hour: d.getUTCHours() });
     const t = (iso: string) => new Date(iso);
     expect(checkDue(null, t("2026-12-02T09:00:00Z"), at)).toBe(true);
     expect(checkDue("2026-12-02T08:05:00Z", t("2026-12-02T12:00:00Z"), at)).toBe(false);
     expect(checkDue("2026-12-02T08:05:00Z", t("2026-12-02T13:10:00Z"), at)).toBe(true);
-    expect(checkDue("2026-12-02T13:10:00Z", t("2026-12-03T07:00:00Z"), at)).toBe(false);
+    expect(checkDue("2026-12-02T13:10:00Z", t("2026-12-03T07:00:00Z"), at)).toBe(true);
+    expect(checkDue("2026-12-02T18:10:00Z", t("2026-12-03T07:00:00Z"), at)).toBe(false);
     expect(checkDue("2026-12-02T09:00:00Z", t("2026-12-03T07:00:00Z"), at)).toBe(true);
   });
 });

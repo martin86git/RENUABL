@@ -5,7 +5,8 @@ import Link from "next/link";
 import clsx from "clsx";
 import { ArrowRight, CircleAlert, Inbox, Plus, RefreshCw } from "lucide-react";
 import {
-  CHECK_TIMES_WORDS,
+  checkWords,
+  CHECK_EVERY_MINUTES,
   DEFAULT_MAIL_WAIT,
   MAIL_WAITS,
   KNOWN_CHOICES,
@@ -99,9 +100,8 @@ export function LeadInboxSettings() {
     setBusy(null);
     if (!res.ok) return setProblem(res.message);
     setView((v) => (v ? { ...v, settings: res.settings, lastRunAt: res.lastRunAt, lastRun: res.lastRun } : v));
-    setSaid(
-      on && !was ? `Switched on. It checks at ${CHECK_TIMES_WORDS} each day, or press Check now.` : !on && was ? "Switched off." : "Saved.",
-    );
+    void refresh();
+    setSaid(on && !was ? `Switched on. It checks ${checkWords(hoursWords)}, or press Check now.` : !on && was ? "Switched off." : "Saved.");
   };
 
   /** Connects another Gmail in a small window over the page, then offers it here, chosen. */
@@ -125,6 +125,16 @@ export function LeadInboxSettings() {
       setProblem("No new mailbox was connected. If Google asked which account, choose the one your leads arrive in.");
   };
 
+  /** Reads the page's figures again (the next check, this month's credits) without touching what is being typed. */
+  const refresh = async () => {
+    const res = await loadLeadInbox();
+    if (res.ok)
+      setView((v) =>
+        v ? { ...v, nextCheckAt: res.nextCheckAt, hoursWords: res.hoursWords, credits: res.credits, lastRunAt: res.lastRunAt } : v,
+      );
+  };
+  const hoursWords = view?.hoursWords ?? "weekdays, 9 am to 5 pm";
+
   const check = async () => {
     setBusy("check");
     setProblem(null);
@@ -133,6 +143,7 @@ export function LeadInboxSettings() {
     setBusy(null);
     if (!res.ok) return setProblem(res.message);
     setView((v) => (v ? { ...v, recent: res.recent, mail: res.mail, lastRun: res.run, lastRunAt: new Date().toISOString() } : v));
+    void refresh();
     if (res.run.problem) setProblem(res.run.problem);
     else setSaid(runWords(res.run));
   };
@@ -159,7 +170,7 @@ export function LeadInboxSettings() {
       <h1 className="mt-2 text-[28px] leading-tight tracking-tight text-ink">Sol&rsquo;s mailbox</h1>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-2">
         Choose the mailbox your enquiries arrive in, or give Sol one of his own, such as sol@yourbusiness.com.au (create it in Google
-        Workspace and connect it here). Twice a day, at {CHECK_TIMES_WORDS}, Sol reads what&rsquo;s new there and turns each lead into a
+        Workspace and connect it here). Sol checks it {checkWords(hoursWords)}. He reads what&rsquo;s new there and turns each lead into a
         customer and a deal at Lead, with the email on the deal. If you switch it on, he answers the rest too. He passes over automated
         emails, your own and spam. An existing customer is never changed.
       </p>
@@ -356,6 +367,26 @@ export function LeadInboxSettings() {
                 {view.lastRunAt &&
                   ` Last checked ${when(view.lastRunAt)}${view.lastRun ? `: ${runWords(view.lastRun).replace(/\.$/, "")}` : ""}.`}
               </p>
+              {s?.on && (
+                <p className="mt-1.5 text-xs text-ink-2" data-lead-inbox-expect>
+                  {view.nextCheckAt ? (
+                    <>
+                      Next check <span className="font-medium text-ink">{when(view.nextCheckAt)}</span>.{" "}
+                    </>
+                  ) : null}
+                  New leads become deals within about {CHECK_EVERY_MINUTES} minutes in your business hours.
+                  {view.credits && (
+                    <>
+                      {" "}
+                      This month Sol&rsquo;s email work has taken{" "}
+                      <span className="font-medium text-ink">
+                        {view.credits.credits} Sol credit{view.credits.credits === 1 ? "" : "s"}
+                      </span>
+                      .
+                    </>
+                  )}
+                </p>
+              )}
             </>
           )}
         </div>

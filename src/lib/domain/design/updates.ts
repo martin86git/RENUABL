@@ -14,6 +14,11 @@ export interface Update {
 
 export const UPDATES: readonly Update[] = [
   {
+    day: "2026-12-05",
+    area: "Settings",
+    words: "Sol checks your mailbox every ten minutes in business hours again, and says when he next checks and what it has cost.",
+  },
+  {
     day: "2026-12-04",
     area: "Settings",
     words: "Give Sol a mailbox of his own: he answers what isn't a lead after a countdown, and leaves prices and bookings for you.",
