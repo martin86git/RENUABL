@@ -13,6 +13,7 @@ import {
   uncappedMobile,
 } from "./site-call";
 import { SALES_HERO, VOICE_INTRO } from "./sales-page";
+import { withPronunciations } from "./pronounce";
 
 describe("website call", () => {
   it("takes only Australian mobiles", () => {
@@ -29,12 +30,14 @@ describe("website call", () => {
     expect(isSiteCallRef("sc_<script>")).toBe(false);
   });
 
-  it("opens by saying it's an AI and asking how it can help", () => {
+  it("opens by saying it's an AI and offering a rundown, never 'How can I help?'", () => {
     const open = siteCallOpening("Charlie");
     expect(open).toContain("AI voice agent");
-    expect(open).toMatch(/How can I help/);
+    expect(open).not.toMatch(/How can I help/);
+    expect(open).toMatch(/quick rundown/);
     const prompt = siteCallPrompt(siteCallFacts("Charlie"));
     expect(prompt).toContain(open);
+    expect(prompt).toMatch(/Never ask "How can I help you\?"/);
     expect(prompt).toContain("book_demo");
     expect(prompt).toContain("$49 a user a month");
     expect(prompt).not.toMatch(/\$\{/);
@@ -60,9 +63,52 @@ describe("website call", () => {
     const p = siteCallPrompt(siteCallFacts("Charlie"));
     expect(p).toContain(SALES_HERO.sub);
     expect(p).toContain(VOICE_INTRO.sub);
-    expect(p).toMatch(/only about what RENUABL is/);
+    expect(p).toMatch(/only about what Renewable is/);
     expect(p).toMatch(/two minutes/);
     expect(p).not.toMatch(/five minutes/);
+  });
+});
+
+describe("a website call follows the agent's own script (5 Dec 2026)", () => {
+  const script = {
+    brief: {
+      goal: "Educate them on what Renuabl is.",
+      intro: "Hi, my name's Gary and I'm an AI assistant with Renuabl.",
+      dos: ["Keep answers short"],
+      donts: ["name someone New Lead"],
+      close: "ask them if they'd like to book in a demo",
+    },
+    locked: ["On website calls, don't ask how you can help; ask whether there's something specific they'd like to know."],
+    coaching: ["Sound relaxed."],
+  };
+
+  it("opens with the script's intro, and carries its fields and locked rules", () => {
+    const open = siteCallOpening("Gary", script);
+    expect(open).toBe("Hi, my name's Gary and I'm an AI assistant with Renewable.");
+    const p = siteCallPrompt(siteCallFacts("Gary"), script);
+    expect(p).toContain(`"${open}"`);
+    expect(p).toContain("Keep answers short");
+    expect(p).toContain("name someone New Lead");
+    expect(p).toContain("book in a demo");
+    expect(p).toMatch(/locked in/);
+    expect(p).toContain("don't ask how you can help");
+    expect(p).toContain("Sound relaxed.");
+  });
+
+  it("writes the name as it's said everywhere but the spelling, which has every letter", () => {
+    const p = siteCallPrompt(siteCallFacts("Gary"), script);
+    expect(p.replace(/spelled "Renuabl"|R, E, N, U, A, B, L\./g, "")).not.toMatch(/renuabl/i);
+    expect(p).toContain('spelled "Renuabl"');
+    expect(p).toContain("R, E, N, U, A, B, L.");
+  });
+
+  it("the voice swaps the written name for the spoken one on every call", () => {
+    const v = withPronunciations({ provider: "11labs", voiceId: "x" }, []) as unknown as {
+      chunkPlan: { formatPlan: { replacements: { key: string; value: string }[] } };
+    };
+    const keys = v.chunkPlan.formatPlan.replacements.map((r) => `${r.key}=${r.value}`);
+    expect(keys).toContain("RENUABL=Renewable");
+    expect(keys).toContain("Renuabl=Renewable");
   });
 });
 

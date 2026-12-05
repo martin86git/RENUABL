@@ -53,7 +53,11 @@ describe("on a call", () => {
       { type: "exact", key: "solar", value: "sola" },
       { type: "exact", key: "SOLAR", value: "Sola" },
     ]);
-    expect(withPronunciations({ provider: "vapi" }, [])).toEqual({ provider: "vapi" });
+    // RENUABL's own name always goes to the voice (said-as.ts), so even an empty list carries it.
+    const keys = (
+      withPronunciations({ provider: "vapi" }, []) as unknown as { chunkPlan: { formatPlan: { replacements: { key: string }[] } } }
+    ).chunkPlan.formatPlan.replacements.map((r) => r.key);
+    expect(keys).toEqual(["Renuabl", "renuabl", "RENUABL"]);
   });
 
   const brief: CallBrief = {
@@ -78,13 +82,13 @@ describe("on a call", () => {
       voice: { provider: "vapi", voiceId: "Elliot" },
     });
 
-  it("carries the list in the rules and on the voice, and a call without one is as before", () => {
+  it("carries the list in the rules and on the voice, and a call without one only has RENUABL's own name", () => {
     const with_ = config(brief);
     expect(with_.model.messages[0].content).toContain(`"Solar" → write "Sola"`);
     expect((with_.voice as { chunkPlan?: unknown }).chunkPlan).toBeDefined();
     const without = config({ ...brief, pronounce: [] });
     expect(without.model.messages[0].content).not.toContain("said differently from how they're spelled");
-    expect((without.voice as { chunkPlan?: unknown }).chunkPlan).toBeUndefined();
+    expect(JSON.stringify((without.voice as { chunkPlan?: unknown }).chunkPlan)).not.toContain("Sola");
   });
 
   it("drops the voice's swaps on the second try Vapi turns a call away (the rule in the instructions stays)", () => {

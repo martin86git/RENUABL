@@ -10,6 +10,8 @@
  * writes as spelled.
  */
 
+import { SAID_AS_SWAPS } from "../said-as";
+
 export interface Pronunciation {
   /** The word as it is spelled. */
   word: string;
@@ -94,7 +96,11 @@ export function pronounceReplacements(list: readonly Pronunciation[]): { type: "
 
 /** The voice as sent with the words swapped before it speaks them; the voice unchanged with none. */
 export function withPronunciations<V extends object>(voice: V, list: readonly Pronunciation[] | undefined): V {
-  const replacements = pronounceReplacements(list ?? []);
+  // RENUABL's own name always goes too (said-as.ts), so a "Renuabl" the agent writes is still said "Renewable"
+  // (5 Dec 2026, Martin: it kept saying the name wrong). A business's own entry for the word comes first.
+  const own = list ?? [];
+  const swaps = SAID_AS_SWAPS.filter((s) => !own.some((p) => p.word.toLowerCase() === s.word.toLowerCase()));
+  const replacements = pronounceReplacements([...own, ...swaps]);
   if (!replacements.length) return voice;
   return { ...voice, chunkPlan: { enabled: true, formatPlan: { enabled: true, replacements } } };
 }

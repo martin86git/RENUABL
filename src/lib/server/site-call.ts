@@ -20,12 +20,14 @@ import {
   siteCallFacts,
   siteCallPrompt,
   type SiteCallRefusal,
+  type SiteCallScript,
 } from "@/lib/domain/design/site-call";
+import { withPronunciations, type Pronunciation } from "@/lib/domain/design/pronounce";
 import { cleanTeamNote, teamCommand, type LiveEvent } from "@/lib/domain/live-call";
 import { fastVoice, HELLO_AFTER_SECONDS, NO_AUDIO, transcriberFor, VOICE_SECRET_HEADER } from "@/lib/domain/voice-agent";
 import { modelOfBrain, type CallerBrain } from "@/lib/domain/design/caller";
 import { dbConfigured, newId, query } from "./db";
-import { callerOf } from "./design-caller-repo";
+import { callerOf, scriptFor } from "./design-caller-repo";
 import { recordLead } from "./design-billing-repo";
 import { tellStaff } from "./design-staff-note";
 import { renuablCrm } from "./renuabl-crm";
@@ -34,19 +36,32 @@ import { placeVapiCall } from "./vapi-call";
 
 const hashOf = (mobile: string) => createHash("sha256").update(`renuabl-site-call:${mobile}`).digest("hex");
 
-/** The agent's name and voice: RENUABL's own sales agent once named, else Charlie in the site's voice. */
+/**
+ * The agent's name and voice: RENUABL's own sales agent once named, else Charlie in the site's voice. With it, the
+ * agent's own script for new leads (its intro, do, don't, close and locked rules) and how it says words, so a website
+ * call follows the script as a deal's call does (5 Dec 2026, Martin: it asked "How can I help you today?" anyway).
+ */
 export async function siteAgent(): Promise<{
   name: string;
   voice: { provider: string; voiceId: string } | null;
   brain: CallerBrain | null;
+  script: SiteCallScript | null;
+  pronounce: Pronunciation[];
 }> {
   const s = voiceSettings();
   const crm = await renuablCrm().catch(() => null);
-  const caller = crm ? await callerOf(crm.businessId, "sales").catch(() => null) : null;
+  const [caller, script] = crm
+    ? await Promise.all([
+        callerOf(crm.businessId, "sales").catch(() => null),
+        scriptFor(crm.businessId, "sales", { kind: "lead" }).catch(() => null),
+      ])
+    : [null, null];
   return {
     name: caller?.named ? caller.name : SITE_CALL_AGENT,
     voice: caller?.voice ?? s?.voice ?? null,
     brain: caller?.brain ?? null,
+    script: script ? { brief: script.brief, locked: script.locked, coaching: script.coaching } : null,
+    pronounce: script?.pronounce ?? [],
   };
 }
 
@@ -98,7 +113,7 @@ export async function startSiteCall(mobile: string): Promise<{ ok: true; agent: 
     model: {
       provider: "anthropic",
       model: modelOfBrain(agent.brain, s.model),
-      messages: [{ role: "system", content: siteCallPrompt(siteCallFacts(agent.name)) }],
+      messages: [{ role: "system", content: siteCallPrompt(siteCallFacts(agent.name), agent.script) }],
       tools: [
         {
           type: "function",
@@ -119,7 +134,7 @@ export async function startSiteCall(mobile: string): Promise<{ ok: true; agent: 
         { type: "endCall" },
       ],
     },
-    ...(agent.voice ? { voice: fastVoice(agent.voice) } : {}),
+    ...(agent.voice ? { voice: withPronunciations(fastVoice(agent.voice), agent.pronounce) } : {}),
     transcriber: transcriberFor([agent.name, "RENUABL", "Sol"]),
     artifactPlan: NO_AUDIO,
     endCallMessage: "Thanks, bye for now.",

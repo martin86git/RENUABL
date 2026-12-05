@@ -6,6 +6,9 @@
  * for on the call is kept as a "Book a demo" lead for staff, as the form keeps one. Pure rules, tested.
  */
 import { normaliseMobile } from "@/lib/domain/contact";
+import { saidAs, saidAsNote } from "@/lib/domain/said-as";
+import { briefBlock, briefEmpty, type ScriptBrief } from "./call-setup";
+import { coachingBlock } from "./coaching";
 import { ADD_ON_MONTHLY_CENTS } from "./add-ons";
 import { COMMIT_SEAT_CENTS, SEAT_MONTHLY_CENTS, dollars, firstMonthWords } from "./plans";
 import { AI_TEAM, DESIGNER, KNOWLEDGE, MARKETPLACE, PRICING, SALES_HERO, SOL, VOICE_INTRO } from "./sales-page";
@@ -111,18 +114,55 @@ export function homePageLines(): string[] {
   ];
 }
 
-/** The opening, said once they answer: who, that it's an AI, why it's calling, and the question. */
-export function siteCallOpening(agent: string): string {
-  return `Hi, it's ${agent}, RENUABL's AI voice agent. You asked for a call on our website. How can I help you today?`;
+/**
+ * What the agent's own script says for a website call (5 Dec 2026, Martin: the call asked "How can I help you today?"
+ * though Gary's script and a locked rule said not to). RENUABL's sales agent's role for new leads, as scriptFor reads it.
+ */
+export interface SiteCallScript {
+  brief: ScriptBrief | null;
+  locked: string[];
+  coaching: string[];
 }
 
-/** The agent's instructions for a website call: what RENUABL is, from the home page, and nothing else. */
-export function siteCallPrompt(f: SiteCallFacts): string {
-  return [
-    `You are ${f.agent}, the AI voice agent of RENUABL, an Australian software company. Someone typed this mobile number on renuabl.com.au a moment ago to hear what a RENUABL voice agent sounds like. The call ends by itself after two minutes, so keep every answer to one or two short sentences, one thing at a time, and let them talk.`,
+/**
+ * The usual question once it has said who it is. Never "How can I help?": the visitor asked for a call to hear one,
+ * so they rarely know what to ask, and it's on the agent to lead (5 Dec 2026, Martin).
+ */
+export const SITE_CALL_ASK =
+  "Is there something in particular you'd like to know, or shall I give you a quick rundown of what RENUABL does?";
+
+/** The opening, said once they answer: the script's own intro, else who, that it's an AI, why, and the question. */
+export function siteCallOpening(agent: string, script?: SiteCallScript | null): string {
+  const intro = script?.brief?.intro?.trim();
+  return saidAs(intro || `Hi, it's ${agent}, RENUABL's AI voice agent. You asked for a call on our website. ${SITE_CALL_ASK}`);
+}
+
+/** Stands in for the spelling note while the rest is put into spoken form, so the real spelling survives. */
+const SPELLING = "\u0000spelling\u0000";
+
+/**
+ * The agent's instructions for a website call: what RENUABL is, from the home page, and nothing else; then RENUABL's
+ * own script for its sales agent (intro, do, don't, close) and the rules locked in on it, which the call follows.
+ * Every "RENUABL" in it is written "Renewable", the way the voice must say it (said-as.ts); only the spelling note
+ * keeps the real letters.
+ */
+export function siteCallPrompt(f: SiteCallFacts, script?: SiteCallScript | null): string {
+  const opening = siteCallOpening(f.agent, script);
+  const ownIntro = Boolean(script?.brief?.intro?.trim());
+  const plan = script && !briefEmpty(script.brief) ? briefBlock(script.brief, "RENUABL") : "";
+  const coached = script ? coachingBlock(script.coaching, "RENUABL", script.locked) : "";
+  const lines = [
+    `You are ${f.agent}, the AI voice agent of RENUABL, an Australian software company. Someone typed this mobile number on renuabl.com.au a moment ago to hear what a RENUABL voice agent sounds like, so they usually don't know what to ask: it's on you to lead. The call ends by itself after two minutes, so keep every answer to one or two short sentences, one thing at a time, and let them talk.`,
     "",
     "Opening. When they answer, say exactly this and then stop and wait:",
-    `"${siteCallOpening(f.agent)}"`,
+    `"${opening}"`,
+    ...(ownIntro
+      ? [
+          `That opening is RENUABL's own script: say it as written. If it doesn't say you're an AI, add that you're an AI voice agent. Then, unless the script below says otherwise, ask: "${SITE_CALL_ASK}"`,
+        ]
+      : []),
+    `Never ask "How can I help you?", "How can I help you today?" or "What can I do for you?". Ask whether there's something in particular they'd like to know, or offer a quick rundown of RENUABL.`,
+    "If they'd like the rundown, give it in three or four short sentences from the facts below (what it is, its AI team of Sol and the voice agents, the designer, the price), then ask what they'd like to hear more about.",
     `If what you hear first is a phone's call screening asking who is calling, say only: "It's ${f.agent} from RENUABL, returning a call request from our website." Then wait for the person.`,
     "If they say they didn't ask for a call, apologise once, say you won't call again, and end the call.",
     "",
@@ -148,8 +188,11 @@ export function siteCallPrompt(f: SiteCallFacts): string {
     "- No pressure. Never say an offer ends soon.",
     "- Never talk down other companies or products.",
     "- When they're done, thank them and end the call.",
-    "- RENUABL is said like the word 'renewable'.",
-  ].join("\n");
+    SPELLING,
+    ...(plan ? ["", plan] : []),
+    ...(coached ? ["", coached] : []),
+  ];
+  return saidAs(lines.join("\n")).replace(SPELLING, saidAsNote("RENUABL"));
 }
 
 /** What the agent passed to the booking tool, cleaned: plain words only, short. */
