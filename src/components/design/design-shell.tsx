@@ -845,7 +845,8 @@ function Shell({
             {/* The business's own logo beside RENUABL's, in place of the Search pill (5 Dec 2026, Martin: "the users company
                 logo should be visible and perhaps to the right of the renuabl logo… that means search can just be
                 eliminated"). Finding is Sol's box on Today now (type /), and Ctrl K still finds from any page. */}
-            {account.business && (
+            {/* Not in RENUABL admin (5 Dec 2026, Martin): there the business is RENUABL itself, so it said RENUABL twice. */}
+            {account.business && !admin && (
               <span className="mt-[1.25rem] min-w-0">
                 <BusinessLogo name={account.business.name} />
               </span>
