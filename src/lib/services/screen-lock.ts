@@ -22,6 +22,13 @@ export interface LockSetup {
 /** Told when any request comes back locked, or the lock changes. */
 export const LOCK_EVENT = "renuabl:lock";
 
+/**
+ * Told on unlocking when the page had a request refused while it was locked (5 Dec 2026, Martin: "everytime i unlock,
+ * i need to refresh the page because it continues to tell me to unlock"): the shell draws the page again, so it reads
+ * what it was refused instead of keeping the locked message.
+ */
+export const UNLOCKED_EVENT = "renuabl:unlocked";
+
 const post = async (url: string, body: object) => {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;

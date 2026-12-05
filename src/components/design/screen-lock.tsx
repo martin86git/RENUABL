@@ -16,6 +16,7 @@ import {
 } from "@/lib/domain/design/screen-lock";
 import {
   LOCK_EVENT,
+  UNLOCKED_EVENT,
   lockNow,
   lockState,
   passkeysWork,
@@ -58,6 +59,8 @@ export function ScreenLock() {
   const lastUse = useRef(0);
   const lastPing = useRef(0);
   const lockedRef = useRef(false);
+  // A request the server refused as locked: the page holding it is drawn again once unlocked.
+  const refusedRef = useRef(false);
   const minutesRef = useRef(30);
   const exemptRef = useRef(false);
   const inFrame = typeof window !== "undefined" && window.self !== window.top;
@@ -99,7 +102,10 @@ export function ScreenLock() {
     const original = window.fetch;
     const watched: typeof fetch = async (...args) => {
       const res = await original(...args);
-      if (res.status === LOCKED_STATUS && !lockedRef.current) window.dispatchEvent(new CustomEvent(LOCK_EVENT));
+      if (res.status === LOCKED_STATUS) {
+        refusedRef.current = true;
+        if (!lockedRef.current) window.dispatchEvent(new CustomEvent(LOCK_EVENT));
+      }
       return res;
     };
     window.fetch = watched;
@@ -150,7 +156,11 @@ export function ScreenLock() {
           writeLastUse(now);
           lockedRef.current = false;
           setState({ ...state, locked: false });
-          // Pages read again what they were refused while it was locked.
+          // Pages read again what they were refused while it was locked: the shell draws the page again.
+          if (refusedRef.current) {
+            refusedRef.current = false;
+            window.dispatchEvent(new Event(UNLOCKED_EVENT));
+          }
           window.dispatchEvent(new Event("focus"));
           window.dispatchEvent(new Event("visibilitychange"));
         }}

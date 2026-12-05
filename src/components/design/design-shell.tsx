@@ -10,7 +10,9 @@ import { inboxUnread } from "@/lib/services/inbox";
 import { stopViewing } from "@/lib/services/design-account";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { UNLOCKED_EVENT } from "@/lib/services/screen-lock";
+import { LOCKED_MESSAGE } from "@/lib/domain/design/screen-lock";
 import {
   ArrowLeftRight,
   ChartLine,
@@ -381,6 +383,17 @@ function Shell({
   bare?: boolean;
 }) {
   const [account] = useDesignAccount();
+  // Unlocked after the page was refused as locked: the page is drawn again so it reads its data afresh (screen-lock.tsx).
+  const [drawn, setDrawn] = useState(0);
+  useEffect(() => {
+    // Only a page showing the locked message: one that was fine keeps what was typed in it.
+    const again = () => {
+      const page = document.querySelector(".studio-pad[data-sol-page]");
+      if (page?.textContent?.includes(LOCKED_MESSAGE)) setDrawn((n) => n + 1);
+    };
+    window.addEventListener(UNLOCKED_EVENT, again);
+    return () => window.removeEventListener(UNLOCKED_EVENT, again);
+  }, []);
   // Inside the design drawer's frame every page is bare, wherever the designer goes within it.
   const bare = useInDrawer() || bareAsked;
   // On a phone Sol's panel covers the page with the foot bar under it (22 Nov 2026, Martin): a tab pressed there puts
@@ -1059,6 +1072,7 @@ function Shell({
       />
 
       {tool ? (
+        // The design tool isn't drawn again on unlocking: that would lose a design changed while it was locked.
         <div data-sol-page className="relative min-w-0 lg:pt-5">
           {children}
         </div>
@@ -1081,7 +1095,7 @@ function Shell({
             {current.id === "marketplace" && marketplaceOpen() && (
               <MarketplaceMenu className="-mt-1 mb-6 border-b border-line pb-3" pages={current.pages} lit={here?.page.id} count={count} />
             )}
-            {children}
+            <Fragment key={drawn}>{children}</Fragment>
           </div>
         </div>
       )}
