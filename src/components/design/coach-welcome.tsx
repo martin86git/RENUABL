@@ -89,15 +89,15 @@ export function CoachWelcome(props: {
         <>
           {/* The agent large in the middle, its day under it, and the box floating below, as on Today (26 Nov 2026,
           Martin: "i prefer having a large voice agent icon in the middle. with also the chat box floating underneath"). */}
-          <div className="flex flex-col items-center pt-4 text-center">
+          <div className="flex flex-col items-center pt-12 text-center">
             <CallerAvatar caller={caller} size={88} />
             <p className="mt-3 text-[24px] font-light leading-tight tracking-tight text-ink">What&apos;s next for {name}?</p>
             <p className="mt-1 text-[13px] text-muted">
               {!deals && !failed ? "Looking at today's calls…" : (callsTodayWords(today) ?? "No calls lined up for today")}
             </p>
           </div>
-          {props.box && <div className="mt-5 w-full rounded-3xl bg-surface p-2.5 shadow-lift ring-1 ring-line">{props.box}</div>}
-          {today.length > 0 && <p className="mt-5 px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">Today</p>}
+          {props.box && <div className="mt-10 w-full rounded-3xl bg-surface p-2.5 shadow-lift ring-1 ring-line">{props.box}</div>}
+          {today.length > 0 && <p className="mt-8 px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">Today</p>}
 
           {today.length > 0 && (
             <ol aria-label={`${name}'s calls today, in the order they ring`} className="mt-1.5 w-full space-y-1 text-left">
