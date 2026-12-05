@@ -18,11 +18,15 @@ import { controllerFor, makerName, makerOf, needsController } from "./makers";
 import {
   GST,
   chargerCost,
-  commissionFor,
+  commissionLabel,
+  commissionOf,
+  commissionSet,
   componentCost,
   listed,
+  marginBeforeSplit,
   marginFor,
   workspaceCatalogue,
+  type CommissionRule,
   type ComponentKey,
   type Workspace,
 } from "./pricing";
@@ -112,8 +116,14 @@ export interface Costing {
   hardware: number;
   install: number;
   commission: number;
+  /**
+   * How the commission was worked out, with the sizes it went by, so a quote's totals can work it out again from a
+   * margin typed over (`quoteTotals`). Absent when no commission is set.
+   */
+  commissionRule?: { rule: CommissionRule; pvKw: number; batteryKwh: number };
   /** Ex GST. */
   cost: number;
+  /** The business's own margin: for a commission that is a share of the margin, what is left after the split. */
   margin: number;
   priceExGst: number;
   priceIncGst: number;
@@ -294,13 +304,12 @@ export function costSystem(spec: SystemSpec, form: QuoteForm, workspace: Workspa
   // The charger's fitting is installation (so it is the installer's on their invoice), with or without panels.
   if (spec.charger) lines.push({ group: "Installation", label: "EV charger installation", amount: workspace.install.evCharger ?? 1000 });
 
-  const commission = panels ? commissionFor(pvKw, batteryKwh, workspace.settings.commission) : 0;
-  if (commission)
-    lines.push({
-      group: "Commission",
-      label: `Commission ($${workspace.settings.commission.perPvKw}/kW + $${workspace.settings.commission.perBatteryKwh}/kWh)`,
-      amount: commission,
-    });
+  // The margin by the business's rules: for a commission that is a share of the margin, the margin before the split.
+  const ruleMargin = panels ? marginFor(pvKw, batteryKwh, workspace.settings.margin) : 0;
+  const rule = workspace.settings.commission;
+  const paysCommission = panels > 0 && commissionSet(rule);
+  const commission = paysCommission ? commissionOf(rule, pvKw, batteryKwh, ruleMargin) : 0;
+  if (paysCommission) lines.push({ group: "Commission", label: commissionLabel(rule), amount: commission });
 
   const rounded = lines.map((l) => ({ ...l, amount: Math.round(l.amount * 100) / 100 }));
   // A cost decided on each job stays outside the totals until it is included (`editedLines` puts it in).
@@ -308,7 +317,8 @@ export function costSystem(spec: SystemSpec, form: QuoteForm, workspace: Workspa
     Math.round(rounded.filter((l) => groups.includes(l.group) && !l.confirm).reduce((s, l) => s + l.amount, 0));
   const hardware = sum(["Panels", "Inverters", "Battery", "EV charger", "Racking", "Electrical"]);
   const install = sum(["Switchboard", "Installation"]);
-  const margin = panels ? marginFor(pvKw, batteryKwh, workspace.settings.margin) : 0;
+  // A share of the margin comes out of it, so the price is as it would be without commission; any other is added.
+  const margin = rule.mode === "margin" ? ruleMargin - commission : ruleMargin;
   // Card payment fees recovered through the price (as Pylon's Administration line): the share of the fee on the price
   // the line itself makes, so it holds on what the customer pays: x = r × (cost + margin + x).
   const recover = panels ? cardRecoverShare(workspace.settings.cardRecover) : 0;
@@ -324,6 +334,7 @@ export function costSystem(spec: SystemSpec, form: QuoteForm, workspace: Workspa
     hardware,
     install,
     commission,
+    ...(paysCommission ? { commissionRule: { rule, pvKw, batteryKwh } } : {}),
     cost,
     margin,
     priceExGst,
@@ -411,8 +422,24 @@ export function marginOf(costing: Pick<Costing, "margin">, edits: Record<string,
 
 /** A quote's totals with every hand change: the lines changed, those added, and the margin typed over. */
 export function quoteTotals(costing: Costing, edits: Record<string, LineEdit>) {
-  const lines = editedLines(costing.lines, edits);
-  const margin = marginOf(costing, edits);
+  let lines = editedLines(costing.lines, edits);
+  let margin = marginOf(costing, edits);
+  // The commission worked out again from the margin as it stands (a hurdle met or missed, a share of more or less),
+  // unless its cost was typed over. A margin typed over is the business's own, after any split.
+  const worked = costing.commissionRule;
+  const own = costing.lines.find((l) => l.group === "Commission");
+  if (worked && own) {
+    const { rule, pvKw, batteryKwh } = worked;
+    const split = rule.mode === "margin";
+    const typed = edits[MARGIN_KEY]?.amount;
+    const gross = typed === undefined ? costing.margin + (split ? costing.commission : 0) : marginBeforeSplit(rule, typed);
+    const edit = editOf(edits, own);
+    const at = lines.findIndex((l) => l.group === "Commission" && l.label === own.label);
+    if (at >= 0 && edit?.amount === undefined && edit?.each === undefined) {
+      lines = lines.map((l, i) => (i === at ? { ...l, amount: commissionOf(rule, pvKw, batteryKwh, gross) } : l));
+    }
+    if (split && typed === undefined) margin = gross - (at >= 0 ? lines[at].amount : 0);
+  }
   const touched = Object.keys(edits).length > 0;
   const totals = touched ? repriced({ margin }, lines) : costing;
   return { lines, margin, cost: totals.cost, priceExGst: totals.priceExGst, priceIncGst: totals.priceIncGst };

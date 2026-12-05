@@ -53,6 +53,8 @@ export const SECTIONS: readonly Section[] = [
       // network approval asked for while the deal is still being sold, and sold jobs waiting on it (approvals.ts). Its id
       // is the gate's, so the count of jobs waiting there shows on it.
       { id: "preapproval", label: "Pre-approvals", href: "/design/procurement/pre-approvals" },
+      // Each salesperson's own commission for the period (5 Dec 2026, Martin).
+      { id: "commission", label: "Commission", href: "/design/sales/commission" },
       // The call log (8 Nov 2026), a tab on Today until Today became one page.
       { id: "calls", label: "Calls", href: "/design/calls" },
     ],

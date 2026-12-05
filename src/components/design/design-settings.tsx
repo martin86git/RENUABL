@@ -20,6 +20,7 @@ import {
 } from "@/lib/domain/design/pricing";
 import { loadWorkspace, saveWorkspace, savedLabel } from "@/lib/services/design-store";
 import { StcPeriodSetting } from "./stc-period";
+import { CommissionSettings } from "./settings-commission";
 
 const input =
   "block min-h-10 w-full rounded-md border border-line bg-surface px-3 text-sm tabular-nums outline-none focus:border-forest disabled:bg-surface-2 disabled:text-muted";
@@ -30,7 +31,7 @@ const money = (n: number) => `$${n.toLocaleString("en-AU", { minimumFractionDigi
  * A number box that keeps what is typed while it is typed (so "0." isn't thrown away) and hands on each figure
  * that reads as a number within its bounds. Empty hands on null where that is allowed.
  */
-function NumberBox(props: {
+export function NumberBox(props: {
   value: number | null;
   onChange: (value: number | null) => void;
   min: number;
@@ -64,8 +65,8 @@ function NumberBox(props: {
 }
 
 /** A share (0 to 1) is typed as a percentage. */
-const shown = (f: SettingField, value: number) => (f.unit === "%" ? Math.round(value * 10000) / 100 : value);
-const stored = (f: SettingField, value: number) => (f.unit === "%" ? value / 100 : value);
+export const shown = (f: SettingField, value: number) => (f.unit === "%" ? Math.round(value * 10000) / 100 : value);
+export const stored = (f: SettingField, value: number) => (f.unit === "%" ? value / 100 : value);
 
 /**
  * The business's settings for the roof designer's quote (/design/settings): supplier price lists, the parts every
@@ -86,15 +87,7 @@ const PART_TITLES: Record<PricePart, string> = {
 const groupsFor = (part: PricePart) =>
   SETTING_GROUPS.flatMap((group) => {
     const commission = (path: string) => path.startsWith("commission.");
-    if (part === "commission" && group.title === "Fixed costs")
-      return [
-        {
-          ...group,
-          title: "Sales commission",
-          intro: "What a sale pays, counted on every job before margin.",
-          fields: group.fields.filter((f) => commission(f.path)),
-        },
-      ];
+    // Sales commission has a page of its own (`CommissionSettings`).
     if (part === "margin" && group.title === "Margin") return [group];
     if (part === "margin" && group.title === "Fixed costs") return [{ ...group, fields: group.fields.filter((f) => !commission(f.path)) }];
     if (part === "electricity" && group.title === "Electricity bill") return [group];
@@ -407,6 +400,8 @@ export function DesignSettings({ part }: { part: PricePart }) {
                 </div>
               </section>
             ))}
+
+            {part === "commission" && <CommissionSettings workspace={workspace} onChange={(next) => void change(next)} />}
 
             {part === "margin" && <StcPeriodSetting workspace={workspace} onChange={(next) => void change(next)} />}
 

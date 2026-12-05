@@ -300,8 +300,8 @@ export interface QuoteSettings {
     /** The least margin, as a share of the price ex GST, before Sol warns on a quote (0 to 1; 0 is none set). Never enforced. */
     floor: number;
   };
-  /** Sales commission, counted as a cost before margin. */
-  commission: { perPvKw: number; perBatteryKwh: number };
+  /** Sales commission (`commissionOf`): how it is worked out, with an optional hurdle and cap. */
+  commission: CommissionRule;
   /** $ per STC credited to customers (a market price; the clearing house caps it at $40). */
   stcPrice: number;
   /**
@@ -324,6 +324,60 @@ export interface QuoteSettings {
     feedIn: number;
     supplyPerDay: number;
   };
+}
+
+/**
+ * How a sale's commission is worked out (5 Dec 2026, Martin: per kW and kWh as before, a set amount a sale, or a share
+ * of the margin, each with a hurdle and a cap if wanted).
+ * - `size`: dollars a kW of solar and a kWh of battery, a cost counted before margin (added to the price).
+ * - `fixed`: one set amount a sale, a cost counted before margin (added to the price).
+ * - `margin`: a share of the margin left after hardware and installation, paid out of it (the price doesn't move: the
+ *   margin is split between the salesperson and the business).
+ * `hurdle` and `cap` (0 for none) are read by `hurdleBy` and `capBy` (5 Dec 2026, Martin: a hurdle "can be a $ figure…
+ * or it might be a count of the deals/sales - within a certain time period. caps the same at the higher end"):
+ * - hurdle by `deal`: dollars of margin on the deal. For `margin`, the share is of the margin above it; for the others,
+ *   nothing is paid on a deal whose margin is under it. Worked out in the quote.
+ * - hurdle by `sales`: dollars of sales (deal values) a salesperson makes in the `period` before any commission is paid;
+ *   by `count`: so many sales in the period. Once reached, every sale in that period pays.
+ * - cap by `deal`: the most one sale pays (in the quote); by `commission`: the most a salesperson is paid in the period;
+ *   by `count`: commission on the first so many sales in the period, none after.
+ * The period ones are a salesperson's sales together, so they are worked out across them (commission-statement.ts),
+ * never in one deal's quote: the quote carries the deal's commission as if earned.
+ */
+export const COMMISSION_MODES = ["size", "fixed", "margin"] as const;
+export type CommissionMode = (typeof COMMISSION_MODES)[number];
+export const HURDLE_KINDS = ["deal", "sales", "count"] as const;
+export type HurdleKind = (typeof HURDLE_KINDS)[number];
+export const CAP_KINDS = ["deal", "commission", "count"] as const;
+export type CapKind = (typeof CAP_KINDS)[number];
+export const COMMISSION_PERIODS = ["week", "month", "quarter", "year"] as const;
+export type CommissionPeriod = (typeof COMMISSION_PERIODS)[number];
+export const UNLOCK_PAYS = ["all", "after"] as const;
+export type UnlockPays = (typeof UNLOCK_PAYS)[number];
+export interface CommissionRule {
+  mode: CommissionMode;
+  perPvKw: number;
+  perBatteryKwh: number;
+  /** A set amount a sale (`fixed`). */
+  fixed: number;
+  /** The salesperson's share of the margin (`margin`), 0 to 0.95. */
+  share: number;
+  hurdle: number;
+  hurdleBy: HurdleKind;
+  cap: number;
+  capBy: CapKind;
+  /** What the hurdle and cap by sales, count or commission are counted over: a week, month, quarter or financial year. */
+  period: CommissionPeriod;
+  /**
+   * Once a period hurdle is reached (5 Dec 2026, Martin: "Pay on earlier sales - make it an option"): `all`, every sale
+   * in the period pays, those before it too; `after`, only the sale that reaches it and those after.
+   */
+  unlockPays: UnlockPays;
+}
+
+/** The rule as one deal's quote applies it: only the hurdle and cap that go by the deal itself. */
+export function perDealRule(c: CommissionRule): CommissionRule {
+  return { ...c, hurdle: c.hurdleBy === "deal" ? c.hurdle : 0, cap: c.capBy === "deal" ? c.cap : 0 };
 }
 
 export interface SettingField {
@@ -365,6 +419,10 @@ export const SETTING_GROUPS: { title: string; intro: string; fields: SettingFiel
       { path: "sundries", label: "Sundries allowance per job", unit: "$", min: 0, max: 5000, step: 10, help: "Cable, conduit, labels." },
       { path: "commission.perPvKw", label: "Sales commission per kW of solar", unit: "$", min: 0, max: 2000, step: 5 },
       { path: "commission.perBatteryKwh", label: "Sales commission per kWh of battery", unit: "$", min: 0, max: 2000, step: 5 },
+      { path: "commission.fixed", label: "Sales commission a sale", unit: "$", min: 0, max: 50000, step: 10 },
+      { path: "commission.share", label: "Salesperson's share of the margin", unit: "%", min: 0, max: 0.95, step: 0.01 },
+      { path: "commission.hurdle", label: "Hurdle", unit: "$", min: 0, max: 10_000_000, step: 50 },
+      { path: "commission.cap", label: "Cap", unit: "$", min: 0, max: 10_000_000, step: 50 },
       {
         path: "stcPrice",
         label: "STC price credited to customers",
@@ -428,7 +486,19 @@ export const DEFAULT_WORKSPACE: Workspace = {
   },
   settings: {
     margin: { base: 2000, solarOnlyBase: 1000, baseKw: 6.6, perKwAbove: 100, perBatteryKwh: 60, floor: 0 },
-    commission: { perPvKw: 0, perBatteryKwh: 0 },
+    commission: {
+      mode: "size",
+      perPvKw: 0,
+      perBatteryKwh: 0,
+      fixed: 0,
+      share: 0,
+      hurdle: 0,
+      hurdleBy: "deal",
+      cap: 0,
+      capBy: "deal",
+      period: "month",
+      unlockPays: "all",
+    },
     stcPrice: 38,
     stcFrom: null,
     sundries: 120,
@@ -477,7 +547,33 @@ export function cleanSettings(raw: unknown): QuoteSettings {
     if (n !== null) write(out, f.path, n);
   }
   out.stcFrom = cleanStcFrom(bag(raw).stcFrom);
+  const pick = (key: string, from: readonly string[]) => {
+    const v = read(raw, `commission.${key}`);
+    bag(out.commission)[key] = from.includes(v as string) ? v : from[0];
+  };
+  pick("mode", COMMISSION_MODES);
+  pick("hurdleBy", HURDLE_KINDS);
+  pick("capBy", CAP_KINDS);
+  pick("period", ["month", "week", "quarter", "year"]);
+  pick("unlockPays", UNLOCK_PAYS);
+  // A count is whole sales.
+  const c = out.commission as unknown as CommissionRule;
+  if (c.hurdleBy === "count") c.hurdle = Math.min(1000, Math.round(c.hurdle));
+  if (c.capBy === "count") c.cap = Math.min(1000, Math.round(c.cap));
   return out as unknown as QuoteSettings;
+}
+
+/** The settings with one of commission's choices changed; its figures are kept, so going back finds them as they were. */
+export function withCommissionChoice(
+  settings: QuoteSettings,
+  choice: Partial<Pick<CommissionRule, "mode" | "hurdleBy" | "capBy" | "period" | "unlockPays">>,
+): QuoteSettings {
+  return cleanSettings({ ...settings, commission: { ...settings.commission, ...choice } });
+}
+
+/** The settings with commission worked out another way. */
+export function withCommissionMode(settings: QuoteSettings, mode: CommissionMode): QuoteSettings {
+  return withCommissionChoice(settings, { mode });
 }
 
 function cleanItems<T extends ListItem>(raw: unknown, max: number, extra: (r: Bag) => Partial<T> | null): T[] {
@@ -633,6 +729,58 @@ export function marginFor(pvKw: number, batteryKwh: number, m: QuoteSettings["ma
   return Math.round(base + Math.max(0, pvKw - m.baseKw) * m.perKwAbove + batteryKwh * m.perBatteryKwh);
 }
 
-export function commissionFor(pvKw: number, batteryKwh: number, c: QuoteSettings["commission"]): number {
+/** Commission by size alone, before any hurdle or cap. */
+export function commissionFor(pvKw: number, batteryKwh: number, c: Pick<CommissionRule, "perPvKw" | "perBatteryKwh">): number {
   return Math.round(pvKw * c.perPvKw + batteryKwh * c.perBatteryKwh);
+}
+
+/** Whether the rule pays anything at all: a rate, an amount or a share set. */
+export function commissionSet(c: CommissionRule): boolean {
+  if (c.mode === "fixed") return c.fixed > 0;
+  if (c.mode === "margin") return c.share > 0;
+  return c.perPvKw > 0 || c.perBatteryKwh > 0;
+}
+
+/**
+ * What one sale pays, dollars ex GST, for a system of this size whose margin is `margin` (for `margin`, the margin
+ * left after hardware and installation, before the split; for the others, the business's margin).
+ */
+export function commissionOf(rule: CommissionRule, pvKw: number, batteryKwh: number, margin: number): number {
+  const c = perDealRule(rule);
+  let pay: number;
+  if (c.mode === "margin") pay = Math.max(0, margin - c.hurdle) * Math.min(0.95, Math.max(0, c.share));
+  else {
+    if (c.hurdle > 0 && margin < c.hurdle) return 0;
+    pay = c.mode === "fixed" ? c.fixed : pvKw * c.perPvKw + batteryKwh * c.perBatteryKwh;
+  }
+  if (c.cap > 0) pay = Math.min(pay, c.cap);
+  return Math.round(Math.max(0, pay));
+}
+
+/**
+ * For a `margin` rule, the margin before the split that leaves the business `net` (a margin typed over in a quote is
+ * the business's own): the inverse of margin − `commissionOf`. For the other rules nothing is split, so `net`.
+ */
+export function marginBeforeSplit(rule: CommissionRule, net: number): number {
+  const c = perDealRule(rule);
+  if (c.mode !== "margin" || !(c.share > 0) || net <= c.hurdle) return net;
+  const s = Math.min(0.95, c.share);
+  const gross = (net - s * c.hurdle) / (1 - s);
+  if (c.cap > 0 && s * (gross - c.hurdle) > c.cap) return net + c.cap;
+  return Math.round(gross);
+}
+
+/** The commission line's name in a quote. The same whatever the margin, so a change typed over the line stays with it. */
+export function commissionLabel(rule: CommissionRule): string {
+  const c = perDealRule(rule);
+  const dollars = (n: number) => `$${n.toLocaleString("en-AU")}`;
+  const how =
+    c.mode === "fixed"
+      ? `${dollars(c.fixed)} a sale`
+      : c.mode === "margin"
+        ? `${Math.round(c.share * 100)}% of the margin${c.hurdle > 0 ? ` above ${dollars(c.hurdle)}` : ""}`
+        : `${dollars(c.perPvKw)}/kW + ${dollars(c.perBatteryKwh)}/kWh`;
+  const hurdle = c.mode !== "margin" && c.hurdle > 0 ? `, on a margin of ${dollars(c.hurdle)} or more` : "";
+  const cap = c.cap > 0 ? `, capped at ${dollars(c.cap)}` : "";
+  return `Commission (${how}${hurdle}${cap})`;
 }

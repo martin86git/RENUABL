@@ -15,6 +15,17 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-05",
+    area: "Sales",
+    words:
+      "Commission: each salesperson sees their own for the period, how close they are to the hurdle and what their proposals out would add.",
+  },
+  {
+    day: "2026-12-05",
+    area: "Settings",
+    words: "Sales commission by system size, a set amount a sale, or a share of the margin, each with a hurdle and a cap if you want.",
+  },
+  {
+    day: "2026-12-05",
     area: "Today",
     words: "Type /address, or design and a street, in Sol's box on Today to open the designer on that roof.",
   },
