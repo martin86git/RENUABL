@@ -10,8 +10,18 @@ export function yearOfDeal(createdAt: string | null | undefined): number | null 
   if (!createdAt) return null;
   const at = new Date(createdAt);
   if (Number.isNaN(at.getTime())) return null;
-  const year = Number(new Intl.DateTimeFormat("en-AU", { timeZone: LAUNCH_MARKET.timeZone, year: "numeric" }).format(at));
+  // Australia is ahead of UTC, so only the last day of December (UTC) can fall in the next year in the market.
+  // Every other day is the UTC year, read with no formatter (5 Dec 2026, Martin: Deals slow: a formatter made for each
+  // of 16,000 deals took seconds on every redraw).
+  if (!(at.getUTCMonth() === 11 && at.getUTCDate() === 31)) return at.getUTCFullYear();
+  const year = Number(marketYear().format(at));
   return Number.isFinite(year) ? year : null;
+}
+
+let yearFormat: Intl.DateTimeFormat | null = null;
+/** One formatter for the market's year, made once. */
+function marketYear(): Intl.DateTimeFormat {
+  return (yearFormat ??= new Intl.DateTimeFormat("en-AU", { timeZone: LAUNCH_MARKET.timeZone, year: "numeric" }));
 }
 
 /** Every year the deals were made in, newest first, each with how many. */

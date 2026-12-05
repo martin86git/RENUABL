@@ -6,6 +6,10 @@ describe("deals by the year they were made", () => {
     // 31 Dec 2025, 2 pm UTC is already New Year's morning in Melbourne.
     expect(yearOfDeal("2025-12-31T14:00:00Z")).toBe(2026);
     expect(yearOfDeal("2021-06-15T03:00:00Z")).toBe(2021);
+    // Still the old year late on 31 Dec in Melbourne, and the new one at midnight UTC on 1 Jan.
+    expect(yearOfDeal("2025-12-31T12:00:00Z")).toBe(2025);
+    expect(yearOfDeal("2026-01-01T00:00:00Z")).toBe(2026);
+    expect(yearOfDeal("2025-12-30T23:00:00Z")).toBe(2025);
     expect(yearOfDeal("not a date")).toBeNull();
     expect(yearOfDeal(null)).toBeNull();
   });
