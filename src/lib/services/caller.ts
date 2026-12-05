@@ -54,7 +54,17 @@ export const loadCaller = () =>
     textsOn?: boolean;
     mayChange: boolean;
     business: string;
+    leadAgent?: CallerKey;
   }>("/api/design/caller");
+
+const LEAD_CHANGED = "renuabl:lead-agent";
+
+/** Makes this sales agent the one that rings new leads from the website by itself. */
+export async function saveLeadAgent(key: CallerKey) {
+  const res = await ask<{ leadAgent: CallerKey }>("/api/design/caller", { method: "PUT", body: JSON.stringify({ leadAgent: key }) });
+  if (res.ok) window.dispatchEvent(new CustomEvent(LEAD_CHANGED, { detail: res.leadAgent }));
+  return res;
+}
 
 export async function saveCallerName(name: string, role: CallerKey = "sales") {
   const res = await ask<{ caller: CallerState }>("/api/design/caller", {
@@ -188,6 +198,8 @@ export interface CallerInfo {
   /** Whether a text can be sent to a customer from here. */
   textsOn: boolean;
   mayChange: boolean;
+  /** The sales agent that rings new leads from the website by itself. */
+  leadAgent: CallerKey;
   /** False until the server has answered. */
   ready: boolean;
 }
@@ -199,6 +211,7 @@ const START: CallerInfo = {
   callsOn: false,
   textsOn: false,
   mayChange: false,
+  leadAgent: "sales",
   ready: false,
 };
 
@@ -218,6 +231,7 @@ export function useCallerInfo(): CallerInfo {
             callsOn: r.callsOn,
             textsOn: r.textsOn === true,
             mayChange: r.mayChange,
+            leadAgent: r.leadAgent ?? "sales",
             ready: true,
           }
         : null,
@@ -242,10 +256,18 @@ export function useCallerInfo(): CallerInfo {
         return next;
       });
     };
+    const leads = (e: Event) =>
+      setInfo((i) => {
+        const next = { ...i, leadAgent: (e as CustomEvent<CallerKey>).detail };
+        shared = Promise.resolve(next);
+        return next;
+      });
     window.addEventListener(CHANGED, heard);
+    window.addEventListener(LEAD_CHANGED, leads);
     return () => {
       live = false;
       window.removeEventListener(CHANGED, heard);
+      window.removeEventListener(LEAD_CHANGED, leads);
     };
   }, []);
   return info;

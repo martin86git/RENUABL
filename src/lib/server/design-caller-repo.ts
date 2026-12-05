@@ -15,7 +15,7 @@ import {
   type CallerBrain,
   type CallerVoice,
 } from "@/lib/domain/design/caller";
-import { roleOfKey, SALES_KEYS, type CallerKey } from "@/lib/domain/install-call";
+import { cleanCallerKey, roleOfKey, SALES_KEYS, type CallerKey } from "@/lib/domain/install-call";
 import { cleanCoachChats, type CoachChat } from "@/lib/domain/design/coach-threads";
 import { cleanNotes, cleanTurns, scriptLines, type CoachNote, type CoachTurn } from "@/lib/domain/design/coaching";
 import { cleanDelivery, defaultDelivery, type Delivery } from "@/lib/domain/design/delivery";
@@ -181,6 +181,26 @@ export async function saveHiddenVoices(businessId: string, hidden: string[]): Pr
   const clean = cleanHiddenVoices(hidden);
   await query(`update businesses set hidden_voices = $2 where id = $1`, [businessId, JSON.stringify(clean)]);
   return clean;
+}
+
+/**
+ * Which sales agent rings new leads by itself (5 Dec 2026, Martin: "i need to be able to set the dedicated voice agent
+ * for the renuabl.com.au website test"): a sales agent the business has made, else the first.
+ */
+export async function leadAgentOf(businessId: string): Promise<CallerKey> {
+  if (!dbConfigured()) return "sales";
+  const rows = await query<{ lead_agent: string | null }>(`select lead_agent from businesses where id = $1`, [businessId]);
+  const key = cleanCallerKey(rows[0]?.lead_agent);
+  if (key === "sales" || key === "admin") return "sales";
+  const made = await query<{ role: string }>(`select role from design_caller where business_id = $1 and role = $2`, [businessId, key]);
+  return made[0] ? key : "sales";
+}
+
+/** Sets the agent for new leads: a sales agent only, the first kept as null. */
+export async function setLeadAgent(businessId: string, key: CallerKey): Promise<CallerKey> {
+  const keep = key === "sales" || key === "admin" ? null : key;
+  await query(`update businesses set lead_agent = $2 where id = $1`, [businessId, keep]);
+  return leadAgentOf(businessId);
 }
 
 /** How the business's agents say particular words (domain/design/pronounce.ts), one list for every agent. */

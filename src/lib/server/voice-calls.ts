@@ -87,7 +87,7 @@ import { loadBrand, publicProposal, tokenForJob } from "./design-proposal-repo";
 import { emailProvider, sendEmail } from "./email";
 import { alertNewLead, textStaff } from "./lead-alert";
 import { BRAIN_MODELS, modelOfBrain, testCallWords } from "@/lib/domain/design/caller";
-import { callerOf, scriptFor } from "./design-caller-repo";
+import { callerOf, leadAgentOf, scriptFor } from "./design-caller-repo";
 import { cleanScriptPick, kindOfCall } from "@/lib/domain/design/call-scripts";
 import { pencilledLine, PENCILLED_WORDS, readInstallDay, cleanCallerKey, roleOfMode, type CallerKey } from "@/lib/domain/install-call";
 import { installDaysFor, pencilInstall } from "./design-install-call";
@@ -187,6 +187,8 @@ export interface VoiceRow {
     /** The deal's attachments as Claude read them when the call was lined up (design-call-context.ts). */
     files?: ContextFile[];
     agent?: string;
+    /** The agent was the business's choice for this kind of call (a new lead), not handed it by a person. */
+    routed?: boolean;
     /** The role a person picked for the call (call-scripts.ts): a role's id, or "open". */
     script?: string;
   };
@@ -224,6 +226,8 @@ export async function queueCall(o: {
   teamAbout?: { text: string; by: string };
   /** Which sales agent it was handed to (its key), when not the first. */
   agent?: CallerKey;
+  /** `agent` is the business's agent for this kind of call (leadAgentOf), so the call keeps its own kind's role. */
+  routed?: boolean;
   /** The role picked for the call as it was handed over (`cleanScriptPick`); else its kind of call picks. */
   script?: string | null;
   /** A time the customer picked (`askedWindow`): the call is held for it, else it rings at the next calling hour. */
@@ -267,7 +271,7 @@ export async function queueCall(o: {
             source: o.source,
             ...(o.teamAsk ? { teamAsk: o.teamAsk.text } : {}),
             ...(o.teamAbout && !o.teamAsk ? { teamAbout: o.teamAbout.text } : {}),
-            ...(o.agent && o.agent !== "sales" && o.mode !== "install" ? { agent: o.agent } : {}),
+            ...(o.agent && o.agent !== "sales" && o.mode !== "install" ? { agent: o.agent, ...(o.routed ? { routed: true } : {}) } : {}),
             ...(cleanScriptPick(o.script) && o.mode !== "install" ? { script: cleanScriptPick(o.script) } : {}),
           }),
         ],
@@ -326,7 +330,17 @@ export async function takeHomeLead(lead: HomeLead, call: boolean): Promise<void>
   try {
     const deal = await addHomeLead(lead);
     if (!deal || !call) return;
-    const r = await queueCall({ businessId: deal.businessId, jobId: deal.jobId, mode: "lead", asked: false, source: lead.source });
+    // The sales agent the business set for new leads (leadAgentOf), else the first.
+    const agent = await leadAgentOf(deal.businessId).catch(() => "sales" as const);
+    const r = await queueCall({
+      businessId: deal.businessId,
+      jobId: deal.jobId,
+      mode: "lead",
+      asked: false,
+      source: lead.source,
+      agent,
+      routed: true,
+    });
     if (r.result !== "off") console.info(`voice call: ${r.result}`);
   } catch (e) {
     console.error("home lead not taken", e instanceof Error ? e.message : e);
@@ -351,7 +365,10 @@ const roleOfCall = (row: Pick<VoiceRow, "mode" | "asked" | "lead">) =>
           asked: row.asked,
           // Handed over by a person, a routine or the team's call back; a new lead rung by itself is none of these.
           handed: Boolean(
-            row.lead?.teamAsk || row.lead?.teamAbout || row.lead?.agent || /^(Asked for by the team|Routine:)/.test(row.lead?.source ?? ""),
+            row.lead?.teamAsk ||
+            row.lead?.teamAbout ||
+            (row.lead?.agent && !row.lead?.routed) ||
+            /^(Asked for by the team|Routine:)/.test(row.lead?.source ?? ""),
           ),
         }),
       };

@@ -4,6 +4,7 @@ import { cleanCallerKey } from "@/lib/domain/install-call";
 import {
   callerOf,
   hiddenVoicesOf,
+  leadAgentOf,
   moreSalesAgents,
   pronunciationsOf,
   saveHiddenVoices,
@@ -12,6 +13,7 @@ import {
   setCallerBrain,
   setCallerTint,
   setCallerVoice,
+  setLeadAgent,
 } from "@/lib/server/design-caller-repo";
 import { answer, readBody, requireMember } from "@/lib/server/design-context";
 import { query } from "@/lib/server/db";
@@ -31,7 +33,7 @@ export async function GET() {
     if ("refuse" in who) return who.refuse;
     const id = who.member.businessId;
     const biz = await query<{ name: string }>(`select name from businesses where id = $1`, [id]);
-    const [caller, admin, more, callsOn, textsOn, brand, hiddenVoices, pronounce] = await Promise.all([
+    const [caller, admin, more, callsOn, textsOn, brand, hiddenVoices, pronounce, leadAgent] = await Promise.all([
       callerOf(id),
       // The admin assistant, which rings sold customers to book their installation (domain/install-call.ts).
       callerOf(id, "admin"),
@@ -44,6 +46,8 @@ export async function GET() {
       hiddenVoicesOf(id).catch(() => []),
       // How particular words are said on calls, for every agent (pronounce.ts).
       pronunciationsOf(id).catch(() => []),
+      // The sales agent that rings new leads from the website by itself.
+      leadAgentOf(id).catch(() => "sales" as const),
     ]);
     // Setting it up is for an admin: whoever may change the business's settings.
     const mayChange = can(who.member.role, "prices", who.member.permissions);
@@ -60,6 +64,7 @@ export async function GET() {
       business: brand.name || biz[0]?.name || "",
       hiddenVoices,
       pronounce,
+      leadAgent,
       // The makers whose voices can speak the solar sample line (their key is set): the rest play the maker's clip.
       speakers: speakingProviders(),
     });
@@ -74,6 +79,10 @@ export async function PUT(request: Request) {
     const read = await readBody(request, 6_000);
     if ("refuse" in read) return read.refuse;
     const role = cleanCallerKey(read.body.role);
+    if ("leadAgent" in read.body) {
+      // Which sales agent rings new leads by itself: one the business has made, else the first.
+      return Response.json({ ok: true, leadAgent: await setLeadAgent(who.member.businessId, cleanCallerKey(read.body.leadAgent)) });
+    }
     if (Array.isArray(read.body.pronounce)) {
       // How particular words are said, for every agent the business has (pronounce.ts): the whole list, cleaned.
       return Response.json({ ok: true, pronounce: await savePronunciations(who.member.businessId, read.body.pronounce) });

@@ -400,6 +400,10 @@ export const ROLES_COPY = {
   usedFor: "Used for",
   usesHint: "Tick a kind of call to give it to this role. It leaves the role that had it.",
   held: "To move this one, give it to another role.",
+  websiteLeads: "Website leads",
+  ringsLeads: (name: string) => `${name} rings new leads from your website by itself, in the role that takes New leads.`,
+  othersLeads: (other: string) => `${other} rings new leads from your website now.`,
+  takeLeads: (name: string) => `Have ${name} ring them`,
 } as const;
 
 export const SCRIPTS_COPY = {

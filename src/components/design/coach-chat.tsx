@@ -977,6 +977,7 @@ function CoachWindowFor() {
                 <div className={clsx("min-w-0 sm:flex", onPhone("roles") ? "flex w-full sm:w-auto" : "hidden")}>
                   <CoachRoles
                     name={name}
+                    agent={caller.role ?? "sales"}
                     sales={roleOfKey(caller.role ?? "sales") === "sales"}
                     // The open role's line follows its notes as the chat changes them.
                     roles={scripts.map((s) =>

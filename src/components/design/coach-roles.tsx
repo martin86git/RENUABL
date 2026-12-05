@@ -9,7 +9,7 @@
  */
 import { useState } from "react";
 import clsx from "clsx";
-import { Check, Loader2, Pencil, Plus, Settings, Users, X } from "lucide-react";
+import { Check, Globe, Loader2, Pencil, Plus, Settings, Users, X } from "lucide-react";
 import {
   CALL_KINDS,
   DESCRIPTION_MAX,
@@ -24,6 +24,8 @@ import {
 import { CALL_AUDIENCES, CALL_SETUP_COPY, type CallAudience, type CallSetup } from "@/lib/domain/design/call-setup";
 import type { CoachNote } from "@/lib/domain/design/coaching";
 import { changeScript } from "@/lib/services/coaching";
+import { callerFor, saveLeadAgent, useCallerInfo } from "@/lib/services/caller";
+import type { CallerKey } from "@/lib/domain/install-call";
 import { PaneHead } from "./coach-pane-head";
 
 type Changed = { notes: CoachNote[]; setup: CallSetup; scripts: ScriptLine[] };
@@ -79,8 +81,50 @@ function UsesPicker(props: {
   );
 }
 
+/**
+ * Which sales agent rings new leads from the website by itself (5 Dec 2026, Martin: "i need to be able to set the
+ * dedicated voice agent for the renuabl.com.au website test"). One for the business; the first until another is set.
+ */
+function WebsiteLeads(props: { agent: CallerKey; name: string; editable: boolean }) {
+  const info = useCallerInfo();
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  if (!info.ready) return null;
+  const mine = info.leadAgent === props.agent;
+  return (
+    <section className={clsx("rounded-2xl p-3 ring-1", mine ? "bg-sun/40 ring-sun-line/50" : "bg-surface ring-line")}>
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+        <Globe className="size-3.5" aria-hidden /> {COPY.websiteLeads}
+      </p>
+      <p className="mt-1 text-[12.5px] leading-snug text-ink">
+        {mine ? COPY.ringsLeads(props.name) : COPY.othersLeads(callerFor(info, info.leadAgent).name)}
+      </p>
+      {!mine && props.editable && (
+        <button
+          type="button"
+          className={clsx(solid, "mt-2")}
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setSaid(null);
+            const res = await saveLeadAgent(props.agent);
+            setBusy(false);
+            if (!res.ok) setSaid(res.message);
+          }}
+        >
+          {busy ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Check className="size-3" aria-hidden />}
+          {COPY.takeLeads(props.name)}
+        </button>
+      )}
+      {said && <p className="mt-1.5 text-xs text-danger">{said}</p>}
+    </section>
+  );
+}
+
 export function CoachRoles(props: {
   name: string;
+  /** This agent's key, for the website leads card (sales agents only). */
+  agent?: CallerKey;
   /** A sales agent's roles are tied to kinds of call; the post-sale agent's calls are all its own. */
   sales: boolean;
   roles: ScriptLine[];
@@ -128,6 +172,7 @@ export function CoachRoles(props: {
       <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
         <p className="text-xs leading-snug text-muted">{COPY.what(props.name)}</p>
         {said && <p className="rounded-lg bg-surface px-2.5 py-2 text-xs text-danger ring-1 ring-line">{said}</p>}
+        {props.sales && props.agent && <WebsiteLeads agent={props.agent} name={props.name} editable={props.editable} />}
         {props.roles.map((r) => {
           const key = keyOf(r);
           const open = r.id === null;
