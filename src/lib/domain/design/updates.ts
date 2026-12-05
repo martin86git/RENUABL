@@ -15,6 +15,11 @@ export interface Update {
 export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-05",
+    area: "Today",
+    words: "Your logo sits beside RENUABL at the top, and Sol’s box on Today finds too: type / for a customer or deal.",
+  },
+  {
+    day: "2026-12-05",
     area: "Voice agents",
     words: "In the dial pad, type # to find a deal: Sol reads where it's at and suggests what your agent will call about.",
   },

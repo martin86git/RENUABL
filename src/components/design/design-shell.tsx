@@ -29,7 +29,6 @@ import {
   Menu,
   MessagesSquare,
   PenTool,
-  Search,
   SquareKanban,
   Store,
   Users,
@@ -67,6 +66,8 @@ import { DayWeather, ProfileMenu, StaffSwitch, TopIcon } from "./shell-menus";
 import { setDarkMode, useApplyDarkMode, useDarkMode } from "@/lib/services/dark-mode";
 import { MoreProfile, MoreUsage } from "./more-sheet";
 import { RenuablMark } from "./business-loading";
+import { BusinessLogo } from "./business-logo";
+import { FIND_IN_BOX } from "@/lib/domain/design/box-commands";
 import { QuickCalc } from "./quick-calc";
 import { BackToTop } from "./back-to-top";
 import { setDockSet, useDockSet } from "@/lib/services/dock-set";
@@ -542,7 +543,9 @@ function Shell({
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setSearching(true);
+        // On Today the box is the search (5 Dec 2026, Martin): Ctrl K goes to it with its / list open.
+        if (document.getElementById("today-ask")) window.dispatchEvent(new CustomEvent(FIND_IN_BOX));
+        else setSearching(true);
       }
     };
     window.addEventListener("keydown", key);
@@ -839,19 +842,13 @@ function Shell({
                 {admin && <span className="select-none text-[12px] font-semibold tracking-[0.22em] text-sun-line">ADMIN</span>}
               </span>
             </Link>
-            {/* Search sits by the wordmark (8 Nov 2026, Martin: lost on the right among the icons): where people look
-                for it, and the left had room for the word. */}
-            {retail && (
-              <button
-                type="button"
-                onClick={() => setSearching(true)}
-                aria-label="Search, or ask Sol"
-                title="Search, or ask Sol (Ctrl K)"
-                className="studio-search mt-[1.25rem] flex h-9 shrink-0 items-center gap-2 rounded-full bg-surface pl-3 pr-2 text-[13px] text-muted ring-1 ring-line transition-colors hover:text-ink"
-              >
-                <Search className="size-4 text-ink-2" aria-hidden />
-                <span className="studio-search-words">Search</span>
-              </button>
+            {/* The business's own logo beside RENUABL's, in place of the Search pill (5 Dec 2026, Martin: "the users company
+                logo should be visible and perhaps to the right of the renuabl logo… that means search can just be
+                eliminated"). Finding is Sol's box on Today now (type /), and Ctrl K still finds from any page. */}
+            {account.business && (
+              <span className="mt-[1.25rem] min-w-0">
+                <BusinessLogo name={account.business.name} />
+              </span>
             )}
           </div>
           <div

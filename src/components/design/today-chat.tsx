@@ -44,7 +44,8 @@ import { ProposalsPage } from "./design-proposals-list";
 import { ReadyForYou, usePrepared } from "./ready-for-you";
 import { NoticeBulb, StcNoticeCard, useStcNotice } from "./stc-period";
 import { useDockSet } from "@/lib/services/dock-set";
-import { DOCK_SET_WORDS, installingOn } from "@/lib/domain/design/dock-set";
+import { installingOn } from "@/lib/domain/design/dock-set";
+import { BOX_PLACEHOLDER } from "@/lib/domain/design/box-commands";
 import { INSTALLER_KEY } from "@/lib/domain/design/crm";
 import { OrdersPage } from "./design-orders";
 import { AfterInstallPage } from "./install-lists";
@@ -203,6 +204,7 @@ export function TodayChat(props: {
         <SolBox
           tall
           shortcuts
+          find
           corner={
             first && !mine ? (
               <NoticeBulb
@@ -217,7 +219,7 @@ export function TodayChat(props: {
           }
           onAsk={props.onAsk}
           asking={props.asking}
-          placeholder={post ? DOCK_SET_WORDS.post.ask : mine ? "Ask Sol: how do I win a quiet deal back?" : DOCK_SET_WORDS.sales.ask}
+          placeholder={BOX_PLACEHOLDER}
         />
       </div>
 

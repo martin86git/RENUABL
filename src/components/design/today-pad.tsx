@@ -68,6 +68,8 @@ import { InstallListPage } from "./install-lists";
 import { useDockSet } from "@/lib/services/dock-set";
 import { TODAY_FIRST, learnAsked } from "@/lib/services/sol";
 import { useNameHintBox } from "./name-hint-box";
+import { useBoxFind } from "./box-find";
+import { BOX_PLACEHOLDER, FIND_IN_BOX } from "@/lib/domain/design/box-commands";
 import type { TodayView } from "@/lib/domain/design/today-view";
 import { InductionReminder } from "./sol-induction";
 import { ReadyForYou, usePrepared } from "./ready-for-you";
@@ -694,7 +696,14 @@ export function TodayPad(props: {
               )}
             </div>
 
-            <SolBox onAsk={askIn} asking={asking || awaiting !== null} replyTo={replyTo} onStopReply={() => setReplyTo(null)} />
+            <SolBox
+              find
+              placeholder={BOX_PLACEHOLDER}
+              onAsk={askIn}
+              asking={asking || awaiting !== null}
+              replyTo={replyTo}
+              onStopReply={() => setReplyTo(null)}
+            />
           </div>
         </div>
       )}
@@ -736,7 +745,10 @@ export function SolBox({
   corner = null,
   extras = null,
   shortcuts = false,
+  find = false,
 }: {
+  /** The box doubles as the search (5 Dec 2026, Martin): / lists Customer and Deal, box-find.tsx. Today's box only. */
+  find?: boolean;
   /** Sol's four topics as rounds after the + , each opening its questions in the box (26 Nov 2026, Martin). */
   shortcuts?: boolean;
   /** Kept in the box's top right corner: the lightbulb of a minimised notice (23 Nov 2026, Martin). */
@@ -759,14 +771,25 @@ export function SolBox({
   const [topic, setTopic] = useState<SolTopic | null>(null);
   const field = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
   const names = useNameHintBox(text, setText, field);
+  const finder = useBoxFind(text, setText, field, (q) => {
+    if (!asking) onAsk(q, []);
+  });
+  const finding = find && (finder.finding || finder.listing);
+  // Ctrl K on Today comes here with the / list open (design-shell.tsx).
+  useEffect(() => {
+    if (!find) return;
+    const go = () => finder.begin();
+    window.addEventListener(FIND_IN_BOX, go);
+    return () => window.removeEventListener(FIND_IN_BOX, go);
+  });
   // Speak and attach, as in his panel (5 Nov 2026, Martin): the microphone and the paperclip.
   const attach = useSolAttach();
   const ready = text.trim().length >= 2 || attach.files.length > 0;
   // The rest of the sentence: their own questions first, then the team's, then the usual ones (26 Nov 2026, Martin).
-  const guess = useSolAhead(text, setText, field, !tall || Boolean(heard) || names.showing);
+  const guess = useSolAhead(text, setText, field, !tall || Boolean(heard) || names.showing || finding);
   const send = async () => {
     const said = text.trim();
-    if (!ready || asking) return;
+    if (!ready || asking || finding) return;
     const files = await solFilesOf(attach.files);
     if (!files) return attach.setProblem("That file couldn't be read: try again.");
     setText("");
@@ -790,7 +813,8 @@ export function SolBox({
       {corner && <div className="absolute right-3 top-3 z-10">{corner}</div>}
       {replyTo && <ReplyBanner reply={replyTo} onStop={() => onStopReply?.()} className="mb-1.5 mr-2 bg-canvas" />}
       <AttachedFiles attach={attach} />
-      {names.chips}
+      {!finding && names.chips}
+      {find && finder.chip}
       {tall ? (
         <>
           <label className="sr-only" htmlFor={id}>
@@ -810,9 +834,11 @@ export function SolBox({
                 setHeard("");
                 setText(e.target.value);
                 guess.changed();
-                names.typed(e.target.value, e.target.selectionStart);
+                if (find) finder.changed(e.target.value);
+                if (!find || !finder.finding) names.typed(e.target.value, e.target.selectionStart);
               }}
               onKeyDown={(e) => {
+                if (find && finder.key(e)) return;
                 if (guess.key(e)) return;
                 if (e.key === "Escape" && names.escape()) {
                   e.stopPropagation();
@@ -826,11 +852,12 @@ export function SolBox({
               rows={4}
               maxLength={4000}
               autoComplete="off"
-              placeholder={placeholder}
+              placeholder={(find && finder.placeholder) || placeholder}
               className="relative block min-h-[6.5rem] w-full resize-none bg-transparent pr-2 pt-1 text-[15.5px] leading-relaxed text-ink outline-none placeholder:text-muted"
             />
           </div>
           {guess.pill("mt-1")}
+          {find && finder.panel}
           {shortcuts && (
             <SolShortcutList
               open={topic}
@@ -850,7 +877,7 @@ export function SolBox({
             <span className="ml-auto flex shrink-0 items-center gap-1.5 border-l border-line pl-3">
               <button
                 type="submit"
-                disabled={asking || !ready}
+                disabled={asking || !ready || finding}
                 aria-label="Ask Sol"
                 // Pressed with the keyboard up, the box keeps its focus (23 Nov 2026, Martin, on an iPhone: it "isn't
                 // responding"): a first tap that closed the keyboard moved the page under the finger and the press was lost.
@@ -880,14 +907,16 @@ export function SolBox({
             onChange={(e) => {
               setHeard("");
               setText(e.target.value);
-              names.typed(e.target.value, e.target.selectionStart);
+              if (find) finder.changed(e.target.value);
+              if (!find || !finder.finding) names.typed(e.target.value, e.target.selectionStart);
             }}
             onKeyDown={(e) => {
+              if (find && finder.key(e)) return;
               if (e.key === "Escape" && names.escape()) e.stopPropagation();
             }}
             maxLength={4000}
             autoComplete="off"
-            placeholder={placeholder}
+            placeholder={(find && finder.placeholder) || placeholder}
             className={clsx(
               "h-10 min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-muted",
               extras ? "order-first basis-full pl-1 pr-2" : "ml-1",
@@ -895,7 +924,7 @@ export function SolBox({
           />
           <button
             type="submit"
-            disabled={asking || !ready}
+            disabled={asking || !ready || finding}
             aria-label="Ask Sol"
             onPointerDown={(e) => e.preventDefault()}
             className={clsx(
@@ -906,6 +935,7 @@ export function SolBox({
             <ArrowUp className="size-4" aria-hidden />
           </button>
           <DictateButton label="Speak to Sol" onHearing={setHeard} onWords={(w) => setText((t) => withSpoken(t, w).slice(0, 4000))} />
+          {find && finder.panel && <div className="basis-full">{finder.panel}</div>}
         </div>
       )}
     </form>
