@@ -140,9 +140,10 @@ export const MAIL_MOVES = ["send", "hold", "release", "dismiss", "edit", "done"]
 export type MailMove = (typeof MAIL_MOVES)[number];
 
 /** Which moves an item in this state takes. */
-export function movesFor(state: MailState): MailMove[] {
+export function movesFor(state: MailState, sends = true): MailMove[] {
   if (state === "counting") return ["send", "hold", "edit", "dismiss"];
-  if (state === "held") return ["send", "release", "edit", "dismiss"];
+  // A draft (Sol isn't sending himself yet): only a person sends it.
+  if (state === "held") return sends ? ["send", "release", "edit", "dismiss"] : ["send", "edit", "dismiss"];
   if (state === "failed") return ["send", "edit", "dismiss"];
   if (state === "team") return ["done"];
   return [];
@@ -163,7 +164,7 @@ export function mailStateWords(item: Pick<MailItem, "state" | "firesAt">, now = 
     });
     return `Goes ${at}`;
   }
-  return { held: "Held", sent: "Sent", team: "Needs you", dismissed: "Not sent", failed: "Couldn't send" }[item.state];
+  return { held: "Draft · ready for you", sent: "Sent", team: "Needs you", dismissed: "Not sent", failed: "Couldn't send" }[item.state];
 }
 
 /** Whether Sol may send one more reply to this address today. */

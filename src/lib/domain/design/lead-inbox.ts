@@ -64,6 +64,12 @@ export interface LeadInboxSettings {
   /** Sol's mailbox (sol-mailbox.ts): whether Sol answers the emails that aren't leads, and how long a reply waits. */
   answers: boolean;
   answerWait: number;
+  /**
+   * Whether Sol sends his replies himself after the wait (5 Dec 2026, Martin: "i would prefer if sol drafted the reply
+   * so its ready for me. only once i build trust would i allow it to do it automatically"). Off to start: each reply
+   * waits as a draft until a person sends it.
+   */
+  answerSends: boolean;
 }
 
 /** A sender whose emails are leads: an address, or a domain (`solarquotes.com.au` covers every address there). */
@@ -224,11 +230,14 @@ export const LEAD_INBOX_OFF: LeadInboxSettings = {
   onlyListed: false,
   answers: false,
   answerWait: DEFAULT_MAIL_WAIT,
+  answerSends: false,
 };
 
 /** What the settings page may set; the lists left out are kept empty. */
 export type LeadInboxInput = Pick<LeadInboxSettings, "on" | "owner" | "address" | "label" | "giveTo" | "known"> &
-  Partial<Pick<LeadInboxSettings, "leadSenders" | "ignoreSenders" | "leadSubjects" | "onlyListed" | "answers" | "answerWait">>;
+  Partial<
+    Pick<LeadInboxSettings, "leadSenders" | "ignoreSenders" | "leadSubjects" | "onlyListed" | "answers" | "answerWait" | "answerSends">
+  >;
 
 /** A Gmail label as typed: letters, digits, spaces and - _ / . &, up to 60. Empty is none. */
 export function cleanLabel(raw: unknown): string | null {
@@ -264,6 +273,7 @@ export function cleanLeadInboxInput(raw: unknown): LeadInboxInput {
     onlyListed: r.onlyListed === true && (leadSenders.length > 0 || leadSubjects.length > 0),
     answers: r.answers === true,
     answerWait: cleanMailWait(r.answerWait),
+    answerSends: r.answerSends === true,
   };
 }
 

@@ -323,10 +323,10 @@ describe.skipIf(!url)("the lead inbox (database)", () => {
   it("Sol's mailbox: answers what isn't a lead after a countdown, flags what needs a person", async () => {
     await li.saveLeadInbox(
       a,
-      { on: true, owner: A, address: BOX, label: null, giveTo: null, known: "note", answers: true, answerWait: 5 },
+      { on: true, owner: A, address: BOX, label: null, giveTo: null, known: "note", answers: true, answerWait: 5, answerSends: true },
       A,
     );
-    expect((await li.leadInboxOf(a)).settings).toMatchObject({ answers: true, answerWait: 5 });
+    expect((await li.leadInboxOf(a)).settings).toMatchObject({ answers: true, answerWait: 5, answerSends: true });
     const sm = await import("./design-sol-mailbox");
     const sent: string[] = [];
     const now = new Date("2026-12-07T00:00:00Z"); // Monday 11am in Melbourne: inside the hours.
@@ -379,6 +379,31 @@ describe.skipIf(!url)("the lead inbox (database)", () => {
     expect(await sm.moveMailItem({ id: b, name: "Beta" }, ash.id, "done", B)).toBe("gone");
     expect(await sm.moveMailItem(business, ash.id, "done", A)).toBe("done");
     expect(await sm.mailQueue(b)).toEqual([]);
+  });
+
+  it("Sol's mailbox drafts a reply for a person to send unless he may send himself", async () => {
+    await db.query(`delete from design_lead_inbox_emails where business_id = $1`, [a]);
+    await li.saveLeadInbox(a, { on: true, owner: A, address: BOX, label: null, giveTo: null, known: "skip", answers: true }, A);
+    expect((await li.leadInboxOf(a)).settings.answerSends).toBe(false);
+    const sm = await import("./design-sol-mailbox");
+    const now = new Date("2026-12-07T00:00:00Z");
+    await li.syncLeadInbox(a, {
+      fetch: async () => [mail("eeee00000001", "Dee Draft <dee@example.com>", "Panels clean?", "How do I clean my panels?")],
+      read: async () => reading({ isLead: false, why: "Not a lead" }),
+      place: async () => null,
+      now,
+      mail: {
+        now,
+        read: async () => ({ action: "reply", why: "General", about: "Cleaning panels", reply: "Hi Dee. Rain does most of it." }),
+      },
+    });
+    const dee = (await sm.mailQueue(a)).find((q) => q.to === "dee@example.com")!;
+    expect(dee.state).toBe("held");
+    expect(dee.firesAt).toBeNull();
+    // A draft never goes by itself.
+    expect(
+      await sm.sendDueMail({ id: a, name: "Alpha Solar" }, new Date(now.getTime() + 86_400_000), { send: async () => undefined }),
+    ).toBe(0);
   });
 
   it("guards a day's reading: one sender passed over past 20, Sol stopped at the day's limit until the owner lifts it", async () => {

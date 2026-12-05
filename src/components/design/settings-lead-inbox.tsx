@@ -59,6 +59,7 @@ export function LeadInboxSettings() {
   const [known, setKnown] = useState<KnownChoice>("skip");
   const [answers, setAnswers] = useState(false);
   const [wait, setWait] = useState<number>(DEFAULT_MAIL_WAIT);
+  const [sends, setSends] = useState(false);
   const [sources, setSources] = useState<LeadSources>(NO_SOURCES);
   const [busy, setBusy] = useState<"save" | "check" | "connect" | "guard" | null>(null);
   const [said, setSaid] = useState<string | null>(null);
@@ -79,6 +80,7 @@ export function LeadInboxSettings() {
       setKnown(res.settings.known);
       setAnswers(res.settings.answers ?? false);
       setWait(res.settings.answerWait ?? DEFAULT_MAIL_WAIT);
+      setSends(res.settings.answerSends ?? false);
       setSources({
         leadSenders: res.settings.leadSenders ?? [],
         ignoreSenders: res.settings.ignoreSenders ?? [],
@@ -104,6 +106,7 @@ export function LeadInboxSettings() {
       ...sources,
       answers,
       answerWait: wait,
+      answerSends: sends,
     });
     setBusy(null);
     if (!res.ok) return setProblem(res.message);
@@ -165,6 +168,7 @@ export function LeadInboxSettings() {
       known !== s.known ||
       answers !== (s.answers ?? false) ||
       wait !== (s.answerWait ?? DEFAULT_MAIL_WAIT) ||
+      sends !== (s.answerSends ?? false) ||
       !sameSources(sources, {
         leadSenders: s.leadSenders ?? [],
         ignoreSenders: s.ignoreSenders ?? [],
@@ -230,7 +234,7 @@ export function LeadInboxSettings() {
         <div className="mt-6 rounded-2xl border border-line bg-surface p-5">
           <div className="flex items-start justify-between gap-4">
             <p className="flex items-center gap-2 text-[15px] font-medium text-ink">
-              <Inbox className="size-4 text-muted" aria-hidden /> The mailbox
+              <Inbox className="size-4 text-muted" aria-hidden /> Sol&rsquo;s email address
             </p>
             <span
               className={clsx(
@@ -241,22 +245,17 @@ export function LeadInboxSettings() {
               {s?.on ? "On" : "Off"}
             </span>
           </div>
-          {view.mailboxes.length === 0 ? (
-            <p className="mt-2 text-sm text-ink-2">
-              No Gmail is connected in your business yet.{" "}
-              <Link href="/design/inbox" className={ui.link}>
-                Connect one in Email
-              </Link>
-              , or{" "}
-              <button type="button" className={ui.link} disabled={busy !== null} onClick={() => void connect()}>
-                connect a Gmail here
-              </button>
-              .
-            </p>
-          ) : (
+          <SolAddressSteps
+            chosen={box.split("|")[1] || null}
+            ownMailbox={Boolean(box) && box.split("|")[0] === box.split("|")[1]}
+            busy={busy === "connect"}
+            disabled={busy !== null}
+            onConnect={() => void connect()}
+          />
+          {view.mailboxes.length === 0 ? null : (
             <>
               <label className={clsx(ui.label, "mt-3")} htmlFor="lead-box">
-                Where your leads arrive
+                The mailbox Sol reads and writes from
               </label>
               <select id="lead-box" className={clsx(ui.input, "mt-1.5")} value={box} onChange={(e) => setBox(e.target.value)}>
                 {view.mailboxes.map((m) => (
@@ -269,8 +268,8 @@ export function LeadInboxSettings() {
               <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <p className="text-xs text-muted">
                   {view.mailboxes.length === 1
-                    ? "This is the only mailbox connected in your business. To read another, connect it."
-                    : "Every mailbox connected in your business. Choose another to change where leads are read from."}
+                    ? "The only mailbox connected in your business."
+                    : "Every mailbox connected in your business. Choose Sol's own."}
                 </p>
                 <button
                   type="button"
@@ -279,7 +278,7 @@ export function LeadInboxSettings() {
                   onClick={() => void connect()}
                   data-lead-connect
                 >
-                  <Plus className="size-3.5" aria-hidden /> {busy === "connect" ? "Connecting…" : "Connect another Gmail"}
+                  <Plus className="size-3.5" aria-hidden /> {busy === "connect" ? "Connecting…" : "Connect another mailbox"}
                 </button>
               </div>
               <label className={clsx(ui.label, "mt-4")} htmlFor="lead-label">
@@ -354,15 +353,50 @@ export function LeadInboxSettings() {
                   <span>
                     <span className="block text-[15px] font-medium text-ink">Sol answers the rest</span>
                     <span className="mt-0.5 block text-sm leading-relaxed text-ink-2">
-                      Emails that aren&rsquo;t new leads (a customer writing back, a question, a supplier) are read by Sol. He writes a
-                      reply and sends it from {box.split("|")[1] || "this mailbox"} in the same thread, signed as Sol, after a countdown and
-                      only in your sending hours. Before it goes you can hold it, change it or stop it. Anything about a price, a booking, a
-                      fault, a complaint or anything to agree is left for your team, and he emails whoever connected the mailbox. A
-                      customer&rsquo;s email still goes on their deal.
+                      Emails that aren&rsquo;t new leads (a customer writing back, a question, a supplier) are read by Sol, and he writes a
+                      reply from {box.split("|")[1] || "this mailbox"}, in the same thread, signed as Sol. Anything about a price, a
+                      booking, a fault, a complaint or anything to agree is left for your team. Whoever connected the mailbox is emailed
+                      each time. A customer&rsquo;s email still goes on their deal.
                     </span>
                   </span>
                 </label>
                 {answers && (
+                  <fieldset className="mt-3 space-y-2 pl-7" data-mail-mode>
+                    <legend className="sr-only">What Sol does with a reply</legend>
+                    <label className="flex items-start gap-2.5 text-sm">
+                      <input
+                        type="radio"
+                        name="mail-mode"
+                        className="mt-1 accent-[var(--sun-line)]"
+                        checked={!sends}
+                        onChange={() => setSends(false)}
+                      />
+                      <span>
+                        <span className="font-medium text-ink">Draft each reply for me</span>
+                        <span className="block text-ink-2">
+                          It waits below, ready to read, change and send. Nothing goes until you press Send.
+                        </span>
+                      </span>
+                    </label>
+                    <label className="flex items-start gap-2.5 text-sm">
+                      <input
+                        type="radio"
+                        name="mail-mode"
+                        className="mt-1 accent-[var(--sun-line)]"
+                        checked={sends}
+                        onChange={() => setSends(true)}
+                      />
+                      <span>
+                        <span className="font-medium text-ink">Let Sol send them himself</span>
+                        <span className="block text-ink-2">
+                          Once you trust his replies. Each waits a while first, in your sending hours, so you can hold, change or stop it.
+                        </span>
+                      </span>
+                    </label>
+                    <p className="text-xs text-muted">Each reply takes 3 Sol credits.</p>
+                  </fieldset>
+                )}
+                {answers && sends && (
                   <div className="mt-3 flex flex-wrap items-center gap-2 pl-7 text-sm text-ink-2">
                     <label htmlFor="mail-wait">A reply waits</label>
                     <select
@@ -377,7 +411,7 @@ export function LeadInboxSettings() {
                         </option>
                       ))}
                     </select>
-                    <span>before Sol sends it. Each reply takes 3 Sol credits.</span>
+                    <span>before Sol sends it.</span>
                   </div>
                 )}
               </div>
@@ -449,7 +483,12 @@ export function LeadInboxSettings() {
       )}
 
       {view && (view.mail ?? []).length > 0 && (
-        <SolReplies items={view.mail} onChange={(mail) => setView((v) => (v ? { ...v, mail } : v))} onProblem={setProblem} />
+        <SolReplies
+          items={view.mail}
+          sends={s?.answerSends ?? false}
+          onChange={(mail) => setView((v) => (v ? { ...v, mail } : v))}
+          onProblem={setProblem}
+        />
       )}
       {view && <Recent entries={view.recent} />}
     </div>
@@ -506,10 +545,12 @@ const MOVE_WORDS: Record<MailMove, string> = {
 /** Sol's replies with their countdowns, and the emails he left for the team. */
 function SolReplies({
   items,
+  sends,
   onChange,
   onProblem,
 }: {
   items: MailItem[];
+  sends: boolean;
   onChange: (mail: MailItem[]) => void;
   onProblem: (p: string | null) => void;
 }) {
@@ -599,9 +640,9 @@ function SolReplies({
                   </div>
                 </div>
               )}
-              {movesFor(m.state).length > 0 && editing?.id !== m.id && (
+              {movesFor(m.state, sends).length > 0 && editing?.id !== m.id && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  {movesFor(m.state).map((mv) => (
+                  {movesFor(m.state, sends).map((mv) => (
                     <button
                       key={mv}
                       type="button"
@@ -623,6 +664,69 @@ function SolReplies({
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+/**
+ * How to give Sol an email address of his own (5 Dec 2026, Martin: "i still cant see how i allocate Sol an email…
+ * so that sol can actually be emailing from his own email inbox"): create a user for him in Google Workspace, then
+ * sign in to Google as that address here. It becomes a mailbox the business has connected, chosen below.
+ */
+function SolAddressSteps({
+  chosen,
+  ownMailbox,
+  busy,
+  disabled,
+  onConnect,
+}: {
+  chosen: string | null;
+  ownMailbox: boolean;
+  busy: boolean;
+  disabled: boolean;
+  onConnect: () => void;
+}) {
+  const [open, setOpen] = useState(!chosen || ownMailbox);
+  return (
+    <div className="mt-3" data-sol-address>
+      {chosen && (
+        <p className="text-sm text-ink-2">
+          Sol reads and writes from <span className="font-medium text-ink">{chosen}</span>.
+          {ownMailbox && <> That is a person&rsquo;s own mailbox, so his replies come from them. Give Sol an address of his own instead.</>}{" "}
+          {!open && (
+            <button type="button" className={ui.link} onClick={() => setOpen(true)}>
+              Give Sol his own address
+            </button>
+          )}
+        </p>
+      )}
+      {open && (
+        <div className="mt-3 rounded-xl border border-line bg-canvas p-4">
+          <p className="text-[15px] font-medium text-ink">Give Sol an email address of his own</p>
+          <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-ink-2">
+            <li>
+              <span className="text-ink">Create it.</span> In your Google Workspace admin (admin.google.com, then Users, then Add new user),
+              add a user for Sol, such as sol@yourbusiness.com.au. It needs a mailbox of its own (one Workspace licence), not just an alias.
+            </li>
+            <li>
+              <span className="text-ink">Connect it.</span> Press the button below and sign in to Google as that address, not as yourself.
+            </li>
+            <li>
+              <span className="text-ink">Choose it</span> as the mailbox below, then switch on. His replies then come from that address.
+            </li>
+          </ol>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button type="button" className={ui.primary} disabled={disabled} onClick={onConnect} data-connect-sol>
+              {busy ? "Connecting…" : "Connect Sol's mailbox"}
+            </button>
+            {chosen && !ownMailbox && (
+              <button type="button" className={ui.link} onClick={() => setOpen(false)}>
+                Hide this
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1318,6 +1318,8 @@ alter table design_lead_inbox add column if not exists only_listed boolean not n
 -- Sol's mailbox (domain/design/sol-mailbox.ts): whether Sol answers what isn't a lead, and how long a reply waits.
 alter table design_lead_inbox add column if not exists answers boolean not null default false;
 alter table design_lead_inbox add column if not exists answer_wait int not null default 15;
+-- Whether Sol sends his replies himself; off, each waits as a draft for a person (5 Dec 2026).
+alter table design_lead_inbox add column if not exists answer_sends boolean not null default false;
 -- The day's reading guards (lead-inbox.ts READ_GUARD): the market's day Sol stopped reading, why and the sender most
 -- read, and the day the owner lifted the limit. Which emails Sol read, to count a day's reading.
 alter table design_lead_inbox add column if not exists stopped_on text;

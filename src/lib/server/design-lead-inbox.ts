@@ -94,6 +94,7 @@ export async function leadInboxOf(businessId: string): Promise<LeadInboxState> {
     onlyListed: boolean;
     answers: boolean;
     answerWait: number;
+    answerSends: boolean;
     stoppedOn: string | null;
     stoppedNote: string | null;
     stoppedSender: string | null;
@@ -102,7 +103,7 @@ export async function leadInboxOf(businessId: string): Promise<LeadInboxState> {
     `select owner_email as owner, address, label, is_on as on, ${moment("on_at")} as "onAt", ${moment("last_run_at")} as "lastRunAt", last_run as "lastRun",
             give_to as "giveTo", when_known as known, lead_senders as "leadSenders", ignore_senders as "ignoreSenders",
             lead_subjects as "leadSubjects", only_listed as "onlyListed",
-            answers, answer_wait as "answerWait", stopped_on as "stoppedOn", stopped_note as "stoppedNote",
+            answers, answer_wait as "answerWait", answer_sends as "answerSends", stopped_on as "stoppedOn", stopped_note as "stoppedNote",
             stopped_sender as "stoppedSender", lifted_on as "liftedOn"
        from design_lead_inbox where business_id = $1`,
     [businessId],
@@ -124,6 +125,7 @@ export async function leadInboxOf(businessId: string): Promise<LeadInboxState> {
       onlyListed: r.onlyListed === true,
       answers: r.answers === true,
       answerWait: cleanMailWait(r.answerWait),
+      answerSends: r.answerSends === true,
     },
     lastRunAt: r.lastRunAt,
     lastRun: r.lastRun,
@@ -264,8 +266,8 @@ export async function saveLeadInbox(
     return { ok: false, message: "New deals can only be given to someone in your business." };
   await query(
     `insert into design_lead_inbox (business_id, owner_email, address, label, is_on, on_at, by_email, updated_at, give_to, when_known,
-                                    lead_senders, ignore_senders, lead_subjects, only_listed, answers, answer_wait)
-       values ($1,$2,$3,$4,$5, case when $5 then now() end, $6, now(), $7, $8, $9::jsonb, $10::jsonb, $11::jsonb, $12, $13, $14)
+                                    lead_senders, ignore_senders, lead_subjects, only_listed, answers, answer_wait, answer_sends)
+       values ($1,$2,$3,$4,$5, case when $5 then now() end, $6, now(), $7, $8, $9::jsonb, $10::jsonb, $11::jsonb, $12, $13, $14, $15)
      on conflict (business_id) do update set
        on_at = case when excluded.is_on and (not design_lead_inbox.is_on or design_lead_inbox.address is distinct from excluded.address
                   or design_lead_inbox.label is distinct from excluded.label) then now()
@@ -273,7 +275,8 @@ export async function saveLeadInbox(
        owner_email = excluded.owner_email, address = excluded.address, label = excluded.label, is_on = excluded.is_on,
        by_email = excluded.by_email, updated_at = now(), give_to = excluded.give_to, when_known = excluded.when_known,
        lead_senders = excluded.lead_senders, ignore_senders = excluded.ignore_senders, lead_subjects = excluded.lead_subjects,
-       only_listed = excluded.only_listed, answers = excluded.answers, answer_wait = excluded.answer_wait`,
+       only_listed = excluded.only_listed, answers = excluded.answers, answer_wait = excluded.answer_wait,
+       answer_sends = excluded.answer_sends`,
     [
       businessId,
       input.owner,
@@ -289,6 +292,7 @@ export async function saveLeadInbox(
       input.onlyListed ?? false,
       input.answers === true,
       cleanMailWait(input.answerWait),
+      input.answerSends === true,
     ],
   );
   return { ok: true };
@@ -649,7 +653,7 @@ export async function syncLeadInbox(businessId: string, deps: LeadInboxDeps = {}
           { id: businessId, name: businessName },
           e,
           person,
-          { owner: settings.owner, address: settings.address, wait: settings.answerWait },
+          { owner: settings.owner, address: settings.address, wait: settings.answerWait, sends: settings.answerSends },
           { ...deps.mail, now: deps.mail?.now ?? deps.now },
         );
         if (got === null || got === "out") {

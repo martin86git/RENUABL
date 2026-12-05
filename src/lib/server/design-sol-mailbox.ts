@@ -122,7 +122,7 @@ export async function answerEmail(
   business: { id: string; name: string },
   e: LeadEmail,
   contact: { name: string; email: string },
-  box: { owner: string; address: string; wait: number },
+  box: { owner: string; address: string; wait: number; sends?: boolean },
   deps: MailDeps = {},
 ): Promise<Answered> {
   const now = deps.now ?? new Date();
@@ -168,7 +168,9 @@ export async function answerEmail(
   }
   const hours = (await agentSettings(business.id)).hours;
   const id = randomBytes(12).toString("hex");
-  const firesAt = action === "reply" ? sendAt(now.toISOString(), hours, now, box.wait) : null;
+  // Drafting (the default) leaves the reply held for a person; sending himself counts it down.
+  const sends = box.sends === true;
+  const firesAt = action === "reply" && sends ? sendAt(now.toISOString(), hours, now, box.wait) : null;
   const made = await query<{ id: string }>(
     `insert into design_sol_mail (id, business_id, message_id, thread_id, rfc_id, address, owner_email, to_email, to_name, subject, words,
                                   about, reply, state, fires_at, customer_id, job_id, problem)
@@ -188,7 +190,7 @@ export async function answerEmail(
       keptWords(e),
       reading.about,
       reading.reply.slice(0, REPLY_MAX),
-      action === "reply" ? "counting" : "team",
+      action === "reply" ? (sends ? "counting" : "held") : "team",
       firesAt,
       customer?.customerId ?? null,
       customer?.jobId ?? null,
@@ -202,33 +204,46 @@ export async function answerEmail(
     );
     return { said: `For your team · ${reading.about || reading.why}` };
   }
+  if (!sends) {
+    await tellOwner(business, box, contact, e.subject, reading.about, reading.reply).catch((err) =>
+      console.error("sol mailbox: the draft couldn't be told", err instanceof Error ? err.message : err),
+    );
+    return { said: `Sol drafted a reply · ${reading.about}` };
+  }
   return { said: `Sol has a reply lined up · ${reading.about}` };
 }
 
-/** Tells whoever connected the mailbox that an email needs a person, from RENUABL's sender. */
+/**
+ * Tells whoever connected the mailbox that an email needs a person, from RENUABL's sender: one for the team, or (with
+ * `draft`) a reply Sol has drafted and left ready to send.
+ */
 async function tellOwner(
   business: { id: string; name: string },
   box: { owner: string; address: string },
   contact: { name: string; email: string },
   subject: string,
   about: string,
+  draft?: string,
 ): Promise<void> {
   if (!emailProvider() || box.owner.endsWith(".example") || (await isDemoBusiness(business.id))) return;
   const site = siteUrl();
   const link = site ? `${site}/design/settings/lead-inbox` : null;
   const text = [
-    `An email to ${box.address} needs someone from ${business.name} to answer it. Sol hasn't replied.`,
+    draft
+      ? `Sol has drafted a reply to an email to ${box.address}. It is ready for you to read and send.`
+      : `An email to ${box.address} needs someone from ${business.name} to answer it. Sol hasn't replied.`,
     "",
     `From: ${contact.name ? `${contact.name} <${contact.email}>` : contact.email}`,
     `Subject: ${subject}`,
     ...(about ? [`What it's about: ${about}`] : []),
+    ...(draft ? ["", "Sol's draft:", draft] : []),
     "",
-    link ? `See it in Sol's mailbox: ${link}` : "See it in Settings → Sol's mailbox.",
+    link ? `${draft ? "Send, change or drop it" : "See it"} in Sol's mailbox: ${link}` : "See it in Settings → Sol's mailbox.",
   ].join("\n");
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   await sendEmail({
     to: box.owner,
-    subject: `Sol needs you on an email: ${subject}`.slice(0, 160),
+    subject: `${draft ? "Sol drafted a reply" : "Sol needs you on an email"}: ${subject}`.slice(0, 160),
     text,
     html: `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#1d1d1f">${esc(text).replace(/\n/g, "<br>")}</div>`,
   });
