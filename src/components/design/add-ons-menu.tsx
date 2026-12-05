@@ -35,7 +35,7 @@ export const openAddOnPop = (key: AddOnRow) => window.dispatchEvent(new CustomEv
 /** Where an add-on stands: on, asked for, or off. */
 function standing(view: AddOnsView | null, key: AddOnRow): "on" | "asked" | "off" {
   if (!view) return "off";
-  if (key === "sol") return view.solPlan ? "asked" : "off";
+  if (key === "sol") return view.solIncluded ? "on" : view.solPlan ? "asked" : "off";
   const s = view.addOns.find((a) => a.key === key)?.standing;
   if (s === "on" || s === "included" || s === "ending") return "on";
   return s === "requested" ? "asked" : "off";
@@ -144,6 +144,16 @@ export function AddOnPopHost() {
 /** Sol's three monthly plans side by side; choosing one is asked for while the prices are placeholders. */
 function SolPlans() {
   const [view] = useAddOns();
+  if (view?.solIncluded)
+    return (
+      <p className="flex items-center gap-2 rounded-xl bg-surface p-4 text-sm font-medium text-ink ring-1 ring-line">
+        <Check className="size-4 text-positive" aria-hidden /> Sol is included for your business. There&apos;s no plan to choose.
+      </p>
+    );
+  return <SolPlanChoices view={view} />;
+}
+
+function SolPlanChoices({ view }: { view: AddOnsView | null }) {
   const [busy, setBusy] = useState<SolPlanKey | "off" | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const asked = view?.solPlan ?? null;

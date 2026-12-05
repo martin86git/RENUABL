@@ -12,6 +12,7 @@ import {
 import { cleanKind } from "@/lib/domain/design/business-kind";
 import { buyNumber, numberBuyingOn, numberOf } from "@/lib/server/business-numbers";
 import {
+  addOnsIncluded,
   addOnsOf,
   addToSubscription,
   giveNotice,
@@ -30,6 +31,8 @@ import { cleanCap } from "@/lib/domain/design/voice-usage";
 import { capOf, setCap, usageOf } from "@/lib/server/design-voice-usage";
 import { cleanSolPlan, solPlanOf, solPlanRequestNote } from "@/lib/domain/design/sol-plans";
 import { askForSolPlan, solPlanAsked, withdrawSolPlan } from "@/lib/server/design-sol-plan";
+import { staffBehind } from "@/lib/server/design-staff-view";
+import { sampleByEmail } from "@/lib/domain/design/staff-view";
 
 const PRIVATE = { "cache-control": "private, no-store" };
 
@@ -43,7 +46,7 @@ export async function GET() {
     const who = await requireMember("design");
     if ("refuse" in who) return who.refuse;
     const { businessId, role, permissions } = who.member;
-    const [addOns, number, voice, plan, usage, cap, solPlan] = await Promise.all([
+    const [addOns, number, voice, plan, usage, cap, solPlan, included, staff] = await Promise.all([
       addOnsOf(businessId),
       numberOf(businessId).catch(() => null),
       voiceStandingFor(businessId).catch(() => "not-set-up" as const),
@@ -51,7 +54,13 @@ export async function GET() {
       usageOf(businessId).catch(() => ({ minutes: 0, texts: 0 })),
       capOf(businessId).catch(() => null),
       solPlanAsked(businessId).catch(() => null),
+      addOnsIncluded(businessId).catch(() => false),
+      staffBehind().catch(() => null),
     ]);
+    // Sol comes with RENUABL's own business, one RENUABL doesn't bill, and staff on their own account (4 Dec 2026,
+    // Martin: the admin shouldn't be offered Sol's plans). In a staff sample (the demo account) the plans show as a
+    // business sees them.
+    const solIncluded = included || (!!staff && !sampleByEmail(who.member.email));
     return Response.json(
       {
         ok: true,
@@ -67,6 +76,7 @@ export async function GET() {
         capCents: cap,
         // The Sol plan asked for while Sol's plans are placeholders (sol-plans.ts): nothing charged.
         solPlan,
+        solIncluded,
       },
       { headers: PRIVATE },
     );

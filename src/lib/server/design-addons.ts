@@ -51,6 +51,9 @@ async function rowOf(businessId: string, key: AddOnKey): Promise<AddOnRow> {
 const isOwn = async (businessId: string) =>
   (await renuablCrm().catch(() => null))?.businessId === businessId || (await isNotBilled(businessId).catch(() => false));
 
+/** Whether every add-on, Sol's plans too, comes with the business: RENUABL's own, or one it doesn't bill. */
+export const addOnsIncluded = (businessId: string) => isOwn(businessId);
+
 /** Where the add-on stands for the business. */
 export async function standingOf(businessId: string, key: AddOnKey): Promise<AddOnStanding> {
   if (!dbConfigured()) return "off";

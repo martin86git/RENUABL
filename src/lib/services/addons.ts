@@ -21,6 +21,8 @@ export interface AddOnsView {
   capCents?: number | null;
   /** The Sol plan asked for, while Sol's plans are placeholders (nothing charged). */
   solPlan?: SolPlanKey | null;
+  /** Sol comes with the business (RENUABL's own, one not billed, or staff on their own account): no plans offered. */
+  solIncluded?: boolean;
 }
 
 export const ADD_ONS_CHANGED = "renuabl:addons";
