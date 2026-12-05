@@ -9,6 +9,7 @@ import { marketplaceOpen } from "@/lib/domain/design/marketplace-launch";
 import { inboxUnread } from "@/lib/services/inbox";
 import { stopViewing } from "@/lib/services/design-account";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { UNLOCKED_EVENT } from "@/lib/services/screen-lock";
@@ -50,7 +51,6 @@ import { HQ_PATH } from "@/lib/domain/design/hq";
 import { notificationCount, serviceCount, approvalCounts, supportUnread, updatesUnseen } from "@/lib/services/crm";
 import { useUnreadMessages } from "./chat-panel";
 import { DesignAccountGate, Reconnecting, SignOut, useDesignAccount } from "./design-account";
-import { PageSearch } from "./page-search";
 import { SolDock, SolNavButton, SolRail, useSolOpen } from "./sol-dock";
 import { UsageButton } from "./usage-pop";
 import { PhoneVoiceTab } from "./phone-voice";
@@ -58,17 +58,9 @@ import { PhoneTop } from "./phone-top";
 import { MinimisedTabs, PageMinimise } from "./page-minimise";
 import { toggleSolHere } from "@/lib/services/sol";
 import { DrawerFrameLinks, ShellDesignDrawer, useInDrawer } from "./design-drawer";
-import { ComputerCallBar } from "./computer-call";
-import { SolTabs } from "./sol-tabs";
-import { AssistantCallWindow } from "./assistant-call";
-import { LiveCallsTray } from "./live-calls";
-import { SiteCallAlert } from "./site-call-alert";
-import { CoachWindow } from "./coach-chat";
-import { ColleagueWindow } from "./colleague";
 import { RailAgents } from "./rail-agents";
 import { RoutinesRound } from "./routines-round";
 import { AgentsWindow } from "./agents-window";
-import { SetupWizard } from "./setup-wizard";
 import { openSetup } from "@/lib/services/setup";
 import { TeamChatButton, useTeamUnread } from "./team-chat";
 import { DayWeather, ProfileMenu, StaffSwitch, TopIcon } from "./shell-menus";
@@ -79,6 +71,17 @@ import { QuickCalc } from "./quick-calc";
 import { BackToTop } from "./back-to-top";
 import { setDockSet, useDockSet } from "@/lib/services/dock-set";
 import { DOCK_SETS, DOCK_SET_WORDS, nextDockSet, reelPlace, type DockSet } from "@/lib/domain/design/dock-set";
+// Windows that show only when opened: loaded after the page, never in the code every page waits for
+// (5 Dec 2026, Martin: pages slow to open).
+const PageSearch = dynamic(() => import("./page-search").then((m) => m.PageSearch), { ssr: false });
+const ComputerCallBar = dynamic(() => import("./computer-call").then((m) => m.ComputerCallBar), { ssr: false });
+const SolTabs = dynamic(() => import("./sol-tabs").then((m) => m.SolTabs), { ssr: false });
+const AssistantCallWindow = dynamic(() => import("./assistant-call").then((m) => m.AssistantCallWindow), { ssr: false });
+const LiveCallsTray = dynamic(() => import("./live-calls").then((m) => m.LiveCallsTray), { ssr: false });
+const SiteCallAlert = dynamic(() => import("./site-call-alert").then((m) => m.SiteCallAlert), { ssr: false });
+const CoachWindow = dynamic(() => import("./coach-chat").then((m) => m.CoachWindow), { ssr: false });
+const ColleagueWindow = dynamic(() => import("./colleague").then((m) => m.ColleagueWindow), { ssr: false });
+const SetupWizard = dynamic(() => import("./setup-wizard").then((m) => m.SetupWizard), { ssr: false });
 
 export { MarketplaceMark };
 
@@ -1260,9 +1263,9 @@ function Shell({
           </div>
         </div>
       )}
-      {retail && (
+      {retail && searching && (
         <PageSearch
-          open={searching}
+          open
           onClose={() => setSearching(false)}
           customer={(id) => `${PATHS.customers}/${id}`}
           deal={(id) => `${PATHS.deals}/${id}`}

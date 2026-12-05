@@ -25,7 +25,7 @@ import {
   type CustomerInput,
   type CustomerLine,
 } from "@/lib/services/crm";
-import { ACTIVITY_WORD, StageTag } from "./design-home";
+import { ACTIVITY_WORD, StageTag } from "./stage-tag";
 import { GroupEmail, HasMarks } from "./people";
 import { AssignTo } from "./assign-to";
 import { HAS_FILTERS, PEOPLE_TABS, matchesHas, stepFilter, type HasFilter, type PeopleTab } from "@/lib/domain/design/customers";

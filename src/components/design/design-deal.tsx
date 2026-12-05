@@ -61,7 +61,7 @@ import {
 } from "@/lib/services/crm";
 import { finishDealTour, loadTeam } from "@/lib/services/design-account";
 import { handleOf, mentionText } from "@/lib/domain/design/mentions";
-import { ACTIVITY_WORD } from "./design-home";
+import { ACTIVITY_WORD } from "./stage-tag";
 
 /**
  * Each kind of entry on a deal's timeline in a colour of its own (26 Nov 2026, Martin: the timeline "needs some color…

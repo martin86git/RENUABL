@@ -9,7 +9,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowRight, Check, ChevronLeft } from "lucide-react";
 import clsx from "clsx";
-import { WON_STAGES, type JobStage, stageLabel } from "@/lib/domain/design/crm";
+import { ACTIVITY_WORD, StageTag } from "./stage-tag";
+import { WON_STAGES, stageLabel } from "@/lib/domain/design/crm";
 import { OVERVIEW_VIEWS, PIPELINES, VIEW_PIPELINE, dashboard, inTheWorks, power, type OverviewView } from "@/lib/domain/design/deal";
 import { LAUNCH_MARKET, todayInMarket } from "@/lib/domain/market";
 import { journey, type JourneyStop } from "@/lib/domain/design/journey";
@@ -37,43 +38,6 @@ import { DesignShell, PATHS, PageHead, ui } from "./design-shell";
 import { SalesPage } from "./sales-page";
 import { CompletedInstallsView, UpcomingInstallsView } from "./install-lists";
 import { TodayPad } from "./today-pad";
-
-/** A stage as a small tag. Won and installed are the good news; lost is quiet. */
-export function StageTag({ stage, small }: { stage: JobStage; small?: boolean }) {
-  // The business's own names for the stages (pipeline-stages.ts).
-  const stageNames = useStageNames();
-  return (
-    <span
-      className={clsx(
-        "inline-flex items-center whitespace-nowrap rounded font-medium uppercase tracking-[0.08em]",
-        small ? "h-5 px-1.5 text-[10px]" : "h-6 px-2 text-[11px]",
-        WON_STAGES.includes(stage)
-          ? "bg-positive-soft text-positive"
-          : stage === "lost"
-            ? "bg-surface-2 text-muted"
-            : stage === "proposal"
-              ? "bg-sun text-sun-ink"
-              : "bg-surface-2 text-ink-2",
-      )}
-    >
-      {stageLabel(stage, stageNames)}
-    </span>
-  );
-}
-
-/** What someone did, in a word. */
-export const ACTIVITY_WORD = {
-  note: "Note",
-  call: "Call",
-  email: "Email",
-  stage: "Stage",
-  proposal: "Proposal",
-  message: "Message",
-  order: "Order",
-  invoice: "Invoice",
-  reminder: "Reminder",
-  service: "Service",
-} as const;
 
 /**
  * /design. Signed out, the product's front page: what it is, and the way in
@@ -708,3 +672,5 @@ function Latest({ data, problem }: { data: Overview | null; problem: string | nu
     </section>
   );
 }
+
+export { ACTIVITY_WORD, StageTag };
