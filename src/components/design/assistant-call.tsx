@@ -38,6 +38,7 @@ import { coachOpenNow, openCoach, openCoachBeside } from "@/lib/services/coachin
 import { OtherCallsStrip } from "./live-calls";
 import { PRACTICE_ID } from "@/lib/domain/design/practice-call";
 import { CallerAvatar } from "./settings-caller";
+import { DictateButton, withSpoken } from "./dictate";
 
 /**
  * The window that opens when a call is handed to the phone assistant (12 Nov 2026, Martin): its face and name, where
@@ -694,6 +695,8 @@ function TellBox({ jobId, assistant }: { jobId: string; assistant: string }) {
   const [say, setSay] = useState(false);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Words still being heard by the microphone, shown in the box until they're settled.
+  const [heard, setHeard] = useState("");
   const send = async () => {
     const t = text.trim();
     if (!t || sending) return;
@@ -715,17 +718,25 @@ function TellBox({ jobId, assistant }: { jobId: string; assistant: string }) {
         className="flex items-center gap-2 rounded-full bg-surface-2 py-1 pl-3.5 pr-1 ring-1 ring-line focus-within:ring-sun-line"
       >
         <input
-          value={text}
+          value={heard ? withSpoken(text, heard) : text}
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void send();
+            }
+          }}
           maxLength={TEAM_NOTE_MAX}
           placeholder={say ? `What ${assistant} should say…` : `Tell ${assistant} something…`}
           aria-label={`Tell ${assistant} something during the call`}
           className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-muted"
         />
+        <DictateButton label={`Speak to ${assistant}`} onWords={(w) => setText((t) => withSpoken(t, w))} onHearing={setHeard} />
         <button
           type="submit"
           disabled={!text.trim() || sending}
           aria-label="Send"
+          title="Send (Enter)"
           className="grid size-8 shrink-0 place-items-center rounded-full bg-sun-line text-white disabled:bg-line disabled:text-muted"
         >
           <ArrowUp className="size-4" aria-hidden />
