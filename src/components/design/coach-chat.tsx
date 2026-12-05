@@ -17,6 +17,8 @@ import {
   LockOpen,
   MessageCircle,
   History,
+  BookUser,
+  ClipboardList,
   Minus,
   Pencil,
   Phone,
@@ -82,6 +84,7 @@ import {
 import { CallerAvatar, VoicePicker } from "./settings-caller";
 import { VoiceSample } from "./voice-choice";
 import { ContactReach } from "./coach-contacts";
+import { CoachDial } from "./coach-dial";
 import { CallLogPage } from "./call-log";
 import { CoachDeals } from "./coach-deals";
 import { CoachWelcome } from "./coach-welcome";
@@ -365,6 +368,8 @@ function CoachWindowFor() {
   }, [shown]);
   // Searching a contact to call or text: the contacts take the chat's place (13 Nov 2026, Martin).
   const [reaching, setReaching] = useState(false);
+  // The chats and the dial pad, each behind its round at the top right of the chat (5 Dec 2026, Martin).
+  const [aside, setAside] = useState<"chats" | "dial" | null>(null);
   // The assistant's call window sits bottom right too: while one is open, this window stands beside it, not on it.
   const watching = useWatchedCall();
   const [fresh, setFresh] = useState<Set<string>>(() => new Set());
@@ -471,6 +476,63 @@ function CoachWindowFor() {
 
   if (!state || typeof document === "undefined") return null;
   const name = caller.name;
+  // The dial pad or the phone book takes the chat's place while open.
+  const dialing = aside === "dial" && !reaching;
+  const covered = reaching || dialing;
+  // Three rounds at the top right of the chat (5 Dec 2026, Martin): the chats (kept off the screen until asked for, "a
+  // cleaner look"), the dial pad to have the agent call any number, and the phone book to search contacts (in place of
+  // the search bar that sat across the top).
+  const roundClass = (on: boolean) =>
+    clsx(
+      "grid size-8 shrink-0 place-items-center rounded-full ring-1 transition-colors",
+      on ? "bg-primary text-white ring-primary" : "bg-surface text-ink-2 ring-line hover:text-ink hover:ring-sun-line",
+    );
+  const tools = (
+    <div className="flex shrink-0 items-center gap-1" role="group" aria-label={`${name}'s chats, dial pad and contacts`}>
+      <button
+        type="button"
+        onClick={() => {
+          setReaching(false);
+          if (aside === "chats") return setAside(null);
+          setAside("chats");
+          setLanding(true);
+          setStartNew(true);
+        }}
+        aria-pressed={aside === "chats"}
+        aria-label={`Your chats with ${name}`}
+        title="Chats"
+        className={roundClass(aside === "chats")}
+      >
+        <History className="size-4" aria-hidden />
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setReaching(false);
+          setAside(aside === "dial" ? null : "dial");
+        }}
+        aria-pressed={aside === "dial"}
+        aria-label={`Dial a number for ${name} to call`}
+        title={`Have ${name} call a number`}
+        className={roundClass(aside === "dial")}
+      >
+        <Phone className="size-4" aria-hidden />
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setAside(null);
+          setReaching(true);
+        }}
+        aria-pressed={reaching}
+        aria-label="Search contacts to call or text"
+        title="Contacts"
+        className={roundClass(reaching)}
+      >
+        <BookUser className="size-4" aria-hidden />
+      </button>
+    </div>
+  );
   const keep = (key: string, open: boolean) => {
     try {
       localStorage.setItem(key, open ? "1" : "0");
@@ -799,7 +861,7 @@ function CoachWindowFor() {
                       calls ? "bg-white text-ink" : "hover:bg-white/10",
                     )}
                   >
-                    <History className="size-4" aria-hidden />
+                    <ClipboardList className="size-4" aria-hidden />
                   </button>
                   <button
                     type="button"
@@ -855,18 +917,30 @@ function CoachWindowFor() {
           </header>
 
           <div className={clsx("flex min-h-0 flex-1", small && "hidden")}>
-            <div className={clsx("flex min-w-0 flex-1 flex-col bg-surface", open.length > 0 && "hidden sm:flex")}>
+            <div className={clsx("relative flex min-w-0 flex-1 flex-col bg-surface", open.length > 0 && "hidden sm:flex")}>
               <>
                 <ContactReach open={reaching} onOpen={setReaching} />
-                {!reaching && !settings && <TrainingStrip t={training} name={name} onReview={() => toggleSettings(true)} />}
-                {landing && !reaching && (
-                  <div className="min-h-40 flex-1 overflow-y-auto px-4 py-3">
+                {dialing && <CoachDial caller={caller} onClose={() => setAside(null)} />}
+                {!covered && !settings && <TrainingStrip t={training} name={name} onReview={() => toggleSettings(true)} />}
+                {landing && !covered && (
+                  <div className="relative min-h-40 flex-1 overflow-y-auto px-4 py-3">
+                    {aside !== "chats" && <div className="absolute right-3 top-2 z-10">{tools}</div>}
+                    {aside === "chats" && (
+                      <div className="mx-auto flex w-full max-w-lg items-center justify-between gap-2 px-1 pb-2">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">Chats with {name}</p>
+                        {tools}
+                      </div>
+                    )}
                     <CoachWelcome
+                      view={aside === "chats" ? "chats" : "day"}
                       caller={caller}
                       box={composer}
                       current={currentChatLine(turns)}
                       past={past}
-                      onOpenChat={(id) => void chats(openCoachChat(id), true)}
+                      onOpenChat={(id) => {
+                        setAside(null);
+                        void chats(openCoachChat(id), true);
+                      }}
                       onForgetChat={mayCoach ? (id) => void chats(forgetCoachChat(id), false) : undefined}
                       onPick={(d) => {
                         setPicked(d);
@@ -874,13 +948,14 @@ function CoachWindowFor() {
                       }}
                       onDeals={() => toggleDeals(true)}
                       onTalk={() => {
+                        setAside(null);
                         setLanding(false);
                         setStartNew(false);
                       }}
                     />
                   </div>
                 )}
-                {!landing && !reaching && !state.call && (
+                {!landing && !covered && !state.call && (
                   <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-1.5 text-xs">
                     <button
                       type="button"
@@ -903,9 +978,10 @@ function CoachWindowFor() {
                         New chat
                       </button>
                     )}
+                    {tools}
                   </div>
                 )}
-                <div ref={list} className={clsx("min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3", (reaching || landing) && "hidden")}>
+                <div ref={list} className={clsx("min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3", (covered || landing) && "hidden")}>
                   {loaded && turns.length === 0 && (
                     <div className="flex items-start gap-2">
                       <CallerAvatar caller={caller} size={28} />
@@ -963,7 +1039,7 @@ function CoachWindowFor() {
                 </div>
 
                 {/* The box sits in the landing's middle while it shows (26 Nov 2026, Martin), else at the foot. */}
-                {!reaching && !landing && <div className="border-t border-line p-3">{composer}</div>}
+                {!covered && !landing && <div className="border-t border-line p-3">{composer}</div>}
               </>
             </div>
             {roles && (

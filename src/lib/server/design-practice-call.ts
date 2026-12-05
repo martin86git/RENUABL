@@ -28,6 +28,7 @@ import {
   type TrainingView,
 } from "@/lib/domain/design/training-call";
 import { FIXED_RULES, lockRule, type CoachNote } from "@/lib/domain/design/coaching";
+import { ERRAND_SECONDS, ERRAND_STALE_MINUTES, errandNumberWords, errandPrompt } from "@/lib/domain/design/errand-call";
 import { assistantConfig, toolWords } from "@/lib/domain/voice-agent";
 import { modelOfBrain } from "@/lib/domain/design/caller";
 import { parseApiKey } from "./bill-reader";
@@ -62,6 +63,7 @@ interface PracticeRow {
   outcome?: unknown;
   outcome_claimed_at?: Date | null;
   locked?: unknown;
+  to_number?: string | null;
 }
 
 const lockedOn = (r: PracticeRow): string[] => (Array.isArray(r.locked) ? r.locked.filter((x): x is string => typeof x === "string") : []);
@@ -164,6 +166,86 @@ export async function startPracticeCall(
   }
 }
 
+/**
+ * The agent calls a number for the member from the dial pad (domain/design/errand-call.ts): a supplier, a maker's
+ * support line, a network. Kept as the member's own call (kind "errand"), never on a deal; the live window shows it as
+ * a practice call is shown. Only from the business's own number (it rings someone else), only where its calls are on.
+ */
+export async function startErrandCall(
+  member: { businessId: string; email: string },
+  o: { role: CallerKey; to: string; context: string },
+): Promise<{ result: "placed"; assistant: string } | { result: "off"; why: VoiceStanding } | { result: "failed"; credit?: boolean }> {
+  const s = voiceSettings();
+  const standing = s ? await voiceStandingFor(member.businessId).catch(() => "not-set-up" as const) : ("not-set-up" as const);
+  if (!s || standing !== "on") return { result: "off", why: standing };
+  try {
+    const me = await query<{ first_name: string | null; last_name: string | null }>(
+      `select first_name, last_name from business_members where business_id = $1 and lower(email) = lower($2)`,
+      [member.businessId, member.email],
+    );
+    const memberName = [me[0]?.first_name, me[0]?.last_name].filter(Boolean).join(" ").trim() || null;
+    const caller = await callerOf(member.businessId, o.role);
+    const biz = await query<{ name: string }>(`select name from businesses where id = $1`, [member.businessId]);
+    const business = (await loadBrand(member.businessId, biz[0]?.name ?? "").catch(() => null))?.name || biz[0]?.name || "";
+    const id = newId("pc");
+    const config = assistantConfig({
+      brief: practiceBrief({
+        assistant: caller.name,
+        business,
+        memberFirstName: me[0]?.first_name ?? null,
+        ...(await scriptFor(member.businessId, o.role)),
+      }),
+      slots: [],
+      serverUrl: `${s.site}/api/voice/vapi?ref=${encodeURIComponent(id)}`,
+      secret: s.secret,
+      model: modelOfBrain(caller.brain, s.model),
+      voice: caller.voice ?? s.voice,
+    });
+    // Its own instructions in place of the sales agent's: an errand for the team, not a sale (errand-call.ts). Only
+    // hanging up and pressing a phone menu's keys are connected.
+    const model = config.model as unknown as Model;
+    model.messages[0].content = errandPrompt({ assistant: caller.name, business, memberName, context: o.context });
+    model.tools = [...model.tools.filter((t) => t.type === "endCall"), { type: "dtmf" }];
+    const assistant: Record<string, unknown> = {
+      ...config,
+      maxDurationSeconds: ERRAND_SECONDS,
+      firstMessageMode: "assistant-waits-for-user",
+      // Hold music and menus are long silences: it waits rather than hanging up.
+      silenceTimeoutSeconds: 600,
+    };
+    delete assistant.voicemailMessage;
+    delete assistant.firstMessage;
+    delete assistant.hooks;
+
+    await query(
+      `insert into design_practice_calls (id, business_id, member_email, first_name, role, kind, to_number)
+       values ($1, $2, lower($3), $4, $5, 'errand', $6)`,
+      [id, member.businessId, member.email, me[0]?.first_name ?? null, o.role, o.to],
+    );
+    const { ok, status, json } = await placeVapiCall(s.key, {
+      phoneNumberId: (await numberOf(member.businessId))?.vapiId ?? s.phoneNumberId,
+      customer: { number: o.to },
+      name: "Call for the team",
+      assistant,
+    });
+    if (!ok || typeof json.id !== "string") {
+      console.error("errand call not placed", `Vapi ${status}: ${String(json.message ?? "").slice(0, 200)}`);
+      await query(`update design_practice_calls set live_status = 'ended', ended_at = now() where id = $1`, [id]);
+      return { result: "failed", credit: outOfCallCredit(json.message) };
+    }
+    const control = typeof json.monitor?.controlUrl === "string" && isControlUrl(json.monitor.controlUrl) ? json.monitor.controlUrl : null;
+    await query(`update design_practice_calls set vapi_call_id = $2, control_url = coalesce($3, control_url) where id = $1`, [
+      id,
+      json.id,
+      control,
+    ]);
+    return { result: "placed", assistant: caller.name };
+  } catch (e) {
+    console.error("errand call not placed", e instanceof Error ? e.message : e);
+    return { result: "failed" };
+  }
+}
+
 /** From the webhook: keeps a practice call's status and what is said. Never throws. */
 /** Whose a practice or training call is, by its reference (for its minutes). */
 export async function practiceBusiness(ref: string): Promise<string | null> {
@@ -220,12 +302,13 @@ export async function practiceLive(businessId: string, email: string): Promise<L
   const ended = r.ended_at ? new Date(r.ended_at).getTime() : null;
   const since = now - new Date(started ?? r.created_at).getTime();
   // A call Vapi never told us the end of is over once it has run past what a practice call can.
-  const stale = !ended && since > PRACTICE_STALE_MINUTES * 60_000;
+  const errand = r.kind === "errand";
+  const stale = !ended && since > (errand ? ERRAND_STALE_MINUTES : PRACTICE_STALE_MINUTES) * 60_000;
   const liveStatus = stale ? "ended" : r.live_status;
   const over = Boolean(ended) || stale;
   return {
     phase: livePhase({ status: over ? "done" : "calling", liveStatus }),
-    customer: "you",
+    customer: errand && r.to_number ? errandNumberWords(r.to_number) : "you",
     outcome: null,
     booked: null,
     role: cleanCallerKey(r.role),

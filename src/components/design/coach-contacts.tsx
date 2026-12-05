@@ -75,12 +75,17 @@ export function ContactReach(props: { open: boolean; onOpen: (open: boolean) => 
   const list = useRef<HTMLDivElement>(null);
   const jumpTo = (letter: string) => list.current?.querySelector(`[data-letter="${letter}"]`)?.scrollIntoView({ block: "start" });
 
+  // The search shows only once the phone book round is pressed (5 Dec 2026, Martin: "a phone book icon, that i can
+  // click on to search contacts (this will then eliminate the need for the search contacts that appears at the top)").
+  if (!props.open) return null;
+
   return (
     <>
       <label className="flex items-center gap-2.5 border-b border-line px-4">
         <Search className="size-4 shrink-0 text-muted" aria-hidden />
         <input
           ref={input}
+          autoFocus
           value={q}
           inputMode={phone ? "tel" : undefined}
           onFocus={() => props.onOpen(true)}
@@ -98,17 +103,15 @@ export function ContactReach(props: { open: boolean; onOpen: (open: boolean) => 
           aria-label="Search contacts by name, number, email or address, to call or text them"
           className="h-11 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-muted"
         />
-        {props.open && (
-          <button
-            type="button"
-            onClick={close}
-            aria-label={`Back to ${caller.name}'s chat`}
-            title="Back to the chat"
-            className="grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink"
-          >
-            <X className="size-4" aria-hidden />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={close}
+          aria-label={`Back to ${caller.name}'s chat`}
+          title="Back to the chat"
+          className="grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-ink"
+        >
+          <X className="size-4" aria-hidden />
+        </button>
       </label>
 
       {props.open && (

@@ -40,6 +40,12 @@ export function CoachWelcome(props: {
   onTalk: () => void;
   /** The chat box, floating under the agent as on Today (26 Nov 2026, Martin). */
   box?: ReactNode;
+  /**
+   * "chats" shows only the chats, opened from the history round in the window (5 Dec 2026, Martin: "the chats should
+   * appear by clicking the circle arrow icon… this will allow the chat history not to be on the screen, and result in a
+   * cleaner look"); the day, by default, leaves them out.
+   */
+  view?: "day" | "chats";
 }) {
   const { caller } = props;
   const name = caller.name;
@@ -74,78 +80,85 @@ export function CoachWelcome(props: {
   const chatRow =
     "flex w-full items-center gap-2.5 rounded-xl bg-surface px-2.5 py-1.5 text-left text-[13px] text-ink-2 ring-1 ring-line transition hover:text-ink hover:ring-sun-line";
   const mark = "grid size-6 shrink-0 place-items-center rounded-full bg-primary text-sun-line";
-  const head = "px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted";
+
+  const chatsOnly = props.view === "chats";
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col px-1 py-3">
-      {/* The agent large in the middle, its day under it, and the box floating below, as on Today (26 Nov 2026,
+      {!chatsOnly && (
+        <>
+          {/* The agent large in the middle, its day under it, and the box floating below, as on Today (26 Nov 2026,
           Martin: "i prefer having a large voice agent icon in the middle. with also the chat box floating underneath"). */}
-      <div className="flex flex-col items-center pt-4 text-center">
-        <CallerAvatar caller={caller} size={88} />
-        <p className="mt-3 text-[24px] font-light leading-tight tracking-tight text-ink">What&apos;s next for {name}?</p>
-        <p className="mt-1 text-[13px] text-muted">
-          {!deals && !failed ? "Looking at today's calls…" : (callsTodayWords(today) ?? "No calls lined up for today")}
-        </p>
-      </div>
-      {props.box && <div className="mt-5 w-full rounded-3xl bg-surface p-2.5 shadow-lift ring-1 ring-line">{props.box}</div>}
-      {today.length > 0 && <p className="mt-5 px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">Today</p>}
+          <div className="flex flex-col items-center pt-4 text-center">
+            <CallerAvatar caller={caller} size={88} />
+            <p className="mt-3 text-[24px] font-light leading-tight tracking-tight text-ink">What&apos;s next for {name}?</p>
+            <p className="mt-1 text-[13px] text-muted">
+              {!deals && !failed ? "Looking at today's calls…" : (callsTodayWords(today) ?? "No calls lined up for today")}
+            </p>
+          </div>
+          {props.box && <div className="mt-5 w-full rounded-3xl bg-surface p-2.5 shadow-lift ring-1 ring-line">{props.box}</div>}
+          {today.length > 0 && <p className="mt-5 px-1 font-mono text-[10px] uppercase tracking-[0.14em] text-muted">Today</p>}
 
-      {today.length > 0 && (
-        <ol aria-label={`${name}'s calls today, in the order they ring`} className="mt-1.5 w-full space-y-1 text-left">
-          {today.map((d) => (
-            <li key={d.jobId}>
+          {today.length > 0 && (
+            <ol aria-label={`${name}'s calls today, in the order they ring`} className="mt-1.5 w-full space-y-1 text-left">
+              {today.map((d) => (
+                <li key={d.jobId}>
+                  <button
+                    type="button"
+                    onClick={() => props.onPick(d)}
+                    className="flex w-full items-center gap-2.5 rounded-xl bg-surface px-2.5 py-1.5 ring-1 ring-line transition hover:ring-sun-line"
+                  >
+                    <span className="w-14 shrink-0 font-mono text-[11px] tabular-nums text-ink">
+                      {d.standing === "live" ? (
+                        <span className="inline-flex items-center gap-1 text-sun-line">
+                          <span className="size-1.5 animate-pulse rounded-full bg-sun-line motion-reduce:animate-none" aria-hidden />
+                          On now
+                        </span>
+                      ) : d.dueAt ? (
+                        timeOf(d.dueAt)
+                      ) : (
+                        "Today"
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-medium text-ink">{d.customer}</span>
+                      <span className="block truncate text-[11px] text-muted">
+                        {d.deal} · {d.headline}
+                      </span>
+                    </span>
+                    <ChevronRight className="size-4 shrink-0 text-ink-2" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+
+          <div className="mt-2 flex w-full flex-col gap-1">
+            {needs > 0 && (
               <button
                 type="button"
-                onClick={() => props.onPick(d)}
-                className="flex w-full items-center gap-2.5 rounded-xl bg-surface px-2.5 py-1.5 ring-1 ring-line transition hover:ring-sun-line"
+                onClick={props.onDeals}
+                className="flex items-center gap-2.5 rounded-xl bg-surface px-2.5 py-1.5 text-left text-[13px] text-ink ring-1 ring-line transition hover:ring-sun-line"
               >
-                <span className="w-14 shrink-0 font-mono text-[11px] tabular-nums text-ink">
-                  {d.standing === "live" ? (
-                    <span className="inline-flex items-center gap-1 text-sun-line">
-                      <span className="size-1.5 animate-pulse rounded-full bg-sun-line motion-reduce:animate-none" aria-hidden />
-                      On now
-                    </span>
-                  ) : d.dueAt ? (
-                    timeOf(d.dueAt)
-                  ) : (
-                    "Today"
-                  )}
+                <span className={mark}>
+                  <PhoneCall className="size-3.5" aria-hidden />
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-medium text-ink">{d.customer}</span>
-                  <span className="block truncate text-[11px] text-muted">
-                    {d.deal} · {d.headline}
-                  </span>
+                <span className="flex-1">
+                  <strong className="font-semibold">{needs}</strong> {needs === 1 ? "deal needs" : "deals need"} you after {name}&apos;s
+                  call
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-ink-2" aria-hidden />
               </button>
-            </li>
-          ))}
-        </ol>
+            )}
+          </div>
+        </>
       )}
-
-      <div className="mt-2 flex w-full flex-col gap-1">
-        {needs > 0 && (
-          <button
-            type="button"
-            onClick={props.onDeals}
-            className="flex items-center gap-2.5 rounded-xl bg-surface px-2.5 py-1.5 text-left text-[13px] text-ink ring-1 ring-line transition hover:ring-sun-line"
-          >
-            <span className={mark}>
-              <PhoneCall className="size-3.5" aria-hidden />
-            </span>
-            <span className="flex-1">
-              <strong className="font-semibold">{needs}</strong> {needs === 1 ? "deal needs" : "deals need"} you after {name}&apos;s call
-            </span>
-            <ChevronRight className="size-4 shrink-0 text-ink-2" aria-hidden />
-          </button>
-        )}
-      </div>
-
-      {(props.current || props.past.length > 0) && (
-        <section aria-label={`Your chats with ${name}`} className="mt-4 w-full text-left">
-          <p className={head}>Chats</p>
-          <ul className="mt-1.5 space-y-1">
+      {chatsOnly && (
+        <section aria-label={`Your chats with ${name}`} className="w-full text-left">
+          {!props.current && !props.past.length && (
+            <p className="px-1 py-4 text-center text-[13px] text-muted">No chats with {name} yet.</p>
+          )}
+          <ul className="space-y-1">
             {props.current && (
               <li>
                 <button type="button" onClick={props.onTalk} className={chatRow}>
@@ -205,9 +218,10 @@ export function CoachWelcome(props: {
               Show all {props.past.length + (props.current ? 1 : 0)} chats
             </button>
           )}
-          <p className="mt-2 px-1 text-[11px] text-muted">Type above to start a new chat.</p>
         </section>
       )}
+      {/* A new chat starts from the box under the list. */}
+      {chatsOnly && props.box && <div className="mt-4 w-full rounded-3xl bg-surface p-2.5 shadow-lift ring-1 ring-line">{props.box}</div>}
     </div>
   );
 }

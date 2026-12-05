@@ -143,7 +143,10 @@ export function CallPanel({ docked = false }: { docked?: boolean }) {
   // A practice call with the member themself (domain/design/practice-call.ts): no deal, so nothing to do after it.
   const practice = watched.jobId === PRACTICE_ID;
   const customer = call?.customer || watched.name || "the customer";
-  const other = practice ? "You" : customer;
+  // A call the agent makes for the member to another number from its dial pad (errand-call.ts) is shown as a practice
+  // call is, with the number in place of "you".
+  const self = practice && customer === "you";
+  const other = self ? "You" : customer;
   const phase = call?.phase ?? "lined-up";
   const live = phase === "ringing" || phase === "on-call";
   const onCall = phase === "on-call";
@@ -208,9 +211,9 @@ export function CallPanel({ docked = false }: { docked?: boolean }) {
           </span>
           <div className="min-w-0">
             <p className="truncate font-semibold">
-              {caller.name} <span className="font-normal text-white/75">with</span> {practice ? "you" : customer}
+              {caller.name} <span className="font-normal text-white/75">with</span> {self ? "you" : customer}
             </p>
-            <p className="truncate text-xs text-white/75">{practice ? "Your practice call" : phaseWords(phase, customer, call?.inbound)}</p>
+            <p className="truncate text-xs text-white/75">{self ? "Your practice call" : phaseWords(phase, customer, call?.inbound)}</p>
           </div>
         </div>
       </header>
@@ -232,7 +235,7 @@ export function CallPanel({ docked = false }: { docked?: boolean }) {
                   : phase === "lined-up"
                     ? watched.message
                     : phase === "ringing"
-                      ? `Waiting for ${practice ? "you" : customer} to answer…`
+                      ? `Waiting for ${self ? "you" : customer} to answer…`
                       : phase === "trying-again"
                         ? `${caller.name} will try ${customer} again later.`
                         : phase === "ended"
@@ -250,7 +253,7 @@ export function CallPanel({ docked = false }: { docked?: boolean }) {
           </div>
           {call?.canSteer && <TellBox jobId={watched.jobId} assistant={caller.name} />}
           {call?.canCallNow && !practice && <CallNow jobId={watched.jobId} customer={customer} outOfHours={Boolean(call.outOfHours)} />}
-          {call?.canEnd && <HangUp jobId={watched.jobId} assistant={caller.name} customer={practice ? "you" : customer} />}
+          {call?.canEnd && <HangUp jobId={watched.jobId} assistant={caller.name} customer={self ? "you" : customer} />}
           {!call?.canSteer && phase !== "ended" && (
             <p className="border-t border-line px-4 py-2 text-[11px] text-muted">
               Words appear as they&apos;re said, transcribed by machine. Closing this leaves the call going.

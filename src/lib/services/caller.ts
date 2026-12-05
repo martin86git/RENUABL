@@ -153,6 +153,20 @@ export async function ringMeToHear(role: CallerKey = "sales") {
   return res;
 }
 
+/**
+ * The agent calls a number for the member from its dial pad (domain/design/errand-call.ts); the live call window opens
+ * on it as on a practice call.
+ */
+export async function callForMe(role: CallerKey, to: string, context: string) {
+  const res = await ask<{ message: string; to: string }>(`/api/design/caller/errand`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ role, to, context }),
+  });
+  if (res.ok) watchAssistantCall({ jobId: PRACTICE_ID, name: res.to, message: res.message, role });
+  return res;
+}
+
 /** Heard by the agent's chat window when a training call is placed, so it starts watching for what comes of it. */
 export const TRAINING_PLACED = "renuabl:training";
 

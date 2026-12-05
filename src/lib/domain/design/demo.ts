@@ -130,6 +130,8 @@ const BLOCKED: readonly RegExp[] = [
   // Emails, calls and texts to customers, installers and wholesalers.
   /^\/api\/design\/jobs\/[^/]+\/(email|call|text|share|inspection)$/,
   /^\/api\/design\/customers\/group-email$/,
+  // The agent ringing any number from its dial pad (errand-call.ts).
+  /^\/api\/design\/caller\/errand$/,
   /^\/api\/design\/orders\/[^/]+\/email$/,
   /^\/api\/design\/sol-agents$/,
   // Asking RENUABL for a phone number for an agent.

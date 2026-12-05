@@ -1781,6 +1781,8 @@ alter table design_practice_calls add column if not exists outcome jsonb;
 alter table design_practice_calls add column if not exists outcome_claimed_at timestamptz;
 -- The rules locked in by voice on a training call, as they were kept.
 alter table design_practice_calls add column if not exists locked jsonb not null default '[]'::jsonb;
+-- A call the agent makes for the team to any number from the dial pad (domain/design/errand-call.ts): kind 'errand'.
+alter table design_practice_calls add column if not exists to_number text;
 create table if not exists design_call_consent (
   id text primary key,
   business_id text not null references businesses(id) on delete cascade,
