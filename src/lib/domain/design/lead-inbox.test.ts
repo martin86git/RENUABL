@@ -16,6 +16,8 @@ import {
   type LeadEmail,
   checkDue,
   nextCheck,
+  dailyReadLimit,
+  stoppedWords,
   cleanLeadSenders,
   cleanIgnoreSenders,
   cleanLeadSubjects,
@@ -246,6 +248,21 @@ describe("lead senders, never-a-lead senders and subject words (2 Dec 2026, Mart
     const hours = (d: Date) => d.getUTCHours() >= 9 && d.getUTCHours() < 17;
     expect(nextCheck("2026-12-02T10:00:00Z", t("2026-12-02T10:03:00Z"), at, hours)).toBe("2026-12-02T10:10:00.000Z");
     expect(nextCheck("2026-12-02T18:00:00Z", t("2026-12-02T19:04:00Z"), at, hours)).toBe("2026-12-03T08:00:00.000Z");
+  });
+
+  it("limits a day's reading by the business's own usual day and credits, never one number", () => {
+    // A new or quiet business: at least 60 a day.
+    expect(dailyReadLimit({ readsBefore: 0, daysOn: 0, creditsLeft: null, lifted: false })).toBe(60);
+    // A large business used to 300 a day: three times that.
+    expect(dailyReadLimit({ readsBefore: 4200, daysOn: 30, creditsLeft: null, lifted: false })).toBe(900);
+    // Credits enforced: never more than a third of what's left, at least 10.
+    expect(dailyReadLimit({ readsBefore: 4200, daysOn: 30, creditsLeft: 1500, lifted: false })).toBe(500);
+    expect(dailyReadLimit({ readsBefore: 0, daysOn: 3, creditsLeft: 12, lifted: false })).toBe(10);
+    // The owner lifted it for today.
+    expect(dailyReadLimit({ readsBefore: 0, daysOn: 3, creditsLeft: 12, lifted: true })).toBeNull();
+    expect(stoppedWords({ read: 63, limit: 60, byCredits: false, topSender: "noreply@list.com" })).toContain(
+      "Most were from noreply@list.com",
+    );
   });
 
   it("checks at the check times in the market's hours", () => {

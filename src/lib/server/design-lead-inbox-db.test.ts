@@ -381,6 +381,52 @@ describe.skipIf(!url)("the lead inbox (database)", () => {
     expect(await sm.mailQueue(b)).toEqual([]);
   });
 
+  it("guards a day's reading: one sender passed over past 20, Sol stopped at the day's limit until the owner lifts it", async () => {
+    await li.saveLeadInbox(a, { on: true, owner: A, address: BOX, label: null, giveTo: null, known: "skip", answers: false }, A);
+    let asked = 0;
+    const read = async () => {
+      asked++;
+      return reading({ isLead: false, why: "Not a lead" });
+    };
+    // 25 from one sender: Sol reads 20, the other 5 are passed over without a credit.
+    const flood = Array.from({ length: 25 }, (_, i) =>
+      mail(`cccc${String(i).padStart(8, "0")}`, "List <list@flood.example>", `Issue ${i}`, "Newsletter"),
+    );
+    const one = await li.syncLeadInbox(a, { fetch: async () => flood, read, place: async () => null });
+    expect(asked).toBe(20);
+    const floods = await db.query<{ n: string }>(
+      `select count(*) as n from design_lead_inbox_emails where business_id = $1 and reason = 'Too many emails from this sender today'`,
+      [a],
+    );
+    expect(Number(floods[0]?.n)).toBe(5);
+    expect(one.problem).toBeNull();
+
+    // Today already at the floor of 60 reads: Sol stops, the email waits, and the page says why.
+    await db.query(
+      `insert into design_lead_inbox_emails (business_id, message_id, address, from_email, subject, outcome, sol_read)
+       select $1, 'past' || g, $2, 'p' || g || '@people.example', 'Hi', 'skipped', true from generate_series(1, 40) g`,
+      [a, BOX],
+    );
+    asked = 0;
+    const next = [mail("dddd00000001", "Pat <pat@people.example>", "Quote?", "Can I get a quote?")];
+    const two = await li.syncLeadInbox(a, { fetch: async () => next, read, place: async () => null });
+    expect(asked).toBe(0);
+    expect(two.waiting).toBe(1);
+    expect(two.problem).toContain("Sol stopped reading for today");
+    expect((await li.leadInboxOf(a)).stopped?.note).toContain("3 times your usual day");
+    // A later check today reads nothing at all.
+    await li.syncLeadInbox(a, { fetch: async () => next, read, place: async () => null });
+    expect(asked).toBe(0);
+
+    // The owner keeps him reading: the email is read.
+    await li.keepReadingToday(a);
+    expect((await li.leadInboxOf(a)).stopped).toBeNull();
+    await li.syncLeadInbox(a, { fetch: async () => next, read, place: async () => null });
+    expect(asked).toBe(1);
+    // Pass over a sender puts it on the never-a-lead list.
+    expect(await li.passOverSender(a, "list@flood.example")).toContain("list@flood.example");
+  });
+
   it("says when it is switched off", async () => {
     await li.saveLeadInbox(a, { on: false, owner: A, address: BOX, label: null, giveTo: null, known: "skip" }, A);
     expect((await li.syncLeadInbox(a, { fetch: async () => [] })).problem).toMatch(/switched off/);

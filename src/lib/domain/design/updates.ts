@@ -16,6 +16,11 @@ export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-05",
     area: "Settings",
+    words: "Sol stops reading your mailbox for the day if something floods it, tells you, and Keep reading today lifts it.",
+  },
+  {
+    day: "2026-12-05",
+    area: "Settings",
     words: "Sol checks your mailbox every ten minutes in business hours again, and says when he next checks and what it has cost.",
   },
   {

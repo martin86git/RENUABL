@@ -3,6 +3,8 @@ import { answer, readBody, requireMember } from "@/lib/server/design-context";
 import {
   businessMailboxes,
   checkTiming,
+  keepReadingToday,
+  passOverSender,
   leadInboxOf,
   leadInboxPeople,
   recentLeadEmails,
@@ -81,6 +83,16 @@ export async function POST(request: Request) {
         return Response.json({ ok: false, message: "Checked a lot just now. Try again shortly." }, { status: 429 });
       const run = await syncLeadInbox(member.businessId);
       return Response.json({ ok: true, run, recent: await recentLeadEmails(member.businessId), mail: await mailQueue(member.businessId) });
+    }
+    if (read.body.do === "keep-reading") {
+      await keepReadingToday(member.businessId);
+      return Response.json({ ok: true, ...(await leadInboxOf(member.businessId)) });
+    }
+    if (read.body.do === "pass-over") {
+      const sender = typeof read.body.sender === "string" ? read.body.sender.trim().toLowerCase().slice(0, 254) : "";
+      if (!sender.includes("@")) return Response.json({ ok: false, message: "Say which sender." }, { status: 400 });
+      await passOverSender(member.businessId, sender);
+      return Response.json({ ok: true, ...(await leadInboxOf(member.businessId)) });
     }
     if (read.body.do === "mail") {
       if (!allow(request, "sol-mail-move", 120))

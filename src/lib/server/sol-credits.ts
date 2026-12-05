@@ -33,7 +33,7 @@ export async function takeSolCredit(businessId: string, use: SolUse, by: string 
  * A demo account's allowance always holds (demo.ts), whatever billing is doing for everyone else. A business RENUABL
  * doesn't bill (design-not-billed.ts) is never refused.
  */
-const enforcedFor = async (businessId: string) =>
+export const enforcedFor = async (businessId: string) =>
   (billingEnforced() && !(await isNotBilled(businessId).catch(() => false))) || (await isDemoBusiness(businessId).catch(() => false));
 
 /** More credits on an answer begun: false when too few are left (billing enforced), and nothing is added. */

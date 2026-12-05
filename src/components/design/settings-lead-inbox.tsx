@@ -18,7 +18,15 @@ import {
 } from "@/lib/domain/design/lead-inbox";
 import { connectGmailHere } from "@/lib/services/inbox";
 import { mailStateWords, movesFor, solSignOff, type MailItem, type MailMove } from "@/lib/domain/design/sol-mailbox";
-import { checkLeadInbox, loadLeadInbox, moveSolMail, saveLeadInbox, type LeadInboxView } from "@/lib/services/lead-inbox";
+import {
+  checkLeadInbox,
+  keepReadingToday,
+  loadLeadInbox,
+  moveSolMail,
+  passOverSender,
+  saveLeadInbox,
+  type LeadInboxView,
+} from "@/lib/services/lead-inbox";
 import { ui } from "./design-shell";
 import { LeadSourcesFields, type LeadSources } from "./settings-lead-sources";
 
@@ -52,7 +60,7 @@ export function LeadInboxSettings() {
   const [answers, setAnswers] = useState(false);
   const [wait, setWait] = useState<number>(DEFAULT_MAIL_WAIT);
   const [sources, setSources] = useState<LeadSources>(NO_SOURCES);
-  const [busy, setBusy] = useState<"save" | "check" | "connect" | null>(null);
+  const [busy, setBusy] = useState<"save" | "check" | "connect" | "guard" | null>(null);
   const [said, setSaid] = useState<string | null>(null);
 
   useEffect(() => {
@@ -175,6 +183,47 @@ export function LeadInboxSettings() {
         emails, your own and spam. An existing customer is never changed.
       </p>
 
+      {view?.stopped && (
+        <div className="mt-5 rounded-xl border border-sun-line/50 bg-sun/40 p-4" data-lead-inbox-stopped>
+          <p className="text-sm leading-relaxed text-ink">{view.stopped.note}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={ui.primary}
+              disabled={busy !== null}
+              onClick={async () => {
+                setBusy("guard");
+                const res = await keepReadingToday();
+                setBusy(null);
+                if (!res.ok) return setProblem(res.message);
+                setView((v) => (v ? { ...v, stopped: res.stopped, settings: res.settings } : v));
+                setSaid("Sol reads on until midnight. Press Check now to start straight away.");
+              }}
+            >
+              Keep reading today
+            </button>
+            {view.stopped.sender && (
+              <button
+                type="button"
+                className={ui.quiet}
+                disabled={busy !== null}
+                onClick={async () => {
+                  const sender = view.stopped?.sender;
+                  if (!sender) return;
+                  setBusy("guard");
+                  const res = await passOverSender(sender);
+                  setBusy(null);
+                  if (!res.ok) return setProblem(res.message);
+                  setView((v) => (v ? { ...v, settings: res.settings } : v));
+                  setSaid(`${sender} is on your never-a-lead list: Sol passes over its emails without reading them.`);
+                }}
+              >
+                Pass over {view.stopped.sender}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       {!view && !problem && <p className="mt-6 text-sm text-muted">Loading…</p>}
 
       {view && (

@@ -7,7 +7,7 @@
  */
 import { placeMatchesWritten } from "@/lib/domain/design/lead-address";
 import { randomBytes } from "node:crypto";
-import { LAUNCH_MARKET, todayInMarket } from "@/lib/domain/market";
+import { LAUNCH_MARKET, marketDateTime, todayInMarket } from "@/lib/domain/market";
 import { cleanCustomerInput } from "@/lib/domain/design/crm";
 import { normaliseMobile } from "@/lib/domain/contact";
 import {
@@ -32,6 +32,9 @@ import {
   cleanLeadSenders,
   cleanLeadSubjects,
   checkDue,
+  dailyReadLimit,
+  READ_GUARD,
+  stoppedWords,
   nextCheck,
   cleanMailWait,
   leadSenderOf,
@@ -52,7 +55,10 @@ import { createCustomer, createJob, record, setJobOwner } from "./design-crm-rep
 import { findCustomerByMobile } from "./renuabl-crm";
 import { GmailOff, searchMessages, type GmailMessage } from "./gmail";
 import { autocomplete, placeAddress } from "./google-places";
-import { withSolCredit } from "./sol-credits";
+import { enforcedFor, withSolCredit } from "./sol-credits";
+import { solBalanceOf } from "./design-billing-repo";
+import { sendEmail, emailProvider } from "./email";
+import { siteUrl } from "@/lib/domain/sms";
 import { answerEmail, type MailDeps } from "./design-sol-mailbox";
 import { agentSettings } from "./design-routine-settings";
 import { SEND_HOURS, withinHours } from "@/lib/domain/design/sol-agents";
@@ -66,6 +72,8 @@ export interface LeadInboxState {
   settings: LeadInboxSettings;
   lastRunAt: string | null;
   lastRun: LeadInboxRun | null;
+  /** Sol has stopped reading for today (READ_GUARD) and the owner hasn't lifted it: why, and the sender most read. */
+  stopped?: { note: string; sender: string | null } | null;
 }
 
 /** The business's lead inbox as set, with what its last check did. */
@@ -86,11 +94,16 @@ export async function leadInboxOf(businessId: string): Promise<LeadInboxState> {
     onlyListed: boolean;
     answers: boolean;
     answerWait: number;
+    stoppedOn: string | null;
+    stoppedNote: string | null;
+    stoppedSender: string | null;
+    liftedOn: string | null;
   }>(
     `select owner_email as owner, address, label, is_on as on, ${moment("on_at")} as "onAt", ${moment("last_run_at")} as "lastRunAt", last_run as "lastRun",
             give_to as "giveTo", when_known as known, lead_senders as "leadSenders", ignore_senders as "ignoreSenders",
             lead_subjects as "leadSubjects", only_listed as "onlyListed",
-            answers, answer_wait as "answerWait"
+            answers, answer_wait as "answerWait", stopped_on as "stoppedOn", stopped_note as "stoppedNote",
+            stopped_sender as "stoppedSender", lifted_on as "liftedOn"
        from design_lead_inbox where business_id = $1`,
     [businessId],
   );
@@ -114,7 +127,98 @@ export async function leadInboxOf(businessId: string): Promise<LeadInboxState> {
     },
     lastRunAt: r.lastRunAt,
     lastRun: r.lastRun,
+    stopped:
+      r.stoppedOn === todayInMarket() && r.liftedOn !== r.stoppedOn
+        ? { note: r.stoppedNote ?? "Sol stopped reading for today.", sender: r.stoppedSender }
+        : null,
   };
+}
+
+/** The owner lifts today's reading limit: Sol reads on until midnight. */
+export async function keepReadingToday(businessId: string, now = new Date()): Promise<void> {
+  await query(`update design_lead_inbox set lifted_on = $2 where business_id = $1`, [businessId, todayInMarket(now)]);
+}
+
+/** Puts a sender on the never-a-lead list (from the stopped line's Pass over this sender). */
+export async function passOverSender(businessId: string, sender: string): Promise<string[]> {
+  const { settings } = await leadInboxOf(businessId);
+  const list = cleanIgnoreSenders([...settings.ignoreSenders, sender]);
+  await query(`update design_lead_inbox set ignore_senders = $2::jsonb where business_id = $1`, [businessId, JSON.stringify(list)]);
+  return list;
+}
+
+/** What today's reading guards start from (READ_GUARD): reads so far today and by sender, the limit. */
+async function readGuardFor(businessId: string, onAt: string | null, now: Date) {
+  const today = todayInMarket(now);
+  const dayStart = marketDateTime(today, 0, 0);
+  const since = new Date(Date.parse(dayStart) - READ_GUARD.usualDays * 86_400_000).toISOString();
+  const [counts, senders, flags] = await Promise.all([
+    query<{ today: string; before: string }>(
+      `select count(*) filter (where processed_at >= $2) as today, count(*) filter (where processed_at < $2 and processed_at >= $3) as before
+         from design_lead_inbox_emails where business_id = $1 and sol_read`,
+      [businessId, dayStart, since],
+    ),
+    query<{ sender: string; n: string }>(
+      `select lower(from_email) as sender, count(*) as n from design_lead_inbox_emails
+        where business_id = $1 and sol_read and processed_at >= $2 group by 1`,
+      [businessId, dayStart],
+    ),
+    query<{ liftedOn: string | null }>(`select lifted_on as "liftedOn" from design_lead_inbox where business_id = $1`, [businessId]),
+  ]);
+  const enforced = await enforcedFor(businessId).catch(() => false);
+  const creditsLeft = enforced ? ((await solBalanceOf(businessId, today).catch(() => null))?.left ?? null) : null;
+  const daysOn = onAt ? Math.ceil((Date.parse(dayStart) - Date.parse(onAt)) / 86_400_000) : 1;
+  const limit = dailyReadLimit({
+    readsBefore: Number(counts[0]?.before ?? 0),
+    daysOn,
+    creditsLeft,
+    lifted: flags[0]?.liftedOn === today,
+  });
+  const spikeOnly = dailyReadLimit({ readsBefore: Number(counts[0]?.before ?? 0), daysOn, creditsLeft: null, lifted: false });
+  return {
+    today,
+    read: Number(counts[0]?.today ?? 0),
+    bySender: new Map(senders.map((s) => [s.sender, Number(s.n)])),
+    limit,
+    byCredits: limit !== null && spikeOnly !== null && limit < spikeOnly,
+  };
+}
+
+/** Sol stops reading for the day: kept once a day, and whoever connected the mailbox is told. */
+async function stopReading(
+  businessId: string,
+  businessName: string,
+  box: { owner: string; address: string },
+  guard: { today: string; read: number; limit: number | null; byCredits: boolean; bySender: Map<string, number> },
+): Promise<string> {
+  const top = [...guard.bySender.entries()].sort((a, b) => b[1] - a[1])[0];
+  const topSender = top && top[1] * 3 >= guard.read ? top[0] : null;
+  const note = stoppedWords({ read: guard.read, limit: guard.limit ?? guard.read, byCredits: guard.byCredits, topSender });
+  const rows = await query<{ id: string }>(
+    `update design_lead_inbox set stopped_on = $2, stopped_note = $3, stopped_sender = $4
+      where business_id = $1 and stopped_on is distinct from $2 returning business_id as id`,
+    [businessId, guard.today, note, topSender],
+  );
+  if (rows.length && emailProvider() && !box.owner.endsWith(".example")) {
+    const site = siteUrl();
+    const text = [
+      `${note}`,
+      "",
+      `Mailbox: ${box.address} (${businessName})`,
+      "",
+      site
+        ? `Keep him reading today, or pass over a sender: ${site}/design/settings/lead-inbox`
+        : "Keep him reading today in Settings → Sol's mailbox.",
+    ].join("\n");
+    const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    await sendEmail({
+      to: box.owner,
+      subject: `Sol stopped reading ${box.address} for today`,
+      text,
+      html: `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5;color:#1d1d1f">${esc(text).replace(/\n/g, "<br>")}</div>`,
+    }).catch((e) => console.error("lead inbox: stop notice not sent", e instanceof Error ? e.message : e));
+  }
+  return note;
 }
 
 /** Every mailbox the business's people have connected, each with whose it is. */
@@ -432,8 +536,10 @@ async function noteOnDeal(businessId: string, e: LeadEmail, mailbox: string, who
  */
 export async function syncLeadInbox(businessId: string, deps: LeadInboxDeps = {}): Promise<LeadInboxRun> {
   const run: LeadInboxRun = { looked: 0, taken: 0, skipped: 0, answered: 0, waiting: 0, problem: null };
-  const { settings } = await leadInboxOf(businessId);
+  const { settings, stopped } = await leadInboxOf(businessId);
   if (!settings.on || !settings.owner || !settings.address) return { ...run, problem: "The lead inbox is switched off." };
+  // Sol stopped reading for today (READ_GUARD): the emails wait, unread, until tomorrow or until the owner lifts it.
+  if (stopped) return keepRun(businessId, { ...run, problem: stopped.note });
   const boxes = await businessMailboxes(businessId);
   if (!boxes.some((b) => b.owner === settings.owner && b.address === settings.address)) {
     run.problem = `${settings.address} isn't connected any more. Connect it again in Email.`;
@@ -482,9 +588,33 @@ export async function syncLeadInbox(businessId: string, deps: LeadInboxDeps = {}
     );
     for (const r of rows) openFor.set(r.email, true);
   }
+  const guard = await readGuardFor(businessId, settings.onAt ?? null, deps.now ?? new Date());
+  let halted = false;
   for (const m of fresh) {
+    if (halted) break;
     const e = readLeadEmail(m);
     if (!(await claim(businessId, e, settings.address))) continue;
+    // Before Sol is asked about this email: the day's guards. "go" counts it as read; "flood" passes it over by rule;
+    // "stop" lets it go for tomorrow and stops this check.
+    let counted = false;
+    const mayRead = async (): Promise<"go" | "flood" | "stop"> => {
+      if (counted) return "go";
+      const sender = (contactOf(e) ?? e.from).email.toLowerCase();
+      const n = guard.bySender.get(sender) ?? 0;
+      if (n >= READ_GUARD.perSender) return "flood";
+      if (guard.limit !== null && guard.read >= guard.limit) return "stop";
+      guard.read++;
+      guard.bySender.set(sender, n + 1);
+      counted = true;
+      await query(`update design_lead_inbox_emails set sol_read = true where business_id = $1 and message_id = $2`, [businessId, e.id]);
+      return "go";
+    };
+    const halt = async () => {
+      halted = true;
+      run.waiting++;
+      await letGo(businessId, e.id);
+      run.problem = await stopReading(businessId, businessName, { owner: settings.owner!, address: settings.address! }, guard);
+    };
     run.looked++;
     const skip = (why: Skip, extra = "") => {
       run.skipped++;
@@ -506,6 +636,15 @@ export async function syncLeadInbox(businessId: string, deps: LeadInboxDeps = {}
       const answer = async (): Promise<boolean> => {
         const person = contactOf(e);
         if (!settings.answers || !person || !settings.owner || !settings.address) return false;
+        const may = await mayRead();
+        if (may === "stop") {
+          await halt();
+          return true;
+        }
+        if (may === "flood") {
+          await skip("flood");
+          return true;
+        }
         const got = await answerEmail(
           { id: businessId, name: businessName },
           e,
@@ -534,6 +673,15 @@ export async function syncLeadInbox(businessId: string, deps: LeadInboxDeps = {}
           continue;
         }
         await skip(rule);
+        continue;
+      }
+      const may = await mayRead();
+      if (may === "stop") {
+        await halt();
+        continue;
+      }
+      if (may === "flood") {
+        await skip("flood");
         continue;
       }
       const reading = await (deps.read ?? ((x, n) => readWithSol(businessId, x, n, fromSender)))(e, names[0]?.name ?? "the business");

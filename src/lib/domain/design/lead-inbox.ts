@@ -368,7 +368,18 @@ export function readLeadEmail(m: { id: string; threadId: string; internalDate?: 
 }
 
 /** Why an email wasn't taken as a lead. */
-export const SKIPS = ["own", "ignored", "unlisted", "automated", "customer", "not-lead", "no-contact", "unreadable", "full"] as const;
+export const SKIPS = [
+  "own",
+  "ignored",
+  "unlisted",
+  "automated",
+  "customer",
+  "not-lead",
+  "no-contact",
+  "unreadable",
+  "full",
+  "flood",
+] as const;
 export type Skip = (typeof SKIPS)[number];
 
 export const SKIP_WORDS: Record<Skip, string> = {
@@ -381,7 +392,38 @@ export const SKIP_WORDS: Record<Skip, string> = {
   "no-contact": "No email or mobile to reach them",
   unreadable: "Sol couldn't read it",
   full: "That customer has no room for another deal",
+  flood: "Too many emails from this sender today",
 };
+
+/**
+ * Guards on how much Sol reads in a day (5 Dec 2026, Martin: "how do we set the cap? what if its a large business?"):
+ * never one number for everyone, but against the business's own normal day and its own credits, to catch a mailing
+ * list, a reply loop or a spam flood, never a busy day. All set by RENUABL; the owner can lift the day's limit.
+ * - `spikeTimes`: no more than this many times its usual day (the average over `usualDays`), never under `floor`.
+ * - `shareOfLeft`: no more than this share of the Sol credits left this month in one day, never under `leftFloor`.
+ * - `perSender`: more than this many from one sender in a day are passed over by rule (no credit).
+ */
+export const READ_GUARD = { spikeTimes: 3, floor: 60, usualDays: 14, shareOfLeft: 1 / 3, leftFloor: 10, perSender: 20 } as const;
+
+/**
+ * How many emails Sol may read today: the lower of three times its usual day (at least `floor`) and a third of the
+ * credits left this month (at least `leftFloor`; left out when the credits aren't known). Null while the owner has
+ * lifted it for today.
+ */
+export function dailyReadLimit(g: { readsBefore: number; daysOn: number; creditsLeft: number | null; lifted: boolean }): number | null {
+  if (g.lifted) return null;
+  const days = Math.max(1, Math.min(READ_GUARD.usualDays, g.daysOn));
+  const usual = Math.max(0, g.readsBefore) / days;
+  const spike = Math.max(READ_GUARD.floor, Math.ceil(usual * READ_GUARD.spikeTimes));
+  if (g.creditsLeft === null) return spike;
+  return Math.min(spike, Math.max(READ_GUARD.leftFloor, Math.floor(Math.max(0, g.creditsLeft) * READ_GUARD.shareOfLeft)));
+}
+
+/** Why Sol stopped reading for the day, in the owner's words. */
+export function stoppedWords(g: { read: number; limit: number; byCredits: boolean; topSender: string | null }): string {
+  const why = g.byCredits ? "a third of the Sol credits left this month" : `${READ_GUARD.spikeTimes} times your usual day`;
+  return `Sol stopped reading for today after ${g.read} emails, ${why}.${g.topSender ? ` Most were from ${g.topSender}.` : ""} The rest wait, and he reads them tomorrow.`;
+}
 
 /**
  * Passed over by rule, before Sol is asked: anything sent from the business's own addresses, a sender on its

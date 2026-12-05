@@ -14,6 +14,8 @@ export interface LeadInboxView {
   mail: MailItem[];
   lastRunAt: string | null;
   lastRun: LeadInboxRun | null;
+  /** Sol has stopped reading for today: why, and the sender most read. */
+  stopped?: { note: string; sender: string | null } | null;
   /** When it next checks by itself, and the business's sending hours in words. */
   nextCheckAt?: string | null;
   hoursWords?: string;
@@ -34,6 +36,13 @@ export const checkLeadInbox = () =>
     method: "POST",
     body: { do: "check" },
   });
+
+/** The owner lifts today's reading limit. */
+export const keepReadingToday = () => ask<LeadInboxView>("/api/design/lead-inbox", { method: "POST", body: { do: "keep-reading" } });
+
+/** Puts the sender most read on the never-a-lead list. */
+export const passOverSender = (sender: string) =>
+  ask<LeadInboxView>("/api/design/lead-inbox", { method: "POST", body: { do: "pass-over", sender } });
 
 /** A person's move on one of Sol's replies or flags. */
 export const moveSolMail = (id: string, move: MailMove, reply?: string) =>
