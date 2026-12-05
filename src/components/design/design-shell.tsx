@@ -82,6 +82,7 @@ const SiteCallAlert = dynamic(() => import("./site-call-alert").then((m) => m.Si
 const CoachWindow = dynamic(() => import("./coach-chat").then((m) => m.CoachWindow), { ssr: false });
 const ColleagueWindow = dynamic(() => import("./colleague").then((m) => m.ColleagueWindow), { ssr: false });
 const SetupWizard = dynamic(() => import("./setup-wizard").then((m) => m.SetupWizard), { ssr: false });
+const MailboxStopped = dynamic(() => import("./mailbox-stopped").then((m) => m.MailboxStopped), { ssr: false });
 
 export { MarketplaceMark };
 
@@ -762,6 +763,9 @@ function Shell({
       {retail && <AgentsWindow />}
       {/* Sol's setup wizard: what a new business still has to set up (setup.ts). */}
       {retail && !account.demo && <SetupWizard />}
+      {/* Sol stopped reading the business's mailbox for today (lead-inbox.ts READ_GUARD): a card on every page for
+          whoever may change settings, with Keep reading today (5 Dec 2026, Martin). */}
+      {retail && account.may?.prices && !account.viewedBy && !account.demo && <MailboxStopped />}
       {/* The owner viewing as someone else: whose view it is, that nothing can be changed, and the way back. */}
       {account.viewedBy && (
         <div className="sticky top-0 z-[45] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-sun-line px-4 py-2 text-center text-sm text-white print:hidden">

@@ -31,11 +31,16 @@ export const maxDuration = 120;
  * GET also answers `mail`: Sol's mailbox queue, newest first.
  * Never from a demo (demo.ts) or while viewing as someone.
  */
-export async function GET() {
+export async function GET(request: Request) {
   return answer(async () => {
     const who = await requireMember("prices");
     if ("refuse" in who) return who.refuse;
     const id = who.member.businessId;
+    // ?stopped=1: only whether Sol has stopped reading for today, for the notice on every page (mailbox-stopped.tsx).
+    if (new URL(request.url).searchParams.get("stopped") === "1") {
+      const { settings, stopped } = await leadInboxOf(id);
+      return Response.json({ ok: true, stopped: settings.on ? (stopped ?? null) : null, address: settings.address });
+    }
     const [state, mailboxes, recent, people, mail] = await Promise.all([
       leadInboxOf(id),
       businessMailboxes(id),

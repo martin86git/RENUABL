@@ -37,6 +37,10 @@ export const checkLeadInbox = () =>
     body: { do: "check" },
   });
 
+/** Only whether Sol has stopped reading the mailbox for today (the notice on every page). */
+export const loadMailboxStopped = () =>
+  ask<{ stopped: { note: string; sender: string | null } | null; address: string | null }>("/api/design/lead-inbox?stopped=1");
+
 /** The owner lifts today's reading limit. */
 export const keepReadingToday = () => ask<LeadInboxView>("/api/design/lead-inbox", { method: "POST", body: { do: "keep-reading" } });
 
