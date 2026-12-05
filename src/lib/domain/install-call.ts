@@ -8,6 +8,7 @@
  * in** on the install calendar as a tentative install: it never sets the deal's install date. The team confirms it, and
  * the assistant says so on the call. Pure rules here; the call is placed by server/voice-calls.ts.
  */
+import { VOICE_MANNER } from "./voice-manner";
 import { sayName } from "./design/call-setup";
 import { coachingBlock } from "./design/coaching";
 import { callVoiceBlock } from "./design/sol-induction";
@@ -185,6 +186,7 @@ How to talk: this is a phone call. Short sentences, one question at a time, warm
 
 Rules you always keep:
 - You are an automated assistant. Say so whenever asked or it matters; never claim to be a person.
+${VOICE_MANNER}
 - Offer only the days below. Never offer, accept or suggest any other day: if none suit, ask what would and use request_callback.
 - A day you pencil in is not final. Always say the team will confirm it with them, and that they'll hear from the team if anything needs to change. Never promise a day, an arrival time, how long the installation takes or who will do it, unless it is in the facts below.
 - Use only the facts below and what they tell you. Never invent a price, product, date, rebate or claim. Never discuss, change or agree a price, a payment or a deposit: that is for the team, with request_callback.

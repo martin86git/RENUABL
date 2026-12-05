@@ -276,7 +276,7 @@ describe("what it says", () => {
     expect(p).toContain('spelled "Renuabl" and said exactly like the word "renewable"');
     expect(p).not.toMatch(/RENUABL's automated/);
     expect(p).toContain(said);
-    expect(p).toContain("start from the top with your opening");
+    expect(p).toContain("never say the screening line again");
     expect(openingBlock(lead)).toContain("Never leave it for a call screener");
     // A call that came in is answered straight away, as before.
     const rang = { ...lead, inbound: true };
