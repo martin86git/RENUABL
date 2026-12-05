@@ -16,6 +16,11 @@ export const UPDATES: readonly Update[] = [
   {
     day: "2026-12-05",
     area: "Today",
+    words: "Type /address, or design and a street, in Sol's box on Today to open the designer on that roof.",
+  },
+  {
+    day: "2026-12-05",
+    area: "Today",
     words: "Your logo sits beside RENUABL at the top, and Sol’s box on Today finds too: type / for a customer or deal.",
   },
   {

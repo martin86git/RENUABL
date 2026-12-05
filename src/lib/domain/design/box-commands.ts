@@ -6,7 +6,7 @@
  * chip, and what follows finds instead of asking Sol. Pure, tested.
  */
 
-export type BoxCommand = "customer" | "deal";
+export type BoxCommand = "customer" | "deal" | "address";
 
 export const BOX_COMMANDS: readonly { id: BoxCommand; label: string; what: string; words: readonly string[] }[] = [
   {
@@ -16,10 +16,13 @@ export const BOX_COMMANDS: readonly { id: BoxCommand; label: string; what: strin
     words: ["customer", "customers", "contact"],
   },
   { id: "deal", label: "Deal", what: "Find a deal by customer, what it is or where", words: ["deal", "deals", "job"] },
+  // Design a roof (5 Dec 2026, Martin: "add an address command to design a roof"): Google's address list, then the
+  // designer opened on that roof. "design" is a word for it too ("design 12 Smith St").
+  { id: "address", label: "Address", what: "Design a roof: find the street address", words: ["address", "design", "roof"] },
 ];
 
 /** The box's placeholder: Sol first, then how to find. */
-export const BOX_PLACEHOLDER = "Ask Sol anything, or type / to find a customer or deal";
+export const BOX_PLACEHOLDER = "Ask Sol anything, or type / to find a customer, deal or address";
 
 /** Ctrl K on Today: go to the box with its / list open. */
 export const FIND_IN_BOX = "renuabl:find-in-box";
@@ -56,6 +59,22 @@ export function readCommand(text: string): { command: BoxCommand; rest: string }
       return null;
     // The word alone with nothing after it yet is still a question in the making.
     if (!rest.trim()) return null;
+    // "design" or "roof" alone is an address only when a street number follows ("design 12 Smith St"), so "design the
+    // next install" still goes to Sol.
+    if (command.id === "address" && !/^(\d|unit\b|lot\b)/i.test(rest.trim())) return null;
   }
   return { command: command.id, rest };
+}
+
+/** What the chip over the words says while a command is on. */
+export const CHIP_WORDS: Record<BoxCommand, string> = {
+  customer: "Find a customer",
+  deal: "Find a deal",
+  address: "Design a roof",
+};
+
+/** The designer opened on a picked address, as the design home opens one (design-studio.tsx reads ?at= and ?address=). */
+export function roofHref(a: { line?: string; suburb?: string; state?: string; postcode?: string; lat: number; lng: number }): string {
+  const words = [a.line, a.suburb, a.state, a.postcode].filter(Boolean).join(", ");
+  return `/design/roof?at=${a.lat.toFixed(6)},${a.lng.toFixed(6)}&address=${encodeURIComponent(words)}`;
 }

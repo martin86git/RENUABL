@@ -3,8 +3,11 @@
 import { useEffect, useState, type KeyboardEvent, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { CornerDownLeft, Search, SquareKanban, UserRound, X } from "lucide-react";
-import { BOX_COMMANDS, commandOf, readCommand, slashList, type BoxCommand } from "@/lib/domain/design/box-commands";
+import { CornerDownLeft, MapPin, Search, SquareKanban, UserRound, X } from "lucide-react";
+import { BOX_COMMANDS, CHIP_WORDS, commandOf, readCommand, roofHref, slashList, type BoxCommand } from "@/lib/domain/design/box-commands";
+import type { AddressSuggestion } from "@/lib/domain/address";
+import { resolveAddress, suggestAddresses } from "@/lib/services/consumer";
+import { openDesigner } from "./design-drawer";
 import { PHONE_FROM, digitsOf, looksLikePhone, matches } from "@/lib/domain/design/find";
 import { listCustomers, listJobs, type CustomerLine, type JobLine } from "@/lib/services/crm";
 import { useDealStageLabel } from "./stage-select";
@@ -12,7 +15,7 @@ import { SolIcon } from "./sol-icon";
 
 interface Row {
   key: string;
-  kind: "command" | "customer" | "deal" | "sol";
+  kind: "command" | "customer" | "deal" | "address" | "sol";
   title: string;
   line: string;
   go: () => void;
@@ -39,6 +42,24 @@ export function useBoxFind(
   const [failed, setFailed] = useState(false);
   const slash = cmd ? null : slashList(text);
   const wanted = Boolean(cmd || slash);
+  // Google's address list for /address, asked a moment after typing stops; one sign-in session for Google's billing.
+  const [places, setPlaces] = useState<{ for: string; list: AddressSuggestion[] } | null>(null);
+  const [placing, setPlacing] = useState<string | null>(null);
+  const [session] = useState(() => Math.random().toString(36).slice(2));
+  const typedAddress = cmd === "address" ? text.trim() : "";
+  useEffect(() => {
+    if (typedAddress.length < 3) return;
+    const stop = new AbortController();
+    const t = window.setTimeout(() => {
+      void suggestAddresses(typedAddress, session, stop.signal).then((r) => {
+        if (!stop.signal.aborted) setPlaces({ for: typedAddress, list: r.suggestions });
+      });
+    }, 220);
+    return () => {
+      window.clearTimeout(t);
+      stop.abort();
+    };
+  }, [typedAddress, session]);
 
   useEffect(() => {
     if (!wanted || data) return;
@@ -70,7 +91,16 @@ export function useBoxFind(
   };
 
   const typed = text.trim();
-  const phone = looksLikePhone(typed);
+  const designAt = async (s: AddressSuggestion) => {
+    setPlacing(s.id);
+    const a = await resolveAddress(s.id, session);
+    setPlacing(null);
+    if (!a || typeof a.lat !== "number" || typeof a.lng !== "number") return setPlaces({ for: typed, list: [] });
+    stop();
+    setText("");
+    openDesigner(roofHref({ ...a, lat: a.lat, lng: a.lng }), router);
+  };
+  const phone = cmd !== "address" && looksLikePhone(typed);
   const ready = phone ? digitsOf(typed).length >= PHONE_FROM : typed.length >= 2;
   let rows: Row[] = [];
   if (slash) {
@@ -78,6 +108,14 @@ export function useBoxFind(
       const c = commandOf(id);
       return { key: `cmd:${id}`, kind: "command", title: `/${c.words[0]}`, line: c.what, go: () => start(id) };
     });
+  } else if (cmd === "address") {
+    rows = (places && typed.length >= 3 ? places.list : []).slice(0, MAX_ROWS).map((p) => ({
+      key: `a:${p.id}`,
+      kind: "address",
+      title: p.main,
+      line: placing === p.id ? "Opening the designer…" : p.secondary,
+      go: () => void designAt(p),
+    }));
   } else if (cmd && data && ready) {
     if (cmd === "customer")
       rows = data.customers
@@ -105,7 +143,7 @@ export function useBoxFind(
           go: () => open(`/design/deals/${j.id}`),
         }));
   }
-  if (cmd && ready && !phone) {
+  if (cmd && cmd !== "address" && ready && !phone) {
     const words = `${commandOf(cmd).words[0]} ${typed}`;
     rows.push({
       key: "sol",
@@ -175,7 +213,7 @@ export function useBoxFind(
     chip: cmd ? (
       <span className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-ink py-1 pl-2.5 pr-1 text-[12.5px] font-medium text-white">
         <Search className="size-3.5 text-sun-line" aria-hidden />
-        Find a {commandOf(cmd).label.toLowerCase()}
+        {CHIP_WORDS[cmd]}
         <button
           type="button"
           onClick={() => {
@@ -192,26 +230,43 @@ export function useBoxFind(
     placeholder: cmd
       ? cmd === "customer"
         ? "Their name, number as it rings, email or address"
-        : "The customer, what it is, or where"
+        : cmd === "address"
+          ? "The street address of the roof"
+          : "The customer, what it is, or where"
       : null,
     panel:
       slash || cmd ? (
         <div className="mt-2 rounded-2xl bg-canvas p-1.5" role="listbox" aria-label={slash ? "Commands" : "Found"}>
           {cmd && rows.filter((r) => r.kind !== "sol").length === 0 && (
             <p className="px-3 py-2 text-[13px] text-muted">
-              {failed
-                ? "The search couldn't be read just now. Try again."
-                : !ready
-                  ? phone
-                    ? "Keep typing the number: it starts matching from the fourth digit."
-                    : `Start typing to find a ${commandOf(cmd).label.toLowerCase()}.`
-                  : !data
-                    ? "Searching…"
-                    : "Nothing matches that."}
+              {cmd === "address"
+                ? typed.length < 3
+                  ? "Start typing the street address, then pick it from the list."
+                  : !places || places.for !== typed
+                    ? "Looking it up…"
+                    : "No address found. Check the street and suburb, or the address search may not be connected here."
+                : failed
+                  ? "The search couldn't be read just now. Try again."
+                  : !ready
+                    ? phone
+                      ? "Keep typing the number: it starts matching from the fourth digit."
+                      : `Start typing to find a ${commandOf(cmd).label.toLowerCase()}.`
+                    : !data
+                      ? "Searching…"
+                      : "Nothing matches that."}
             </p>
           )}
           {rows.map((r, n) => {
-            const Icon = r.kind === "customer" ? UserRound : r.kind === "deal" ? SquareKanban : r.kind === "sol" ? SolIcon : Search;
+            const Icon =
+              r.kind === "customer"
+                ? UserRound
+                : r.kind === "deal"
+                  ? SquareKanban
+                  : r.kind === "address"
+                    ? MapPin
+                    : r.kind === "sol"
+                      ? SolIcon
+                      : Search;
             const on = n === chosen;
             return (
               <button
